@@ -14,6 +14,7 @@ Rough Seas drives the game's own weather rather than replacing it, so most mods 
 | [Shipwright](#shipwright) | 1.5.1 | Compatible: its boats are vessels of ours. |
 | [Walkable Entities](#walkable-entities) | 1.0.44 | Compatible: a deck rides our swell with whoever stands on it. |
 | [Player Model Library](#player-model-library) | 1.25.0 | Compatible from Rough Seas 5.0.1: its swim speed makes a stronger or weaker swimmer. |
+| [Vanilla Varnished Planks](#vanilla-varnished-planks) | 1.0.6 | Compatible: its rafts, sailboats, seats and crude oars behave like vanilla's. |
 
 Running Rough Seas with a mod not listed here? Tell us how it went on the [issue tracker](https://github.com/hoblin/rough-seas/issues).
 
@@ -225,3 +226,16 @@ We tested Walkable Entities **1.0.44**. Rough Seas reaches into Walkable Entitie
 [Player Model Library](https://mods.vintagestory.at/playermodellib) 1.25.0 lets other mods give the player a body of their own, such as the Female Seraph, and gives a character a swim speed that a body, class or trait can raise or lower.
 
 With [realistic swimming](Swimming) on, Rough Seas strokes the swimmer by its own arms, and a character's swim speed multiplies how hard they pull, as the game's walk speed and the [Swimming strength](World-Settings#swimming-strength) setting do: a swim speed of 1.5 pulls half as hard again, up to 10 times. A character with no swim speed of its own swims as everyone else does. A character Player Model Library makes unable to swim sinks to the bottom and walks along it, with realistic swimming on or off. With realistic swimming off, swimming is the game's own, and Player Model Library's swim speed works as it does without Rough Seas. Rough Seas 5.0.0 left a swimmer hanging in the water beside it, with realistic swimming on; use 5.0.1.
+
+## Vanilla Varnished Planks
+
+[Vanilla Varnished Planks](https://mods.vintagestory.at/vanillavarnished) 1.0.6 adds ten treated wood finishes (`varnished-oak`, `varnished-pine`, `varnished-ebony`, `varnished-purpleheart`, `varnished-acacia`, `oxidized-maple`, `bleached-walnut`, `washed-redwood`, `sanded-ebony`, `varnished-baldcypress`) with their own rafts, sailboats, boat seats and crude oars in the `vanillavarnished` domain, reusing vanilla's boat shapes.
+
+Beside Rough Seas, those boats and tools receive the same patches as vanilla's:
+
+- **Rafts and sailboats.** Both get our [hull condition](Hull-Condition), [sea forces](Surf-and-Swamping), [bilge](Bailing) (sailboats), [mooring](Mooring), [drift](Currents), [windage](Wind-and-Waves), [propulsion](Paddles-Poles-and-Oars) (rafts) and wind-driven [sails](Sailboat) (sailboats), plus `ItemVessel` durability when picked up. Each variant uses its base vanilla wood's density, strength and toughness, repairs with its own planks (sailboats) or flax twine (rafts), and breaks into its own planks, support beams or debarked logs.
+- **Seats and oars.** Seat configs on its sailboats, rafts and attachable boat seats are updated from pre-1.22 `mountOffset` to 1.22 `riderOffset` with `HullAP` boarding, and its crude oars act as 2 m poles like vanilla's crude oar.
+
+### For server owners and modders
+
+- Compatibility lives in `patches/compat-vanillavarnished.json`, gated by `dependsOn: [{ "modid": "vanillavarnished" }]`, with no C# hooks. Removing Vanilla Varnished Planks removes its boats cleanly without affecting Rough Seas.
