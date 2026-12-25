@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "Rough Seas test bench: run the mod in Vintage Story 1.22.7 and drive it from the shell."
+  echo "Rough Seas test bench: run the mod in Vintage Story${GAME:+ $GAME} and drive it from the shell."
   if [ -n "${BENCH:-}" ]; then clone; else
     echo
     echo "THIS CLONE: mise did not load $root/mise.toml, so the bench cannot run; see its error above."
