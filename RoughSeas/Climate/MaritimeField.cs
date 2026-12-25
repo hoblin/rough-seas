@@ -5,6 +5,10 @@ using Vintagestory.API.MathTools;
 
 namespace RoughSeas.Climate;
 
+/// <summary>
+/// The share of the sea's air at a place: the world's sea weighed by e^(−d/reach), summed at the points of a grid fixed on
+/// the world and laid bilinearly between them, so a place's answer has no seams and doesn't depend on what was asked before.
+/// </summary>
 public class MaritimeField(Func<double, double, double> seaAt, StaticMapConfig config, double cellKm, Action<string, object[]>? log = null)
 {
     private readonly Func<double, double, double> seaAt = seaAt;

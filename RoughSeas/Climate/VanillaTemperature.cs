@@ -6,6 +6,10 @@ using Vintagestory.GameContent;
 
 namespace RoughSeas.Climate;
 
+/// <summary>
+/// Puts our seasons in vanilla's temperature by adding the difference from vanilla's own, so whatever else adds to it
+/// still does. A client that holds no sea's air for a place keeps vanilla's swing there.
+/// </summary>
 public static class VanillaTemperature
 {
     private const string HarmonyId = "roughseas.climate.temperature";

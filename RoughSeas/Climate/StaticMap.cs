@@ -3,6 +3,9 @@ using System.Collections.Concurrent;
 
 namespace RoughSeas.Climate;
 
+/// <param name="Celsius">The worldgen yearly mean at sea level.</param>
+/// <param name="Wetness">The worldgen rainfall, 0 to 1.</param>
+/// <param name="Maritime">The share of the sea's air, 0 inland to 1 on the open ocean.</param>
 public readonly record struct ClimateCell(int X, int Z, double Latitude, double Celsius, double Wetness, double SeaShare, double GroundMetres, double Maritime);
 
 public class StaticMap

@@ -27,6 +27,7 @@ public class RegionMaps(Func<int, int, IntDataMap2D?> loaded, Func<MapLayerBase?
         return generated.GetOrAdd((regionX, regionZ), static (key, maps) => maps.Generate(key.X, key.Z), this);
     }
 
+    /// <summary>One pixel as its region's map holds it, asked of the layer in a window padded as a region is when not built or cached.</summary>
     public int? Pixel(int pixelX, int pixelZ)
     {
         var (regionX, regionZ) = ((int)Math.Floor((double)pixelX / pixelsPerRegion), (int)Math.Floor((double)pixelZ / pixelsPerRegion));
