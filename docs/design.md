@@ -4,7 +4,7 @@ Normative; new work conforms to it. It is a living document: it shows the design
 
 ## Purpose
 
-Vintage Story's sea is flat, safe and empty; crossing it means holding W on a raft. Rough Seas makes the sea a place of danger and reasons to go out: weather and waves that matter, vessels that break by what they are made of, a body that tires and freezes in the water, creatures, and things to find below. Target: the current stable game, 1.22.7; multiplayer throughout. We build all of it ourselves, with no dependency on other mods, and it lives in large mod sets: version 2 is rebuilt so that mods changing the environment beside it keep working.
+Vintage Story's sea is flat, safe and empty; crossing it means holding W on a raft. Rough Seas makes the sea a place of danger and reasons to go out: weather and waves that matter, vessels that break by what they are made of, a body that tires and freezes in the water, creatures, and things to find below. Target: the current stable game (`GAME` in `mise.toml`); multiplayer throughout. We build all of it ourselves, with no dependency on other mods, and it lives in large mod sets: version 2 is rebuilt so that mods changing the environment beside it keep working.
 
 ## Principles
 
@@ -44,6 +44,7 @@ Each mechanic lives in one namespace of its own, `RoughSeas.<Module>`, in the fo
 - `Wind`: the air's push on any body, by the wind at each surface's height less the body's own velocity. `roughseas:windage` gives it to a vessel by its measured side and front above the water; every vessel of ours carries it. Its own `WindModSystem`, `config/wind.json` and `[wind]` log lines. It knows nothing of sails: what stands aloft reaches it through `IRigged` and `IAloft`.
 - `Sailing`: a sail and the rig that holds it, its trim, lines and shunt, and its drawing on the client. `roughseas:sail`, beside `roughseas:windage`, with its own `SailingModSystem`, `config/sailing.json` and `[sail]` log lines. It depends on `Wind`.
 - `Floating`: a body afloat and what moves it: the water's drag, its set by the current, the waves and the wind, its heave, roll and pitch, and the sea's forces on its hull (`roughseas:currentdrift`, `roughseas:seaforces`). Not yet a module in full: `StormsModSystem` registers its behaviours and `storms.json` holds its numbers.
+- `Logging`: our own logger wraps the game's, and every line we log goes through it. `LogLevel` in `ModConfig/roughseas.json` sets the lowest level it writes: `Warning` by default, `Debug` on the bench.
 
 ### Sea and weather
 
