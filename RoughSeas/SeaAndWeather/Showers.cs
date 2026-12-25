@@ -26,6 +26,8 @@ public class Showers
             .ToArray();
     }
 
+    [ReliesOnText("worldgen/blockpatches/other.json", "maxRain: 0.25")]
+    [ReliesOnText("worldgen/treengenproperties.json", "MinRain: 185")]
     public double CloudnessAt(double x, double z, double hours)
     {
         var rainfall = climate.At(x, z).Rainfall;

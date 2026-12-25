@@ -31,14 +31,15 @@ public static class Fixtures
     public static MapLayerBase ClimateLayer(long seed) =>
         GenMaps.GetClimateMapGen(seed + 1, new NoiseClimateRealistic(seed, (double)MapSize / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale, 50000, 6, 14));
 
-    public static WorldClimate Climate(long seed) => new((_, _) => null, () => ClimateLayer(seed), RegionSize);
+    public static WorldClimate Climate(long seed) =>
+        new(new RegionMaps((_, _) => null, () => ClimateLayer(seed), RegionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), RegionSize);
 
     public static OceanBasins Basins(long seed, string landcover = "0.3") =>
         new(Ocean(seed, landcover), new OceanCalibration(Config().Ocean), Config().Currents);
 
-    public static GeneratedOcean Ocean(long seed, string landcover = "0.3") =>
-        new(() => GenMaps.GetOceanMapGen(seed + 1873, float.Parse(landcover, CultureInfo.InvariantCulture), TerraGenConfig.oceanMapScale, 1,
-            [new XZ(MapSize / 2 / TerraGenConfig.oceanMapScale, MapSize / 2 / TerraGenConfig.oceanMapScale)], false));
+    public static WorldOceanMap Ocean(long seed, string landcover = "0.3") =>
+        new(new RegionMaps((_, _) => null, () => GenMaps.GetOceanMapGen(seed + 1873, float.Parse(landcover, CultureInfo.InvariantCulture), TerraGenConfig.oceanMapScale, 1,
+            [new XZ(MapSize / 2 / TerraGenConfig.oceanMapScale, MapSize / 2 / TerraGenConfig.oceanMapScale)], false), RegionSize / WorldOceanMap.PixelSize, WorldOceanMap.Padding));
 
     public const double TropicalZ = 928000;
 

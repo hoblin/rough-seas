@@ -10,7 +10,7 @@ namespace RoughSeas.SeaAndWeather;
 /// <summary>
 /// Vanilla's chunk thread asks the world's ocean and climate layers unlocked, and their noise keeps shared state, the
 /// climate's shared with the landform layer too; this makes every call on those instances take the lock
-/// <see cref="GeneratedMap"/> takes, so asking them from our threads can't corrupt the
+/// <see cref="RegionMaps"/> takes, so asking them from our threads can't corrupt the
 /// world's generation. The patch sits on each layer's type and locks only the world's instances; it is the outermost
 /// patch, so the lock holds around whatever else runs.
 /// </summary>

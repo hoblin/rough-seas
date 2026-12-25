@@ -9,6 +9,9 @@ public class WorldClimateTests
     private const long Seed = 1234;
     private const int Padding = 2;
 
+    private static WorldClimate Climate(Func<int, int, IntDataMap2D?> loaded, Func<MapLayerBase?> generator) =>
+        new(new RegionMaps(loaded, generator, Fixtures.RegionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), Fixtures.RegionSize);
+
     private static IntDataMap2D BuiltRegion(MapLayerBase layer, int regionX, int regionZ)
     {
         var pixels = Fixtures.RegionSize / TerraGenConfig.climateMapScale;
@@ -26,7 +29,7 @@ public class WorldClimateTests
     public void ReadsABuiltRegionsOwnClimate()
     {
         var map = new IntDataMap2D { Data = Enumerable.Repeat(128 << 16 | 100 << 8, 20 * 20).ToArray(), Size = 20, TopLeftPadding = 2, BottomRightPadding = 2 };
-        var climate = new WorldClimate((_, _) => map, () => throw new InvalidOperationException("a built region asks no generator"), Fixtures.RegionSize);
+        var climate = Climate((_, _) => map, () => throw new InvalidOperationException("a loaded region asks no generator"));
 
         var (celsius, rainfall) = climate.At(1000.5, 1300.25);
 
@@ -38,8 +41,8 @@ public class WorldClimateTests
     public void GivesAnUnbuiltRegionTheClimateTheWorldWillBuildThere()
     {
         var layer = Fixtures.ClimateLayer(Seed);
-        var built = new WorldClimate((x, z) => BuiltRegion(layer, x, z), () => null, Fixtures.RegionSize);
-        var unbuilt = new WorldClimate((_, _) => null, () => Fixtures.ClimateLayer(Seed), Fixtures.RegionSize);
+        var built = Climate((x, z) => BuiltRegion(layer, x, z), () => null);
+        var unbuilt = Climate((_, _) => null, () => Fixtures.ClimateLayer(Seed));
         var places = Enumerable.Range(0, 200).Select(i => (X: 500000.0 + i * 173.3, Z: 500000.0 + i * 97.1));
 
         Assert.All(places, place => Assert.Equal(built.At(place.X, place.Z), unbuilt.At(place.X, place.Z)));

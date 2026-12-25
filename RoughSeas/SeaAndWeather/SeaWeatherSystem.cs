@@ -134,7 +134,9 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         var calendar = world.Calendar;
         var basins = new OceanBasins(Ocean(sapi), calibration!, Config.Currents);
         var blockMetres = Config.Waves.RealPolarEquatorMetres / world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
-        var climate = new WorldClimate((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.ClimateMap, () => ClimateLayer(sapi), sapi.WorldManager.RegionSize);
+        var regionSize = sapi.WorldManager.RegionSize;
+        var climate = new WorldClimate(new RegionMaps((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.ClimateMap, () => ClimateLayer(sapi),
+            regionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), regionSize);
         var weather = new SeaWeatherModel(
             world.Seed,
             Config,
@@ -157,7 +159,8 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         return condition.Temperature;
     }
 
-    private WorldOceanMap Ocean(ICoreServerAPI sapi) => ocean ??= new WorldOceanMap(sapi, new GeneratedOcean(() => OceanLayer(sapi)));
+    private WorldOceanMap Ocean(ICoreServerAPI sapi) => ocean ??= new WorldOceanMap(new RegionMaps((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.OceanMap,
+        () => OceanLayer(sapi), sapi.WorldManager.RegionSize / WorldOceanMap.PixelSize, WorldOceanMap.Padding));
 
     private MapLayerBase? OceanLayer(ICoreServerAPI sapi)
     {
