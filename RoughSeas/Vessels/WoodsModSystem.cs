@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Newtonsoft.Json.Linq;
+using RoughSeas.Logging;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -89,9 +90,9 @@ public class WoodsModSystem : ModSystem
                 continue;
             }
 
-            Mod.Logger.Warning("{0} finds no log of its wood to take its {1} texture from", code, texture);
+            this.Logs().Warning("{0} finds no log of its wood to take its {1} texture from", code, texture);
         }
     }
 
-    private void Log(string format, params object[] args) => Mod.Logger.Debug("[vessels] " + string.Format(format, args));
+    private void Log(string format, params object[] args) => this.Logs().Decision("vessels", format, args);
 }

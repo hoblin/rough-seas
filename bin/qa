@@ -109,6 +109,7 @@ up() {
   dotnet build AgentBridge -v quiet -nologo
   zip=$(release_zip "$zip")
   stop_server "$session" "$QA_DATA"
+  log_everything "$QA_DATA"
   require_free_port "$QA_PORT" "QA server"
   [ -f "$QA_DATA/Saves/default.vcdbs" ] || new=true
   local world='{"WorldConfig": {"Seed": "'$seed'", "WorldName": "Rough Seas QA", "PlayStyle": "roughseas",

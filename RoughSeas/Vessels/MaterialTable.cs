@@ -46,7 +46,7 @@ public class MaterialTable
     {
         if (materials.TryGetValue(rope, out var known) && known.Strength is { } strength) return strength;
 
-        logger.Warning("Rough Seas has no breaking load for {0}; it counts as unbreakable", rope);
+        WarnOnce(rope, "breaking load", "it counts as unbreakable");
         return double.PositiveInfinity;
     }
 

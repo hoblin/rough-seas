@@ -216,6 +216,15 @@ public class MaterialTableTests
         Assert.Equal(double.PositiveInfinity, table.BreakingKilonewtons("rope-modded"));
     }
 
+    [Fact]
+    public void WarnsOnceForARopeItDoesNotKnow()
+    {
+        table.BreakingKilonewtons("rope-modded");
+        table.BreakingKilonewtons("rope-modded");
+
+        Assert.Equal(1, logger.Warnings);
+    }
+
     private static VesselPart Part(string material, string reference, double share = 1) => new() { Material = material, Reference = reference, Share = share };
 
     [Fact]

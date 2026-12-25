@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using RoughSeas.Logging;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -58,7 +59,7 @@ public static class SeaWeatherCommands
                 .HandleWith(args =>
                 {
                     var (pos, code, days, range, limit) = (((Vec3d)args[4]).Clone(), TypeCode(args[0]), (double)args[1], (double)args[2], (int)args[3]);
-                    return days > 0 ? Later(sapi, args, () => Forecast(sea, sapi, pos, code, days, range, limit)) : NoDays;
+                    return days > 0 ? Later(sea, sapi, args, () => Forecast(sea, sapi, pos, code, days, range, limit)) : NoDays;
                 })
             .EndSubCommand()
             .BeginSubCommand("passing")
@@ -162,7 +163,7 @@ public static class SeaWeatherCommands
             + $"heading {heading:0}° at {speed:0} blocks/h, {storm.DiesHours - now:0.0} h left";
     }
 
-    private static TextCommandResult Later(ICoreServerAPI sapi, TextCommandCallingArgs args, Func<string> answer)
+    private static TextCommandResult Later(SeaWeatherSystem sea, ICoreServerAPI sapi, TextCommandCallingArgs args, Func<string> answer)
     {
         void Reply(string message, EnumChatType type)
         {
@@ -177,7 +178,7 @@ public static class SeaWeatherCommands
                 Reply(task.Result, EnumChatType.CommandSuccess);
                 return;
             }
-            sapi.Logger.Error(error);
+            sea.Logs().Error(error);
             Reply($"Failed: {error.InnerException?.Message}", EnumChatType.CommandError);
         }, "roughseas-seas-command"));
         return TextCommandResult.Deferred;

@@ -79,6 +79,7 @@ launch() {
   leave_world || true
   stop_session "$session" "$BENCH_DATA"
   bench_settings
+  log_everything "$BENCH_DATA"
   require_free_port "$BENCH_BRIDGE_PORT" "agent bridge"
   place_window
   # $target goes first: the embedded server re-parses these arguments, does not know --openWorld,
