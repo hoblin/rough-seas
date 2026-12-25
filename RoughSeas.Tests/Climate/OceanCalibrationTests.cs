@@ -1,11 +1,10 @@
 using RoughSeas.Climate;
-using RoughSeas.Tests.SeaAndWeather;
 
 namespace RoughSeas.Tests.Climate;
 
 public class OceanCalibrationTests
 {
-    private static readonly OceanConfig Ocean = Fixtures.ClimateConfig().Ocean;
+    private static readonly OceanConfig Ocean = ClimateFixtures.Config().Ocean;
 
     private static OceanCalibration Built(int coastValue)
     {

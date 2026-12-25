@@ -129,7 +129,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         var world = sapi.World;
         var calendar = world.Calendar;
         var basins = new OceanBasins(climate.Ocean, climate.Calibration, Config.Currents);
-        var blockMetres = ClimateModSystem.BlockMetres(climate.Config, world);
+        var blockMetres = Config.Waves.RealPolarEquatorMetres / world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
         var worldClimate = climate.WorldClimate;
         var weather = new SeaWeatherModel(
             world.Seed,
@@ -139,8 +139,9 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
             z => calendar.OnGetLatitude?.Invoke(z) ?? 0.5,
             calendar.DaysPerYear * calendar.HoursPerDay,
             blockMetres,
-            (x, z, hours) => SeasonalCelsius(sapi, worldClimate, x, z, hours),
-            (x, z, hours) => climate.Map.SeaSurfaceCelsius(x, z, hours / calendar.HoursPerDay));
+            (x, z, hours) => climate.Map.SeaSurfaceCelsius(x, z, hours / calendar.HoursPerDay),
+            climate.Seasons.FreezingCelsius,
+            (x, z, hours) => SeasonalCelsius(sapi, worldClimate, x, z, hours));
         return new SeaModel(this, sapi, weather, new WaterBody(sapi, basins, Config.Waves, blockMetres, () => Clock.Hours));
     }
 
@@ -154,5 +155,4 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         return condition.Temperature;
     }
 
-    public void Calibrate(ICoreServerAPI sapi, int x, int z) => climate.Calibrate(sapi, x, z);
 }

@@ -1,34 +1,29 @@
 {
-    "realPolarEquatorMetres": 10000000,
     "ocean": {
         "defaultSeaFrom": 128,
         "calibrationSamples": 200
     },
     "map": {
         "cellBlocks": 512,
-        "maritimeReachKm": 3500,
-        "kernelReaches": 3,
-        "samplesPerReach": 5,
-        "taperReaches": 0.5,
-        "warmBlocks": 40000,
         "syncRadiusCells": 3,
         "syncSeconds": 2,
         "sources": {
-            "maritimeReachKm": "How far the sea's air reaches over land, the length over which its share of a place's seasons falls by e: weighing the measured annual ranges of Plymouth (10 °C), Prague (18), Vienna (20) and Moscow (29) (IPCC, Regional Impacts of Climate Change, Europe, table of station climates) between the ocean's swing and vanilla's continental one at each latitude gives the sea a share of 0.8 about 1,100 km from the Atlantic, 0.7 at 1,300 km and 0.45 at 2,500 km, an e-folding distance of 3,100 to 4,900 km. Stine, Huybers and Fung (2009, Changes in the phase of the annual cycle of surface temperature, Nature 457) find the seasons of a place to be that mixture of continental and marine air, ordered by the distance to the coast upwind, over some 10,000 km. Measured along the westerlies; laid here round a place in every direction until the weather's own winds carry the sea's air",
-            "kernelReaches": "Not from data: how many reaches of the sea's air are summed round a place, where the weights left out fall under a fifth",
-            "samplesPerReach": "Not from data: the world's ocean map is read on a grid fixed on the world, this many points to a reach, about 700 km apart; the sea's air is summed at each point of the grid and laid smoothly between them, so it has no steps",
-            "taperReaches": "Not from data: over this last share of a reach the far sea's weight fades to nothing",
-            "warmBlocks": "The ticket's reach of the map round players, the longest way a storm of ours travels to them: worked out ahead, off the game's thread, when the server starts and a player joins",
             "cellBlocks": "About 100 km on the game's horizontal scale at the default 50,000 blocks from pole to equator; vanilla's climate map changes its random part every 512 blocks"
         }
     },
     "seasons": {
-        "seaGainRatio": 0.378,
-        "seaLagDays": 27,
+        "seaGainCelsiusPerKilowatt": 28,
+        "seaLagDays": 56,
         "daysPerRealYear": 365.25,
+        "solarConstantWattsPerSquareMetre": 1361,
+        "axialTiltDegrees": 23.44,
+        "seawaterFreezingCelsius": -1.8,
         "sources": {
-            "seaGainRatio": "The sea's seasons swing 28 °C per kW m⁻² of the sun's yearly swing against the land's 74, means over the ocean and land points north of the tropics in the CRU records 1954–2007 (Stine, Huybers and Fung 2009, Changes in the phase of the annual cycle of surface temperature, Nature 457): the sea swings 0.378 of the land, whose swing is vanilla's",
-            "seaLagDays": "The sea's seasons follow the sun by 56 days and the land's by 29, the same means (Stine, Huybers and Fung 2009): the sea trails the land by 27 days, whose lag is vanilla's, coldest in mid-January, 25 days after the solstice its sun keeps"
+            "seaGainCelsiusPerKilowatt": "The sea's seasons swing 28 °C for each kW m⁻² of the sun's yearly swing, the mean over the ocean points north of the tropics in the CRU records 1954–2007 (Stine, Huybers and Fung 2009, Changes in the phase of the annual cycle of surface temperature, Nature 457). At Plymouth's 50.4° the sun swings 0.21 kW m⁻², so the sea 11.8 °C from coldest to warmest month; Plymouth measures 10",
+            "seaLagDays": "The sea's seasons follow the sun by 56 days, the same mean (Stine, Huybers and Fung 2009): warmest in mid-August, coldest in mid-February. A share of the year, as the seasons keep to the game's calendar",
+            "solarConstantWattsPerSquareMetre": "The sun's light at the top of the air, 1361 W m⁻² (Kopp and Lean 2011, A new, lower value of total solar irradiance, GRL 38); the sun's yearly swing at a latitude is the yearly sinusoid of its daily light there",
+            "axialTiltDegrees": "The Earth's tilt, the 23.44° vanilla's sun keeps",
+            "seawaterFreezingCelsius": "Ocean water freezes near −1.8 °C (UNESCO 1983, Algorithms for computation of fundamental properties of seawater). The game's sea never freezes, so it cools no further, and nor does the air the sea makes"
         }
     }
 }

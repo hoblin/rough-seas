@@ -20,15 +20,15 @@ public class SeaWeatherModel
     private readonly Func<double, double, double, double> waterCelsius;
 
     public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, OceanBasins basins, Func<double, double> latitude, double hoursPerYear, double blockMetres,
-        Func<double, double, double, double>? seasonalCelsius = null, Func<double, double, double, double>? waterCelsius = null)
+        Func<double, double, double, double> waterCelsius, double freezingCelsius, Func<double, double, double, double>? seasonalCelsius = null)
     {
-        this.waterCelsius = waterCelsius ?? ((x, z, _) => climate.At(x, z).Celsius);
+        this.waterCelsius = waterCelsius;
         this.config = config;
         lags = LagsOf(config);
         this.climate = climate;
         this.basins = basins;
         prevailing = new PrevailingWinds(config.PrevailingWinds, latitude);
-        currents = new OceanCurrents(config.Currents);
+        currents = new OceanCurrents(config.Currents, freezingCelsius);
         Storms = new StormField(seed, config, climate, prevailing, basins.IsSea, hoursPerYear, blockMetres, seasonalCelsius);
         showers = new Showers(seed, config.Showers, climate);
         strengthNoise = NormalizedSimplexNoise.FromDefaultOctaves(2, 1, 0.5, seed + 41017);

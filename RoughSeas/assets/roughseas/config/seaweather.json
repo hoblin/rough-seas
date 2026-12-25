@@ -159,10 +159,10 @@
         "interiorMps": 0.3,
         "westernBoundaryCelsius": 8,
         "easternBoundaryCelsius": 6,
-        "seawaterFreezingCelsius": -1.8,
         "basinReachBlocks": 8192
     },
     "waves": {
+        "realPolarEquatorMetres": 10000000,
         "kneeMetres": 9,
         "ceilingMetres": 16,
         "fetchStepBlocks": 16,

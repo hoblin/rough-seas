@@ -8,7 +8,7 @@ namespace RoughSeas.Climate;
 
 /// <summary>
 /// Puts our seasons in vanilla's temperature by adding the difference from vanilla's own, so whatever else adds to it
-/// still does. A client that holds no sea's air for a place keeps vanilla's swing there.
+/// still does. A client that holds no share of sea for a place keeps vanilla's swing there.
 /// </summary>
 public static class VanillaTemperature
 {
@@ -45,11 +45,9 @@ public static class VanillaTemperature
     private static void Season(ModTemperature __instance, ref ClimateCondition climate, BlockPos pos, double yearRel)
     {
         var api = Api(__instance);
-        if (!systems.TryGetValue(api.Side, out var system) || system.MaritimeAt(pos.X, pos.Z) is not { } maritime) return;
+        if (!systems.TryGetValue(api.Side, out var system) || system.SeaShareAt(pos.X, pos.Z) is not { } seaShare) return;
         var calendar = api.World.Calendar;
-        var latitude = calendar.OnGetLatitude(pos.Z);
-        var seasons = system.Seasons;
-        var seasonOverride = calendar.SeasonOverride;
-        climate.Temperature += (float)(maritime * (seasons.Sea(latitude, yearRel, seasonOverride) - seasons.Land(latitude, yearRel, seasonOverride)));
+        var seaLevelCelsius = climate.WorldGenTemperature + (pos.Y - api.World.SeaLevel) * ClimateMap.CelsiusPerBlock;
+        climate.Temperature += (float)system.Seasons.Correction(calendar.OnGetLatitude(pos.Z), yearRel, calendar.SeasonOverride, seaShare, seaLevelCelsius);
     }
 }

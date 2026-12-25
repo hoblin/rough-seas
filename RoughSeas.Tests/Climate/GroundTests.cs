@@ -1,5 +1,4 @@
 using RoughSeas.Climate;
-using RoughSeas.Tests.SeaAndWeather;
 using Vintagestory.API.Datastructures;
 using Vintagestory.ServerMods.NoObf;
 
@@ -16,11 +15,6 @@ public class GroundTests
     private class FlatOcean(int value) : IOceanMap
     {
         public int At(int pixelX, int pixelZ) => value;
-    }
-
-    private class WestQuarterSea : IOceanMap
-    {
-        public int At(int pixelX, int pixelZ) => pixelX % 16 < 4 ? 255 : 0;
     }
 
     private static LandformVariant SurfaceAt(int y) => new()
@@ -41,18 +35,18 @@ public class GroundTests
     [Fact]
     public void EstimatesTheGroundFromTheLandformsCurve()
     {
-        Assert.Equal(39.5, Heights(new FlatOcean(0)).MetresAboveSea(0, 0, CellBlocks), 3);
+        Assert.Equal(39.5, Heights(new FlatOcean(0)).BlocksAboveSea(0, 0, CellBlocks), 3);
     }
 
     [Fact]
     public void SinksTheGroundUnderTheOceanAsWorldgenDoes()
     {
-        Assert.Equal(0, Heights(new FlatOcean(255)).MetresAboveSea(0, 0, CellBlocks), 3);
+        Assert.Equal(19.5, Heights(new FlatOcean(60)).BlocksAboveSea(0, 0, CellBlocks), 3);
     }
 
     [Fact]
-    public void CountsTheSeaInACellByTheCalibratedOceanMap()
+    public void LaysTheGroundUnderTheSeaAtTheSeasLevel()
     {
-        Assert.Equal(0.25, new SeaShares(new WestQuarterSea(), new OceanCalibration(Fixtures.ClimateConfig().Ocean)).Of(0, 0, CellBlocks), 6);
+        Assert.Equal(0, Heights(new FlatOcean(255)).BlocksAboveSea(0, 0, CellBlocks), 3);
     }
 }

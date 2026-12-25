@@ -2,7 +2,6 @@ namespace RoughSeas.Climate;
 
 public class ClimateConfig
 {
-    public double RealPolarEquatorMetres;
     public OceanConfig Ocean = new();
     public StaticMapConfig Map = new();
     public SeasonsConfig Seasons = new();
@@ -17,18 +16,16 @@ public class OceanConfig
 public class StaticMapConfig
 {
     public int CellBlocks;
-    public double MaritimeReachKm;
-    public double KernelReaches;
-    public double SamplesPerReach;
-    public double TaperReaches;
-    public int WarmBlocks;
     public int SyncRadiusCells;
     public double SyncSeconds;
 }
 
 public class SeasonsConfig
 {
-    public double SeaGainRatio;
+    public double SeaGainCelsiusPerKilowatt;
     public double SeaLagDays;
     public double DaysPerRealYear;
+    public double SolarConstantWattsPerSquareMetre;
+    public double AxialTiltDegrees;
+    public double SeawaterFreezingCelsius;
 }

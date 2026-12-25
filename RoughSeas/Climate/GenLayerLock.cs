@@ -18,7 +18,7 @@ namespace RoughSeas.Climate;
 [ReliesOn("Vintagestory.ServerMods.GenMaps", "initWorldGen", "hands one NoiseClimate to the climate layer and the landform layer")]
 public static class GenLayerLock
 {
-    private const string HarmonyId = "roughseas.seaandweather.genlayers";
+    private const string HarmonyId = "roughseas.climate.genlayers";
 
     private static readonly object patchLock = new();
     private static readonly HashSet<Type> patched = [];

@@ -21,7 +21,7 @@ Running Rough Seas with a mod not listed here? Tell us how it went on the [issue
 
 [Dynamic Seasonal Temperature](https://mods.vintagestory.at/show/mod/69562) 1.4.0. Compatible: each mod works as it does alone.
 
-Both mods add to the temperature vanilla works out, each in its own postfix on `ModTemperature.updateTemperature`. Rough Seas puts the sea's seasons in it: mild winters and cool summers by how much sea lies round a place. Dynamic Seasonal Temperature lays its warm and cold spells on top, so a coast still has the milder season, and a cold snap still comes to it. Our storms read the sum, so a heat wave or a cold snap moves them as any temperature mod does.
+Both mods add to the temperature vanilla works out, each in its own postfix on `ModTemperature.updateTemperature`. Rough Seas puts the sea's seasons in it: mild winters and cool summers on the sea and its coasts. Dynamic Seasonal Temperature lays its warm and cold spells on top, so a coast still has the milder season, and a cold snap still comes to it. Our storms read the sum, so a heat wave or a cold snap moves them as any temperature mod does.
 
 ## Better and Improved Weather Continued
 

@@ -7,7 +7,6 @@ using Vintagestory.API.Config;
 using Vintagestory.API.Client;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
-using Vintagestory.API.Util;
 using Vintagestory.ServerMods;
 using Vintagestory.ServerMods.NoObf;
 
@@ -24,8 +23,7 @@ public class ClimateModSystem : ModSystem
     private Lazy<ClimateMap>? map;
     private WorldClimate? worldClimate;
     private WorldOceanMap? ocean;
-    private MaritimeServer? server;
-    private MaritimeClient? client;
+    private SeaShareClient? client;
     private Seasons? seasons;
     private readonly HashSet<(int X, int Z)> calibrated = [];
 
@@ -49,7 +47,7 @@ public class ClimateModSystem : ModSystem
     {
         this.api = api;
         config = new Lazy<ClimateConfig>(() => api.Assets.Get<ClimateConfig>(ConfigAsset));
-        api.Network.RegisterChannel(ChannelName).RegisterMessageType<MaritimePacket>();
+        api.Network.RegisterChannel(ChannelName).RegisterMessageType<SeaSharePacket>();
         VanillaTemperature.Attach(this, api.Side);
     }
 
@@ -64,14 +62,13 @@ public class ClimateModSystem : ModSystem
         map = new Lazy<ClimateMap>(() => CreateMap(sapi));
         sapi.Event.SaveGameLoaded += () => Calibration.Load(sapi.WorldManager.SaveGame.GetData(CalibrationKey));
         sapi.Event.GameWorldSave += () => sapi.WorldManager.SaveGame.StoreData(CalibrationKey, Calibration.ToBytes());
-        server = new MaritimeServer(this, sapi);
-        server.Start();
+        new ClimateServer(this, sapi).Start();
         ClimateCommands.Register(this, sapi);
     }
 
     public override void StartClientSide(ICoreClientAPI capi)
     {
-        client = new MaritimeClient(capi);
+        client = new SeaShareClient(capi);
         client.Start();
         ClimateCommands.Register(this, capi);
     }
@@ -86,10 +83,7 @@ public class ClimateModSystem : ModSystem
 
     public IServerNetworkChannel Channel(ICoreServerAPI sapi) => sapi.Network.GetChannel(ChannelName);
 
-    public double? MaritimeAt(double x, double z) => map != null ? Map.Static.MaritimeAt(x, z) : client?.At(x, z);
-
-    public static double BlockMetres(ClimateConfig config, IWorldAccessor world) =>
-        config.RealPolarEquatorMetres / world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
+    public double? SeaShareAt(double x, double z) => map != null ? Map.Static.SeaShareAt(x, z) : client?.At(x, z);
 
     public void Log(string format, params object[] args) => this.Logs().Decision("climate", format, args);
 
@@ -102,7 +96,6 @@ public class ClimateModSystem : ModSystem
         if (!Calibration.Add(Ocean.At(x / WorldOceanMap.PixelSize, z / WorldOceanMap.PixelSize), water)) return;
         Log("ocean map calibrated against the built world: open sea from {0} of 255", Calibration.SeaFrom);
         if (map is { IsValueCreated: true }) map.Value.Static.Forget();
-        server?.Resend();
         Calibrated?.Invoke();
     }
 
@@ -114,10 +107,11 @@ public class ClimateModSystem : ModSystem
         var landforms = new RegionMaps((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.LandformMap, () => LandformLayer(sapi),
             regionSize / LandformHeights.PixelSize, TerraGenConfig.landformMapPadding);
         var ground = new LandformHeights(landforms, () => NoiseLandforms.landforms?.LandFormsByIndex, Ocean, world.SeaLevel, sapi.WorldManager.MapSizeY);
-        var staticMap = new StaticMap(Config.Map, WorldClimate, new SeaShares(Ocean, Calibration), ground, z => calendar.OnGetLatitude?.Invoke(z) ?? 0.5,
-            BlockMetres(Config, world), Log);
-        Log("static map: cells of {0} blocks, the sea's air reaching {1} km at {2:0} m a block", Config.Map.CellBlocks, Config.Map.MaritimeReachKm, BlockMetres(Config, world));
-        return new ClimateMap(staticMap, Seasons, () => calendar.DaysPerYear, () => calendar.SeasonOverride);
+        var staticMap = new StaticMap(Config.Map, WorldClimate, new SeaShares(Ocean, Calibration), ground, Latitude, () => Calibration.SeaFrom, Log);
+        Log("static map: cells of {0} blocks", Config.Map.CellBlocks);
+        return new ClimateMap(staticMap, Seasons, WorldClimate, Latitude, () => calendar.DaysPerYear, () => calendar.SeasonOverride);
+
+        double Latitude(double z) => calendar.OnGetLatitude?.Invoke(z) ?? 0.5;
     }
 
     private MapLayerBase? OceanLayer(ICoreServerAPI sapi)

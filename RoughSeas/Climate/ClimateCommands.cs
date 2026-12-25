@@ -31,15 +31,15 @@ public static class ClimateCommands
                 .HandleWith(args => Later(climate, sapi, args, () => Here(climate, sapi, (Vec3d)args[0])))
             .EndSubCommand()
             .BeginSubCommand("draw")
-                .WithDescription("Draws the map round a place as a picture, a pixel square for each cell: temperature, season, reach, sea, wetness, height or all")
+                .WithDescription("Draws the map round a place as a picture, a pixel square for each cell: temperature, season, sea, wetness, height or all")
                 .WithArgs(parsers.OptionalWord("layer"), parsers.OptionalIntRange("month", 1, MonthsPerYear), parsers.OptionalInt("radius", DefaultPictureRadius),
                     parsers.OptionalWorldPosition("position"))
                 .HandleWith(args => Later(climate, sapi, args, () => Draw(climate, sapi, (string?)args[0] ?? AllLayers, (int)args[1], (int)args[2], (Vec3d)args[3])))
             .EndSubCommand()
             .BeginSubCommand("ground")
-                .WithDescription("The landform's estimate of the ground's height in the loaded cells near a place, beside the built terrain's")
+                .WithDescription("The landform's estimate of the ground's height in the cells near a place, beside the built terrain's where it is loaded")
                 .WithArgs(parsers.OptionalWorldPosition("position"))
-                .HandleWith(args => TextCommandResult.Success(Ground(climate, sapi, (Vec3d)args[0])))
+                .HandleWith(args => Later(climate, sapi, args, () => Ground(climate, sapi, (Vec3d)args[0])))
             .EndSubCommand();
     }
 
@@ -50,9 +50,9 @@ public static class ClimateCommands
             .HandleWith(_ =>
             {
                 var pos = capi.World.Player.Entity.Pos.AsBlockPos;
-                var maritime = climate.MaritimeAt(pos.X, pos.Z);
+                var seaShare = climate.SeaShareAt(pos.X, pos.Z);
                 var now = capi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.NowValues)?.Temperature;
-                return TextCommandResult.Success($"the sea's air {maritime:0.000} here, the air {now:0.0} °C now at {pos.Y}");
+                return TextCommandResult.Success($"sea {seaShare:0.000} here, the air {now:0.0} °C now at {pos.Y}");
             });
     }
 
@@ -61,11 +61,11 @@ public static class ClimateCommands
         var map = climate.Map;
         var cell = map.Static.CellAt(position.X, position.Z);
         var calendar = sapi.World.Calendar;
-        var maritime = map.Static.MaritimeAt(position.X, position.Z);
+        var seaShare = map.Static.SeaShareAt(position.X, position.Z);
         var report = new StringBuilder()
             .Append($"cell {cell.X} {cell.Z}: latitude {cell.Latitude * 90:0.0}°, yearly mean {cell.Celsius:0.0} °C at sea level, wetness {cell.Wetness:0.00}, ")
-            .Append($"sea {cell.SeaShare:P0}, ground {cell.GroundMetres:0} blocks above the sea, the sea's air {cell.Maritime:0.00} (here {maritime:0.00})");
-        report.Append("\nmonth: land / sea / air swing, water, the game's air here at sea level and its own");
+            .Append($"sea {cell.SeaShare:0.00} (here {seaShare:0.00}), ground {cell.GroundBlocks:0} blocks above the sea");
+        report.Append("\nmonth: land / sea / air swing, water, the air in play here at sea level and vanilla's without our season");
         var seasons = map.Seasons;
         var latitude = calendar.OnGetLatitude(position.Z);
         var pos = new BlockPos((int)position.X, sapi.World.SeaLevel, (int)position.Z, Dimensions.NormalWorld);
@@ -75,8 +75,8 @@ public static class ClimateCommands
             var days = yearRel * calendar.DaysPerYear + DiurnalMeanHour / calendar.HoursPerDay;
             var game = sapi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, days)?.Temperature;
             var land = seasons.Land(latitude, yearRel, map.SeasonOverride);
-            var vanilla = game - maritime * (seasons.Sea(latitude, yearRel, map.SeasonOverride) - land);
-            report.Append($"\n{month,2}: {land,6:0.0} / {seasons.Sea(latitude, yearRel, map.SeasonOverride),6:0.0} / {seasons.Air(latitude, yearRel, map.SeasonOverride, maritime),6:0.0}")
+            var vanilla = game - seasons.Correction(latitude, yearRel, map.SeasonOverride, seaShare, cell.Celsius);
+            report.Append($"\n{month,2}: {land,6:0.0} / {seasons.Sea(latitude, yearRel, map.SeasonOverride),6:0.0} / {seasons.Air(latitude, yearRel, map.SeasonOverride, seaShare, cell.Celsius),6:0.0}")
                 .Append($", water {map.SeaSurfaceCelsius(position.X, position.Z, days),5:0.0}, air {game,5:0.0} °C, vanilla's {vanilla,5:0.0}");
         }
         return report.ToString();
@@ -108,7 +108,7 @@ public static class ClimateCommands
         {
             var (sum, columns) = Built(sapi, cellX * map.CellBlocks, cellZ * map.CellBlocks, map.CellBlocks);
             var built = columns > 0 ? $"{sum / columns:0} over {columns} columns" : "not built";
-            report.Append($"\n{cellX} {cellZ}: {map.Cell(cellX, cellZ).GroundMetres:0} / {built}");
+            report.Append($"\n{cellX} {cellZ}: {map.Cell(cellX, cellZ).GroundBlocks:0} / {built}");
         }
         return report.ToString();
     }

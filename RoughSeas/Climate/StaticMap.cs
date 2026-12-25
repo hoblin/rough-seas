@@ -5,37 +5,22 @@ namespace RoughSeas.Climate;
 
 /// <param name="Celsius">The worldgen yearly mean at sea level.</param>
 /// <param name="Wetness">The worldgen rainfall, 0 to 1.</param>
-/// <param name="Maritime">The share of the sea's air, 0 inland to 1 on the open ocean.</param>
-public readonly record struct ClimateCell(int X, int Z, double Latitude, double Celsius, double Wetness, double SeaShare, double GroundMetres, double Maritime);
+public readonly record struct ClimateCell(int X, int Z, double Latitude, double Celsius, double Wetness, double SeaShare, double GroundBlocks);
 
-public class StaticMap
+/// <summary>
+/// The climate's cells, fixed on the world and each worked out when first asked, from the world's own layers alone, so a
+/// place answers the same before and after it is built. A cell is kept with the ocean calibration it was read by.
+/// </summary>
+public class StaticMap(StaticMapConfig config, WorldClimate climate, SeaShares sea, LandformHeights ground, Func<double, double> latitude,
+    Func<int> calibration, Action<string, object[]>? log = null)
 {
-    private readonly int cellBlocks;
-    private readonly WorldClimate climate;
-    private readonly LandformHeights ground;
-    private readonly Func<double, double> latitude;
-    private readonly SeaShares sea;
-    private readonly MaritimeField maritime;
-    private readonly ConcurrentDictionary<(int X, int Z), ClimateCell> cells = new(Environment.ProcessorCount, 0);
+    private readonly SeaShares sea = sea;
+    private readonly ConcurrentDictionary<(int X, int Z, int Calibration), ClimateCell> cells = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z, int Calibration), double> shares = new(Environment.ProcessorCount, 0);
 
-    public StaticMap(StaticMapConfig config, WorldClimate climate, SeaShares sea, LandformHeights ground, Func<double, double> latitude, double blockMetres,
-        Action<string, object[]>? log = null)
-    {
-        cellBlocks = config.CellBlocks;
-        this.climate = climate;
-        this.ground = ground;
-        this.latitude = latitude;
-        this.sea = sea;
-        maritime = new MaritimeField((x, z) => sea.At(x * cellBlocks, z * cellBlocks), config, cellBlocks * blockMetres / 1000, log);
-    }
+    public int CellBlocks => config.CellBlocks;
 
-    public int CellBlocks => cellBlocks;
-
-    public WorldClimate Climate => climate;
-
-    public double Latitude(double z) => latitude(z);
-
-    public (int X, int Z) CellOf(double x, double z) => ((int)Math.Floor(x / cellBlocks), (int)Math.Floor(z / cellBlocks));
+    public (int X, int Z) CellOf(double x, double z) => ((int)Math.Floor(x / CellBlocks), (int)Math.Floor(z / CellBlocks));
 
     public ClimateCell CellAt(double x, double z)
     {
@@ -43,33 +28,35 @@ public class StaticMap
         return Cell(cellX, cellZ);
     }
 
-    public ClimateCell Cell(int cellX, int cellZ) => cells.GetOrAdd((cellX, cellZ), static (key, map) => map.Build(key.X, key.Z), this);
+    public ClimateCell Cell(int cellX, int cellZ) => cells.GetOrAdd((cellX, cellZ, calibration()), static (key, map) => map.Build(key.X, key.Z), this);
 
-    public double MaritimeAt(double x, double z)
+    public double SeaShare(int cellX, int cellZ) =>
+        shares.GetOrAdd((cellX, cellZ, calibration()), static (key, map) => map.sea.Of(key.X * map.CellBlocks, key.Z * map.CellBlocks, map.CellBlocks), this);
+
+    public double SeaShareAt(double x, double z)
     {
-        var (cellX, cellZ) = (x / cellBlocks - 0.5, z / cellBlocks - 0.5);
+        var (cellX, cellZ) = (x / CellBlocks - 0.5, z / CellBlocks - 0.5);
         var (westX, northZ) = ((int)Math.Floor(cellX), (int)Math.Floor(cellZ));
         var (east, south) = (cellX - westX, cellZ - northZ);
-        var north = maritime.At(westX, northZ) * (1 - east) + maritime.At(westX + 1, northZ) * east;
-        var southern = maritime.At(westX, northZ + 1) * (1 - east) + maritime.At(westX + 1, northZ + 1) * east;
+        var north = SeaShare(westX, northZ) * (1 - east) + SeaShare(westX + 1, northZ) * east;
+        var southern = SeaShare(westX, northZ + 1) * (1 - east) + SeaShare(westX + 1, northZ + 1) * east;
         return north * (1 - south) + southern * south;
     }
 
-    public double Maritime(int cellX, int cellZ) => maritime.At(cellX, cellZ);
-
-    public void Warm(double x, double z, int blocks) => maritime.Warm(x / cellBlocks, z / cellBlocks, (double)blocks / cellBlocks);
-
     public void Forget()
     {
-        maritime.Forget();
         cells.Clear();
+        shares.Clear();
     }
 
     private ClimateCell Build(int cellX, int cellZ)
     {
-        var (x, z) = ((cellX + 0.5) * cellBlocks, (cellZ + 0.5) * cellBlocks);
+        var (x, z) = ((cellX + 0.5) * CellBlocks, (cellZ + 0.5) * CellBlocks);
         var (celsius, rainfall) = climate.At(x, z);
-        return new ClimateCell(cellX, cellZ, latitude(z), celsius, rainfall, sea.Of(cellX * cellBlocks, cellZ * cellBlocks, cellBlocks),
-            ground.MetresAboveSea(cellX * cellBlocks, cellZ * cellBlocks, cellBlocks), maritime.At(cellX, cellZ));
+        var cell = new ClimateCell(cellX, cellZ, latitude(z), celsius, rainfall, SeaShare(cellX, cellZ),
+            ground.BlocksAboveSea(cellX * CellBlocks, cellZ * CellBlocks, CellBlocks));
+        log?.Invoke("cell {0} {1}: latitude {2:0.0}°, {3:0.0} °C, wetness {4:0.00}, sea {5:0.00}, ground {6:0} blocks above the sea",
+            [cellX, cellZ, cell.Latitude * 90, celsius, rainfall, cell.SeaShare, cell.GroundBlocks]);
+        return cell;
     }
 }

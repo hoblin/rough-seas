@@ -2,14 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using SkiaSharp;
 
 namespace RoughSeas.Climate;
 
 public abstract class PictureLayer(string code, string unit, double low, double high)
 {
-    public static readonly PictureLayer[] All = [new UsualTemperature(), new SeasonalSwing(), new SeaReach(), new SeaShareLayer(), new GroundWetness(), new LandHeight()];
+    public static readonly PictureLayer[] All = [new UsualTemperature(), new SeasonalSwing(), new SeaShareLayer(), new GroundWetness(), new LandHeight()];
 
     public string Code => code;
     public string Unit => unit;
@@ -46,11 +45,6 @@ public class SeasonalSwing() : PictureLayer("season", "°C from the yearly mean"
     public override SKColor Colour(double value) => Ramp(Math.Clamp((value - Low) / (High - Low), 0, 1), Thermal);
 }
 
-public class SeaReach() : PictureLayer("reach", "share of the sea's air", 0, 1)
-{
-    public override double Value(ClimateMap map, ClimateCell cell, double yearRel) => cell.Maritime;
-}
-
 public class SeaShareLayer() : PictureLayer("sea", "share of sea", 0, 1)
 {
     public override double Value(ClimateMap map, ClimateCell cell, double yearRel) => cell.SeaShare;
@@ -63,7 +57,7 @@ public class GroundWetness() : PictureLayer("wetness", "worldgen rainfall", 0, 1
 
 public class LandHeight() : PictureLayer("height", "blocks above the sea", 0, 120)
 {
-    public override double Value(ClimateMap map, ClimateCell cell, double yearRel) => cell.GroundMetres;
+    public override double Value(ClimateMap map, ClimateCell cell, double yearRel) => cell.GroundBlocks;
 }
 
 public class ClimatePicture(ClimateMap map)
@@ -81,10 +75,11 @@ public class ClimatePicture(ClimateMap map)
         var radius = radiusBlocks / cellMap.CellBlocks;
         var side = 2 * radius + 1;
         var cells = new ClimateCell[side * side];
-        Parallel.For(0, side, z =>
+        for (var z = 0; z < side; z++)
+        for (var x = 0; x < side; x++)
         {
-            for (var x = 0; x < side; x++) cells[z * side + x] = cellMap.Cell(centreCellX - radius + x, centreCellZ - radius + z);
-        });
+            cells[z * side + x] = cellMap.Cell(centreCellX - radius + x, centreCellZ - radius + z);
+        }
         var values = cells.Select(cell => layer.Value(map, cell, yearRel)).ToArray();
 
         using var bitmap = new SKBitmap(side * PixelsPerCell, side * PixelsPerCell + LegendPixels);

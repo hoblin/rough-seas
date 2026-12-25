@@ -27,19 +27,10 @@ public class RegionMaps(Func<int, int, IntDataMap2D?> loaded, Func<MapLayerBase?
         return generated.GetOrAdd((regionX, regionZ), static (key, maps) => maps.Generate(key.X, key.Z), this);
     }
 
-    /// <summary>One pixel as its region's map holds it, asked of the layer in a window padded as a region is when not built or cached.</summary>
-    public int? Pixel(int pixelX, int pixelZ)
+    public int? At(int pixelX, int pixelZ)
     {
         var (regionX, regionZ) = ((int)Math.Floor((double)pixelX / pixelsPerRegion), (int)Math.Floor((double)pixelZ / pixelsPerRegion));
-        var (inX, inZ) = (pixelX - regionX * pixelsPerRegion, pixelZ - regionZ * pixelsPerRegion);
-        if (loaded(regionX, regionZ) is { Data.Length: > 0 } own && own.InnerSize == pixelsPerRegion) return own.GetUnpaddedInt(inX, inZ);
-        if (generated.TryGetValue((regionX, regionZ), out var map)) return map.GetUnpaddedInt(inX, inZ);
-        if ((layer ??= generator()) == null) return null;
-        var size = 2 * padding + 1;
-        lock (layer)
-        {
-            return layer.GenLayer(pixelX - padding, pixelZ - padding, size, size)[padding * size + padding];
-        }
+        return Of(regionX, regionZ)?.GetUnpaddedInt(pixelX - regionX * pixelsPerRegion, pixelZ - regionZ * pixelsPerRegion);
     }
 
     private IntDataMap2D Generate(int regionX, int regionZ)

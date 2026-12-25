@@ -17,20 +17,18 @@ public class LandformHeights(RegionMaps landforms, Func<LandformVariant[]?> vari
 
     public static int PixelSize => TerraGenConfig.landformMapScale;
 
-    public double MetresAboveSea(int x, int z, int blocks)
+    public double BlocksAboveSea(int x, int z, int blocks)
     {
         if ((surfaces ??= Surfaces()) is not { Length: > 0 } heights) return 0;
         var pixels = blocks / PixelSize;
-        var perRegion = landforms.PixelsPerRegion;
         var submersion = mapSizeY / 256 * OceanSubmersionPerValue;
         var total = 0.0;
         for (var dz = 0; dz < pixels; dz++)
         for (var dx = 0; dx < pixels; dx++)
         {
-            var (pixelX, pixelZ) = (x / PixelSize + dx, z / PixelSize + dz);
-            var (regionX, regionZ) = (Math.DivRem(pixelX, perRegion, out var inX), Math.DivRem(pixelZ, perRegion, out var inZ));
-            if (landforms.Of(regionX, regionZ)?.GetUnpaddedInt(inX, inZ) is not { } index || index < 0 || index >= heights.Length) continue;
-            var oceanValue = ocean.At(pixelX * PixelSize / WorldOceanMap.PixelSize, pixelZ * PixelSize / WorldOceanMap.PixelSize);
+            var (pixelX, pixelZ) = ((int)Math.Floor((double)x / PixelSize) + dx, (int)Math.Floor((double)z / PixelSize) + dz);
+            if (landforms.At(pixelX, pixelZ) is not { } index || index < 0 || index >= heights.Length) continue;
+            var oceanValue = ocean.At((int)Math.Floor((double)pixelX * PixelSize / WorldOceanMap.PixelSize), (int)Math.Floor((double)pixelZ * PixelSize / WorldOceanMap.PixelSize));
             total += Math.Max(0, heights[index] - oceanValue * submersion - seaLevel);
         }
         return total / (pixels * pixels);

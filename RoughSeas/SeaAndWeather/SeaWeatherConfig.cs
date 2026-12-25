@@ -20,6 +20,7 @@ public class SeaWeatherConfig
 
 public class WavesConfig
 {
+    public double RealPolarEquatorMetres;
     public double KneeMetres;
     public double CeilingMetres;
     public int FetchStepBlocks;
@@ -47,7 +48,6 @@ public class CurrentsConfig
     public double InteriorMps;
     public double WesternBoundaryCelsius;
     public double EasternBoundaryCelsius;
-    public double SeawaterFreezingCelsius;
     public int BasinReachBlocks;
 }
 

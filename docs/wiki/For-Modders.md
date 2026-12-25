@@ -28,12 +28,12 @@ If you build on these pages, or need something they don't give, tell us on the [
 
 ### The seasons of the sea and the land
 
-The temperature in play is ours: each place's yearly mean from worldgen, and a season that swings by how much sea lies round it ([Reading the weather](Reading-the-Weather#read-it-as-you-would-in-vanilla)).
+The temperature in play is ours: each place's yearly mean from worldgen, and a season that swings wide on land and narrow and late on the sea, a coast between them by its share of sea ([Reading the weather](Reading-the-Weather#read-it-as-you-would-in-vanilla)).
 
-- A postfix on `ModTemperature.updateTemperature` adds the difference between our season and vanilla's. Worldgen's temperature (`WorldGenValues`) is vanilla's as before.
+- A postfix on `ModTemperature.updateTemperature` adds the difference between our season and vanilla's (`Seasons.Correction`). Worldgen's temperature (`WorldGenValues`) is vanilla's as before.
 - `SeaCurrent.WaterCelsius` follows the sea's seasons: coldest late in winter, warmest late in summer.
-- The climate is a module of its own, `RoughSeas.Climate`: `ClimateModSystem`, `config/climate.json` and `[climate]` log lines. `WorldClimate`, `RegionMaps`, `GenLayerLock`, `WorldOceanMap` and `OceanCalibration` moved there from `RoughSeas.SeaAndWeather`, and `seaweather.json`'s `ocean` block and `waves.realPolarEquatorMetres` into `climate.json`.
-- The server sends each player the sea's share round them on the `roughseas:climate` channel, so the client's temperature is the server's.
+- The climate is a module of its own, `RoughSeas.Climate`: `ClimateModSystem`, `config/climate.json` and `[climate]` log lines. `WorldClimate`, `RegionMaps`, `GenLayerLock`, `WorldOceanMap` and `OceanCalibration` moved there from `RoughSeas.SeaAndWeather`, and `seaweather.json`'s `ocean` block into `climate.json`; `currents.seawaterFreezingCelsius` is `climate.json`'s `seasons.seawaterFreezingCelsius`, and `OceanCurrents` and `SeaWeatherModel` take it, with the water's own temperature, in their constructors.
+- The server sends each player the share of sea of the cells round them on the `roughseas:climate` channel, so the client's temperature is the server's.
 
 ### A log level of our own
 
