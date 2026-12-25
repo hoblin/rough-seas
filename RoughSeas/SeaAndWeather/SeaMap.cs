@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
@@ -11,8 +12,11 @@ namespace RoughSeas.SeaAndWeather;
 /// save for a region a client takes for the first time: the client reads that snapshot at once, while the copy still
 /// eases from the one before.
 /// </summary>
-public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSize) : ISeaSource
+public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSize, Func<double>? realSeconds = null) : ISeaSource
 {
+    private static readonly Stopwatch Uptime = Stopwatch.StartNew();
+
+    private readonly Func<double> realSeconds = realSeconds ?? (() => Uptime.Elapsed.TotalSeconds);
     private readonly ConcurrentDictionary<(int X, int Z), Region> regions = new(Environment.ProcessorCount, 0);
     private readonly BeaufortScale beaufort = new(config.Beaufort);
 
@@ -75,12 +79,13 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var key = (snapshot.RegionX, snapshot.RegionZ);
         var samples = snapshot.Samples();
         var generations = snapshot.Generations();
+        var received = realSeconds();
         regions.AddOrUpdate(key,
-            _ => new Region(samples, samples, snapshot.TotalHours, 0, snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations),
+            _ => new Region(samples, samples, snapshot.TotalHours, received, 0, snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations),
             (_, old) => snapshot.TotalHours < old.SnapshotHours
                 ? old
-                : new Region(old.Side == snapshot.CellsPerSide ? old.To : samples, samples, snapshot.TotalHours,
-                    Span(snapshot.TotalHours - old.SnapshotHours), snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations));
+                : new Region(old.Side == snapshot.CellsPerSide ? old.To : samples, samples, snapshot.TotalHours, received,
+                    Span(received - old.ReceivedSeconds), snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations));
         foreach (var stale in regions.Keys) Fresh(stale);
     }
 
@@ -88,14 +93,14 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
 
     private double Now => clock.Hours;
 
-    private double Span(double hours) => hours <= config.Map.StaleHours ? clock.HoursAt(config.Map.UpdateSeconds) : 0;
+    private double Span(double seconds) => seconds <= config.Map.StaleSeconds ? clock.HoursAt(config.Map.UpdateSeconds) : 0;
 
     private (int X, int Z) RegionOf(double x, double z) => ((int)Math.Floor(x / regionSize()), (int)Math.Floor(z / regionSize()));
 
     private Region? Fresh((int X, int Z) key)
     {
         if (!regions.TryGetValue(key, out var region)) return null;
-        if (Now - region.SnapshotHours <= config.Map.StaleHours) return region;
+        if (realSeconds() - region.ReceivedSeconds <= config.Map.StaleSeconds) return region;
         regions.TryRemove(key, out _);
         return null;
     }
@@ -123,7 +128,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         sum[9] += cell.Depth * w;
     }
 
-    private sealed record Region(SeaSample[] From, SeaSample[] To, double SnapshotHours, double SpanHours, int Side, double Mps,
+    private sealed record Region(SeaSample[] From, SeaSample[] To, double SnapshotHours, double ReceivedSeconds, double SpanHours, int Side, double Mps,
         long FirstWaveSlot, WaveGeneration[] Generations)
     {
         public SeaSample At(int cellX, int cellZ, double now)

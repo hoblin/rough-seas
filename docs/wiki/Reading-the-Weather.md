@@ -14,7 +14,7 @@ Wind direction, waves and currents have no place in vanilla; read them from our 
 Our model of the wind, the storms and the waves stands on two things it never changes: the world as worldgen built it, and its climate as the game computes it. A mod that changes those changes our sea:
 
 - **Temperature**, moved by any mod, through the game's own climate: how strong our gales grow, which follows the season's temperature gradient, and whether a storm snows or thunders.
-- **The world's rainfall as worldgen laid it down**, under the world's precipitation setting: how often ordinary showers come. We rebuild it from the seed and the world's settings, so a mod that changes the rain through `OnGetClimate` doesn't change how often our showers come.
+- **The world's climate as worldgen laid it down**, under the world's precipitation and temperature settings: how often ordinary showers come, and where storms are born. We read it from the world's own climate map, a built region's and, where nothing is built yet, the world's own climate layer, so a worldgen mod that lays out another climate moves our showers and storms with it. A mod that changes the rain through `OnGetClimate` doesn't change how often our showers come.
 - **The ocean map**: where the sea is ([The ocean map](The-Ocean-Map)).
 
 A mod that sets the weather in vanilla's place doesn't reach our model. A wind pattern you set, or another mod's storm, changes what vanilla reports where it blows; our own wind, our storms and the waves they raise go on as our model has them, and so does what `ISeaWeather` answers. A precipitation override dries our rain, as it dries vanilla's, but leaves the wind and the sea as they were.

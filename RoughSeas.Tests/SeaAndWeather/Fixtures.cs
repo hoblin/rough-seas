@@ -24,7 +24,14 @@ public static class Fixtures
     public static SeaWeatherModel Model(long seed, double latitude = NorthernLatitude) => Model(seed, _ => latitude);
 
     public static SeaWeatherModel Model(long seed, Func<double, double> latitude) =>
-        new(seed, Config(), new WorldClimate(seed, new TreeAttribute(), MapSize), Basins(seed), latitude, HoursPerYear, BlockMetres);
+        new(seed, Config(), Climate(seed), Basins(seed), latitude, HoursPerYear, BlockMetres);
+
+    public const int RegionSize = 512;
+
+    public static MapLayerBase ClimateLayer(long seed) =>
+        GenMaps.GetClimateMapGen(seed + 1, new NoiseClimateRealistic(seed, (double)MapSize / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale, 50000, 6, 14));
+
+    public static WorldClimate Climate(long seed) => new((_, _) => null, () => ClimateLayer(seed), RegionSize);
 
     public static OceanBasins Basins(long seed, string landcover = "0.3") =>
         new(Ocean(seed, landcover), new OceanCalibration(Config().Ocean), Config().Currents);

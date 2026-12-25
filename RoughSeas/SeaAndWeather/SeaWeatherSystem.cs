@@ -78,7 +78,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     {
         VanillaWeatherPatches.Detach(api.Side);
         if (api.Side == EnumAppSide.Client) WindOnCoordinates.Detach();
-        if (api.Side == EnumAppSide.Server) OceanGenLock.Detach();
+        if (api.Side == EnumAppSide.Server) GenLayerLock.Detach();
     }
 
     public SeaWeatherConfig Config => config.Value;
@@ -135,7 +135,8 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         var calendar = world.Calendar;
         var basins = new OceanBasins(Ocean(sapi), calibration!, Config.Currents);
         var blockMetres = Config.Waves.RealPolarEquatorMetres / world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
-        var climate = new WorldClimate(world.Seed, world.Config, world.BlockAccessor.MapSizeZ);
+        var climate = new WorldClimate((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.ClimateMap, () => Layer(sapi, genMaps => genMaps.climateGen, "climate"),
+            sapi.WorldManager.RegionSize);
         var weather = new SeaWeatherModel(
             world.Seed,
             Config,
@@ -158,14 +159,14 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         return condition.Temperature;
     }
 
-    private WorldOceanMap Ocean(ICoreServerAPI sapi) => ocean ??= new WorldOceanMap(sapi, new GeneratedOcean(() => Generator(sapi)));
+    private WorldOceanMap Ocean(ICoreServerAPI sapi) => ocean ??= new WorldOceanMap(sapi, new GeneratedOcean(() => Layer(sapi, genMaps => genMaps.oceanGen, "ocean")));
 
-    private MapLayerBase? Generator(ICoreServerAPI sapi)
+    private MapLayerBase? Layer(ICoreServerAPI sapi, System.Func<GenMaps, MapLayerBase?> of, string map)
     {
-        var generator = sapi.ModLoader.GetModSystem<GenMaps>()?.oceanGen;
+        var generator = sapi.ModLoader.GetModSystem<GenMaps>() is { } genMaps ? of(genMaps) : null;
         if (generator == null) return null;
-        OceanGenLock.Attach(generator);
-        Log("ocean map: built regions' own, and the world's {0} where not built", generator.GetType().Name);
+        GenLayerLock.Attach(generator);
+        Log("{0} map: built regions' own, and the world's {1} where not built", map, generator.GetType().Name);
         return generator;
     }
 

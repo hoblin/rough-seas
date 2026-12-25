@@ -1,4 +1,4 @@
-What Rough Seas' wind and storms stand on, and where we bent it. The waves they raise are on [The science of the waves](The-Science-of-the-Waves).
+What Rough Seas' wind, rain and storms stand on, and where we bent it. The waves they raise are on [The science of the waves](The-Science-of-the-Waves).
 
 ## The world's scale
 
@@ -10,6 +10,11 @@ What Rough Seas' wind and storms stand on, and where we bent it. The waves they 
 - **The Beaufort scale**, as the World Meteorological Organization keeps it, names the wind's strength everywhere in the mod. ([Beaufort scale](https://en.wikipedia.org/wiki/Beaufort_scale))
 - **Background wind.** About 7 m/s over the open sea and 2–4 m/s over land are the means reanalyses and ship records give. Out of storms the wind averages 7 m/s at sea and 4 m/s ashore. ([Copernicus wind climatology](https://data.marine.copernicus.eu/product/WIND_GLO_PHY_CLIMATE_L4_MY_012_003))
 - **Prevailing winds** follow the Earth's circulation by latitude: the trade winds, the westerlies and the polar easterlies.
+
+## Rain
+
+- **How often.** Out of storms, showers fall on as large a share of the hours as satellites measure for the climate: under 4 percent in deserts, about 10 percent in most places, over 30 percent in the tropical rain belts (hourly CMORPH; [Trenberth and Zhang 2018](https://www.osti.gov/biblio/1541808)). The climate is the world's own, as worldgen laid it out: a desert ends where the game's cacti stop growing, at a rainfall of 0.25, and a rainforest starts where its kapok and tree ferns grow, at 0.73. Between them the share follows the place's rainfall. Storms bring their own rain on top.
+- **How long.** A shower stays over one place for about two hours. Hourly records give 1.5 to over 3 hours.
 
 ## Gales: mid-latitude depressions
 

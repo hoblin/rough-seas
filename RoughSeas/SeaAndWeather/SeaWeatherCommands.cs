@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 
@@ -80,6 +81,17 @@ public static class SeaWeatherCommands
                     sapi.ChatCommands.Parsers.OptionalDouble("radius", double.NaN))
                 .HandleWith(args => TextCommandResult.Success(Stage(sea, sapi, args.Caller.Pos, (string)args[0], (double)args[1], (double)args[2])))
             .EndSubCommand()
+            .BeginSubCommand("rain")
+                .WithDescription("The worldgen climate here as the model reads it and as the world gives it, and the share of hours the model rains here over the coming days, from showers and from storms")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultForecastDays),
+                    sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var (pos, days) = (((Vec3d)args[1]).Clone(), (double)args[0]);
+                    var world = sapi.World.BlockAccessor.GetClimateAt(new BlockPos((int)pos.X, sapi.World.SeaLevel, (int)pos.Z, Dimensions.NormalWorld), EnumGetClimateMode.WorldGenValues);
+                    return days > 0 ? Later(sapi, args, () => Rain(sea, pos, days * sapi.World.Calendar.HoursPerDay, world)) : NoDays;
+                })
+            .EndSubCommand()
             .BeginSubCommand("currents")
                 .WithDescription("The warmest, the coldest and the fastest current within a range of you, up to 8000 blocks")
                 .RequiresPlayer()
@@ -113,6 +125,20 @@ public static class SeaWeatherCommands
             + $"vanilla wind ({vanilla.X:0.00}, {vanilla.Z:0.00})";
     }
 
+    private static string Rain(SeaWeatherSystem sea, Vec3d pos, double span, ClimateCondition? world)
+    {
+        var weather = sea.Model.Weather;
+        var (celsius, rainfall) = weather.Climate.At(pos.X, pos.Z);
+        var now = sea.Clock.Hours;
+        var hours = Enumerable.Range(0, (int)span).Select(hour => now + hour).ToArray();
+        var raining = hours.Count(hour => weather.RainCloudness(pos.X, pos.Z, hour) > 0.5);
+        var stormy = hours.Count(hour => weather.StormsAt(pos.X, pos.Z, hour) is { Presence: > 0 } storms && 0.5 * storms.Presence + storms.Rain > 0.5);
+        var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00}";
+        return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
+            + $"Over the next {span:0} hours it rains {(double)raining / hours.Length:P1} of the hours, storms {(double)stormy / hours.Length:P1}; "
+            + $"showers alone would rain {sea.Config.Showers.ShareAt(rainfall):P1} of them";
+    }
+
     private static string Storms(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
     {
         var now = sea.Clock.Hours;
@@ -138,7 +164,11 @@ public static class SeaWeatherCommands
 
     private static TextCommandResult Later(ICoreServerAPI sapi, TextCommandCallingArgs args, Func<string> answer)
     {
-        void Reply(string message, EnumChatType type) => (args.Caller.Player as IServerPlayer)?.SendMessage(args.Caller.FromChatGroupId, message, type);
+        void Reply(string message, EnumChatType type)
+        {
+            if (args.Caller.Player is IServerPlayer player) player.SendMessage(args.Caller.FromChatGroupId, message, type);
+            else sapi.Logger.Notification(message);
+        }
 
         Task.Run(answer).ContinueWith(task => sapi.Event.EnqueueMainThreadTask(() =>
         {

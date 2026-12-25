@@ -1,85 +1,57 @@
 using System;
 using System.Collections.Concurrent;
-using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
-using Vintagestory.API.MathTools;
-using Vintagestory.API.Util;
+using Climate = Vintagestory.API.Common.Climate;
 using Vintagestory.ServerMods;
 
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// Worldgen climate at any position, loaded or not: GenMaps' climate noise, without its wobble, rebuilt from the
-/// world config, so its settings must follow GenMaps.initWorldGen.
+/// The world's worldgen climate at sea level, loaded or not: a built region's own climate map, and where nothing is
+/// built the world's own climate layer, asked as GenMaps asks it for a region.
 /// </summary>
-[ReliesOn("Vintagestory.ServerMods.GenMaps", "initWorldGen", "the climate noise settings and starting temperatures copied here")]
-public class WorldClimate
+[ReliesOn("Vintagestory.ServerMods.GenMaps", "OnMapRegionGen", "pads a region's climate map by 2, as this class does")]
+[ReliesOn("Vintagestory.Server.ServerWorldMap", "getWorldGenClimateAt", "reads a region's climate map lerped at the position within the region")]
+public class WorldClimate(Func<int, int, IntDataMap2D?> built, Func<MapLayerBase?> generator, int regionSize)
 {
-    private const int CellSize = 2048;
-    private static readonly double BlocksPerNoiseUnit = TerraGenConfig.climateMapScale * TerraGenConfig.climateMapSubScale;
+    private const int Padding = 2;
+    private const int CacheLimit = 1024;
+    // What vanilla's GetClimateAt answers where it knows no climate.
+    private const double UnknownCelsius = 4;
 
-    private readonly NoiseClimate noise;
-    private readonly ConcurrentDictionary<(int CellX, int CellZ), (double Celsius, double Rainfall)> cells = new();
+    private readonly ConcurrentDictionary<(int X, int Z), IntDataMap2D> generated = new(Environment.ProcessorCount, 0);
+    private MapLayerBase? layer;
 
-    public WorldClimate(long seed, ITreeAttribute worldConfig, int mapSizeZ)
+    public (double Celsius, double Rainfall) At(double x, double z)
     {
-        noise = Noise(seed, worldConfig, mapSizeZ);
-    }
-
-    public (double Celsius, double Rainfall) At(double x, double z) =>
-        cells.GetOrAdd(((int)Math.Floor(x / CellSize), (int)Math.Floor(z / CellSize)), Sample);
-
-    public double RainfallAt(double x, double z)
-    {
-        var cellX = x / CellSize - 0.5;
-        var cellZ = z / CellSize - 0.5;
-        var westX = (int)Math.Floor(cellX);
-        var northZ = (int)Math.Floor(cellZ);
-        double Rainfall(int dx, int dz) => cells.GetOrAdd((westX + dx, northZ + dz), static (cell, climate) => climate.Sample(cell), this).Rainfall;
-        return GameMath.BiLerp(Rainfall(0, 0), Rainfall(1, 0), Rainfall(0, 1), Rainfall(1, 1), cellX - westX, cellZ - northZ);
-    }
-
-    private (double Celsius, double Rainfall) Sample((int CellX, int CellZ) cell)
-    {
-        int packed;
-        lock (noise)
-        {
-            packed = noise.GetLerpedClimateAt((cell.CellX + 0.5) * CellSize / BlocksPerNoiseUnit, (cell.CellZ + 0.5) * CellSize / BlocksPerNoiseUnit);
-        }
+        var regionX = (int)Math.Floor(x / regionSize);
+        var regionZ = (int)Math.Floor(z / regionSize);
+        if (Map(regionX, regionZ) is not { } map) return (UnknownCelsius, 0);
+        var packed = map.GetUnpaddedColorLerpedForNormalizedPos((float)(x / regionSize - regionX), (float)(z / regionSize - regionZ));
         return (
             Climate.GetScaledAdjustedTemperatureFloat((packed >> 16) & 0xff, 0),
-            ((packed >> 8) & 0xff) / 255.0
+            Climate.GetRainFall((packed >> 8) & 0xff, Climate.Sealevel) / 255.0
         );
     }
 
-    private static NoiseClimate Noise(long seed, ITreeAttribute worldConfig, int mapSizeZ)
+    private IntDataMap2D? Map(int regionX, int regionZ)
     {
-        NoiseClimate noise = worldConfig.GetString("worldClimate", "realistic") == "realistic"
-            ? Realistic(seed, worldConfig, mapSizeZ)
-            : new NoiseClimatePatchy(seed);
-        noise.rainMul = worldConfig.GetString("globalPrecipitation", "1").ToFloat(1);
-        noise.tempMul = worldConfig.GetString("globalTemperature", "1").ToFloat(1);
-        return noise;
+        if (built(regionX, regionZ) is { Data.Length: > 0 } map) return map;
+        if ((layer ??= generator()) == null) return null;
+        if (generated.TryGetValue((regionX, regionZ), out map!)) return map;
+        if (generated.Count > CacheLimit) generated.Clear();
+        return generated.GetOrAdd((regionX, regionZ), static (region, climate) => climate.Generate(region.X, region.Z), this);
     }
 
-    private static NoiseClimateRealistic Realistic(long seed, ITreeAttribute worldConfig, int mapSizeZ)
+    private IntDataMap2D Generate(int regionX, int regionZ)
     {
-        var (spawnMinTemp, spawnMaxTemp) = worldConfig.GetString("startingClimate") switch
+        var pixels = regionSize / TerraGenConfig.climateMapScale;
+        var size = pixels + 2 * Padding;
+        int[] data;
+        lock (layer!)
         {
-            "hot" => (28, 32),
-            "warm" => (19, 23),
-            "cool" => (-5, 1),
-            "icy" => (-15, -10),
-            _ => (6, 14)
-        };
-        return new NoiseClimateRealistic(
-            seed,
-            (double)mapSizeZ / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale,
-            worldConfig.GetString("polarEquatorDistance", "50000").ToInt(50000),
-            spawnMinTemp,
-            spawnMaxTemp)
-        {
-            GeologicActivityStrength = worldConfig.GetString("geologicActivity").ToFloat(0.05f)
-        };
+            data = layer.GenLayer(regionX * pixels - Padding, regionZ * pixels - Padding, size, size);
+        }
+        return new IntDataMap2D { Data = data, Size = size, TopLeftPadding = Padding, BottomRightPadding = Padding };
     }
 }
