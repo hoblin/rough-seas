@@ -6,6 +6,8 @@ namespace RoughSeas.Climate;
 public interface IOceanMap
 {
     int At(int pixelX, int pixelZ);
+
+    int Sample(int pixelX, int pixelZ) => At(pixelX, pixelZ);
 }
 
 /// <summary>The world's ocean map by pixel, from its <see cref="RegionMaps"/>.</summary>
@@ -23,4 +25,6 @@ public class WorldOceanMap(RegionMaps maps) : IOceanMap
         var regionZ = (int)Math.Floor((double)pixelZ / perRegion);
         return maps.Of(regionX, regionZ)?.GetUnpaddedInt(pixelX - regionX * perRegion, pixelZ - regionZ * perRegion) ?? 0;
     }
+
+    public int Sample(int pixelX, int pixelZ) => maps.Pixel(pixelX, pixelZ) ?? 0;
 }

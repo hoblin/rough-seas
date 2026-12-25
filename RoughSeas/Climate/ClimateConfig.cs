@@ -19,8 +19,9 @@ public class StaticMapConfig
     public int CellBlocks;
     public double MaritimeReachKm;
     public double KernelReaches;
-    public int FarCells;
-    public int FarSamplesPerSide;
+    public double SamplesPerReach;
+    public double TaperReaches;
+    public int WarmBlocks;
     public int SyncRadiusCells;
     public double SyncSeconds;
 }

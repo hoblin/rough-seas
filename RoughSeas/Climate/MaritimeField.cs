@@ -1,76 +1,71 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using Vintagestory.API.MathTools;
 
 namespace RoughSeas.Climate;
 
-public class MaritimeField(Func<int, int, double> seaShare, StaticMapConfig config, double cellKm)
+public class MaritimeField(Func<double, double, double> seaAt, StaticMapConfig config, double cellKm, Action<string, object[]>? log = null)
 {
-    private readonly Func<int, int, double> seaShare = seaShare;
-    private readonly ConcurrentDictionary<(int X, int Z), double> shares = new(Environment.ProcessorCount, 0);
-    private readonly ConcurrentDictionary<(int X, int Z), double> farShares = new(Environment.ProcessorCount, 0);
-    private readonly ConcurrentDictionary<(int X, int Z), double> maritime = new(Environment.ProcessorCount, 0);
+    private readonly Func<double, double, double> seaAt = seaAt;
+    private readonly ConcurrentDictionary<(int X, int Z), double> samples = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z), double> nodes = new(Environment.ProcessorCount, 0);
 
-    private double ReachKm => config.MaritimeReachKm;
-    private double LimitKm => config.KernelReaches * config.MaritimeReachKm;
+    private double ReachCells => config.MaritimeReachKm / cellKm;
+    private double StepCells => ReachCells / config.SamplesPerReach;
 
-    public double Share(int cellX, int cellZ) => shares.GetOrAdd((cellX, cellZ), static (key, field) => field.seaShare(key.X, key.Z), this);
+    public double At(int cellX, int cellZ)
+    {
+        var step = StepCells;
+        var (nodeX, nodeZ) = ((cellX + 0.5) / step - 0.5, (cellZ + 0.5) / step - 0.5);
+        var (westX, northZ) = ((int)Math.Floor(nodeX), (int)Math.Floor(nodeZ));
+        var (east, south) = (nodeX - westX, nodeZ - northZ);
+        var north = Node(westX, northZ) * (1 - east) + Node(westX + 1, northZ) * east;
+        var southern = Node(westX, northZ + 1) * (1 - east) + Node(westX + 1, northZ + 1) * east;
+        return north * (1 - south) + southern * south;
+    }
 
-    public double At(int cellX, int cellZ) => maritime.GetOrAdd((cellX, cellZ), static (key, field) => field.Sum(key.X, key.Z), this);
+    public void Warm(double cellX, double cellZ, double radiusCells)
+    {
+        var step = StepCells;
+        var (fromX, toX) = ((int)Math.Floor((cellX - radiusCells) / step), (int)Math.Ceiling((cellX + radiusCells) / step));
+        var (fromZ, toZ) = ((int)Math.Floor((cellZ - radiusCells) / step), (int)Math.Ceiling((cellZ + radiusCells) / step));
+        for (var z = fromZ; z <= toZ; z++)
+        for (var x = fromX; x <= toX; x++)
+        {
+            Node(x, z);
+        }
+    }
 
     public void Forget()
     {
-        shares.Clear();
-        farShares.Clear();
-        maritime.Clear();
+        samples.Clear();
+        nodes.Clear();
     }
 
-    private double Sum(int cellX, int cellZ)
-    {
-        var far = config.FarCells;
-        var (farX, farZ) = ((int)Math.Floor((double)cellX / far), (int)Math.Floor((double)cellZ / far));
-        var reach = (int)Math.Ceiling(LimitKm / (far * cellKm)) + 1;
-        double sea = 0, weight = 0;
-        for (var blockZ = farZ - reach; blockZ <= farZ + reach; blockZ++)
-        for (var blockX = farX - reach; blockX <= farX + reach; blockX++)
-        {
-            if (Math.Abs(blockX - farX) <= 1 && Math.Abs(blockZ - farZ) <= 1)
-            {
-                for (var z = blockZ * far; z < (blockZ + 1) * far; z++)
-                for (var x = blockX * far; x < (blockX + 1) * far; x++)
-                {
-                    Add(Weight(x - cellX, z - cellZ), Share(x, z));
-                }
-                continue;
-            }
-            var block = Weight(blockX * far + far / 2.0 - 0.5 - cellX, blockZ * far + far / 2.0 - 0.5 - cellZ);
-            if (block > 0) Add(block * far * far, FarShare(blockX, blockZ));
-        }
-        return sea / weight;
+    private double Node(int nodeX, int nodeZ) => nodes.GetOrAdd((nodeX, nodeZ), static (key, field) => field.Sum(key.X, key.Z), this);
 
-        void Add(double kernel, double share)
+    private double Sum(int nodeX, int nodeZ)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var (step, reach) = (StepCells, ReachCells);
+        var (limit, taper) = (config.KernelReaches * reach, config.TaperReaches * reach);
+        var (centreX, centreZ) = ((nodeX + 0.5) * step, (nodeZ + 0.5) * step);
+        double sea = 0, weight = 0;
+        var span = (int)Math.Ceiling(limit / step);
+        for (var z = nodeZ - span; z <= nodeZ + span; z++)
+        for (var x = nodeX - span; x <= nodeX + span; x++)
         {
-            sea += kernel * share;
+            var cells = Math.Sqrt((x - nodeX) * (x - nodeX) + (z - nodeZ) * (z - nodeZ)) * step;
+            if (cells >= limit) continue;
+            var kernel = Math.Exp(-cells / reach) * (1 - GameMath.Smootherstep(Math.Clamp((cells - limit + taper) / taper, 0, 1)));
+            sea += kernel * Sample(x, z, step);
             weight += kernel;
         }
+        log?.Invoke("node {0} {1}, cell {2:0} {3:0}: the sea's air {4:0.000} in {5:0.0} ms", [nodeX, nodeZ, centreX, centreZ, sea / weight, Stopwatch.GetElapsedTime(started).TotalMilliseconds]);
+        return sea / weight;
     }
 
-    private double Weight(double cellsX, double cellsZ)
-    {
-        var km = Math.Sqrt(cellsX * cellsX + cellsZ * cellsZ) * cellKm;
-        return km > LimitKm ? 0 : Math.Exp(-km / ReachKm);
-    }
-
-    private double FarShare(int blockX, int blockZ) => farShares.GetOrAdd((blockX, blockZ), static (key, field) => field.Sample(key.X, key.Z), this);
-
-    private double Sample(int blockX, int blockZ)
-    {
-        var (far, samples) = (config.FarCells, config.FarSamplesPerSide);
-        var total = 0.0;
-        for (var j = 0; j < samples; j++)
-        for (var i = 0; i < samples; i++)
-        {
-            total += Share(blockX * far + (2 * i + 1) * far / (2 * samples), blockZ * far + (2 * j + 1) * far / (2 * samples));
-        }
-        return total / (samples * samples);
-    }
+    private double Sample(int x, int z, double step) =>
+        samples.GetOrAdd((x, z), static (key, state) => state.Field.seaAt((key.X + 0.5) * state.Step, (key.Z + 0.5) * state.Step), (Field: this, Step: step));
 }

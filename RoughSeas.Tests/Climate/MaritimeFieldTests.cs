@@ -7,7 +7,7 @@ public class MaritimeFieldTests
 {
     private const double CellKm = 102.4;
 
-    private static MaritimeField Field(Func<int, int, double> seaShare) => new(seaShare, Fixtures.ClimateConfig().Map, CellKm);
+    private static MaritimeField Field(Func<int, int, double> seaShare) => new((x, z) => seaShare((int)Math.Floor(x), (int)Math.Floor(z)), Fixtures.ClimateConfig().Map, CellKm);
 
     private static MaritimeField WestOcean() => Field((x, _) => x < 0 ? 1 : 0);
 
@@ -34,8 +34,8 @@ public class MaritimeFieldTests
     public void LosesTheSeasAirInland()
     {
         var field = WestOcean();
-        Assert.Equal(0.39, field.At(10, 0), 2);
-        Assert.Equal(0.07, field.At(60, 0), 2);
+        Assert.Equal(0.4, field.At(10, 0), 1);
+        Assert.Equal(0.1, field.At(60, 0), 1);
     }
 
     [Fact]

@@ -5,6 +5,13 @@ What Rough Seas' wind, rain and storms stand on, and where we bent it. The waves
 - **Space.** Vintage Story draws the world small: 50,000 blocks from pole to equator, about 200 times less than the Earth's 10,000 km, and its climate zones are squeezed to fit (the world setting `polarEquatorDistance`). Rough Seas reads the same squeeze: a block across the world is 200 m of real distance in a default world, and 100 m in the *Rough Seas* playstyle, which sets 100,000 blocks from pole to equator. Storm sizes, speeds and birth rates are real distances and areas, turned into blocks by the world's own scale. Heights and depths are not squeezed: a block is a metre.
 - **Time.** A day in the game is a day: storms live, travel and blow for as many days as real ones. Only the calendar is short, 12 months of 9 days. So the seasons follow the game's calendar, about 3.4 times faster than the real year, while each day's weather is a real day's.
 
+## Temperature and the seasons
+
+- **The yearly mean** of a place is the one worldgen gave it, so a place keeps the climate its forest or desert grew in. Only the swing of the seasons around it is ours.
+- **Land** swings as vanilla's climate has it: 65 °C from coldest to warmest month times the latitude's share of the way to the pole, coldest in mid-January, 25 days after the shortest day, near the 29 days measured over land (Stine and others, below).
+- **Sea** answers the sun more slowly than land, since its heat goes deep. Its seasons swing 28 °C per kW m⁻² of the sun's yearly swing against the land's 74, and follow the sun 56 days behind against the land's 29 (CRU records north of the tropics, 1954–2007; [Stine, Huybers and Fung 2009](https://phuybers.sites.fas.harvard.edu/Doc/Stine_Nature2009.pdf)). So the sea swings a little over a third as far as the land, and trails it by 27 days: coldest in mid-February, warmest in mid-August. The water's own temperature is that, plus a current's warmth, and never below −1.8 °C, where sea water freezes.
+- **A coast** lies between the two, as Stine and his co-authors found every place does: its seasons are a mixture of the continent's and the sea's, by how much sea air reaches it. We weigh the sea round a place by how far it lies, the weight falling by e every 3,500 km. That length comes from the annual ranges of Plymouth (10 °C), Prague (18), Vienna (20) and Moscow (29) along Europe's westerlies (IPCC, regional climates), which give the sea a share of 0.8 a thousand kilometres from the Atlantic and 0.45 at 2,500 km.
+
 ## Wind
 
 - **The Beaufort scale**, as the World Meteorological Organization keeps it, names the wind's strength everywhere in the mod. ([Beaufort scale](https://en.wikipedia.org/wiki/Beaufort_scale))
@@ -36,7 +43,9 @@ Squall lines move at 30 to 80 km/h; the Amazon's coastal lines run at 50 to 60 k
 
 ## Where we bent reality, and what is not yet real
 
-- **The world's scale** (×200 across, a block a metre high) and **the short calendar** are the game's own; we follow them.
+- **The world's scale** (×200 across, a block a metre high) and **the short calendar** are the game's own; we follow them. The sea's lag is a share of the year, so it follows the short calendar too.
+- **The sea's air reaches as far in every direction.** Real sea air comes on the prevailing wind, so a west coast in the westerlies is milder than an east coast. Ours waits for the weather's own winds to carry it. Until then the sea's air is counted round a place on a grid about 700 km apart, which smooths over islands and inlets smaller than that.
+- **Islands are as mild as the sea round them.** A world of islands a few hundred kilometres across, as the *Rough Seas* playstyle makes, gives their coasts and their middles nearly the same seasons, as Ireland's or Japan's are. A wide swing inland needs a continent of thousands of kilometres.
 - **Winter gales come too seldom.** At 47° north our open sea sees gale-force wind under 2 percent of a winter; the North Sea, among the stormiest seas, sees 7 to 14 percent. The births, seasons and strengths above come from measurements; how wide a depression's gale-force band is, and how long it blows at one place, are not yet measured for the mod.
 - **Squalls' frequency** is the mod's own, not yet from data.
 - **Rain in the storm tracks comes too often.** Showers alone rain the measured share of hours, and storms rain on top of it, so where depressions pass often it rains up to about four hours in a hundred more than measured.

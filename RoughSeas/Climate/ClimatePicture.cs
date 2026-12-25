@@ -69,10 +69,12 @@ public class LandHeight() : PictureLayer("height", "blocks above the sea", 0, 12
 public class ClimatePicture(ClimateMap map)
 {
     private const int PixelsPerCell = 4;
-    private const int LegendPixels = 40;
+    private const int RampPixels = 16;
+    private const int LinePixels = 18;
+    private const int LegendPixels = RampPixels + 2 * LinePixels;
     private const double CoastShare = 0.5;
 
-    public string Draw(PictureLayer layer, double centreX, double centreZ, int radiusBlocks, double yearRel, string folder, string name)
+    public string Draw(PictureLayer layer, double centreX, double centreZ, int radiusBlocks, double yearRel, string when, string folder, string name)
     {
         var cellMap = map.Static;
         var (centreCellX, centreCellZ) = cellMap.CellOf(centreX, centreZ);
@@ -96,7 +98,7 @@ public class ClimatePicture(ClimateMap map)
         }
         paint.Color = SKColors.White;
         canvas.DrawRect(radius * PixelsPerCell + 1, radius * PixelsPerCell + 1, PixelsPerCell - 2, PixelsPerCell - 2, paint);
-        Legend(canvas, layer, side * PixelsPerCell, side * PixelsPerCell, values);
+        Legend(canvas, layer, side * PixelsPerCell, side * PixelsPerCell, values, when);
 
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, name);
@@ -112,18 +114,19 @@ public class ClimatePicture(ClimateMap map)
         return (x + 1 < side && cells[i + 1].SeaShare >= CoastShare != sea) || (z + 1 < side && cells[i + side].SeaShare >= CoastShare != sea);
     }
 
-    private static void Legend(SKCanvas canvas, PictureLayer layer, int top, int width, IReadOnlyCollection<double> values)
+    private static void Legend(SKCanvas canvas, PictureLayer layer, int top, int width, IReadOnlyCollection<double> values, string when)
     {
         using var paint = new SKPaint();
         for (var x = 0; x < width; x++)
         {
             paint.Color = layer.Colour(layer.Low + (layer.High - layer.Low) * x / Math.Max(1, width - 1));
-            canvas.DrawRect(x, top, 1, LegendPixels / 2, paint);
+            canvas.DrawRect(x, top, 1, RampPixels, paint);
         }
-        using var font = new SKFont(SKTypeface.Default, 14);
+        using var font = new SKFont(SKTypeface.Default, 13);
         using var text = new SKPaint { Color = SKColors.White, IsAntialias = true };
-        canvas.DrawText($"{layer.Low:0.##}", 2, top + LegendPixels - 4, SKTextAlign.Left, font, text);
-        canvas.DrawText($"{layer.High:0.##} {layer.Unit}", width - 2, top + LegendPixels - 4, SKTextAlign.Right, font, text);
-        canvas.DrawText($"{layer.Code}: {values.Min():0.##} to {values.Max():0.##}", width / 2f, top + LegendPixels - 4, SKTextAlign.Center, font, text);
+        var first = top + RampPixels + LinePixels - 5;
+        canvas.DrawText($"{layer.Low:0.##}", 2, first, SKTextAlign.Left, font, text);
+        canvas.DrawText($"{layer.High:0.##}", width - 2, first, SKTextAlign.Right, font, text);
+        canvas.DrawText($"{layer.Code}, {when}: {values.Min():0.##} to {values.Max():0.##} {layer.Unit}", 2, first + LinePixels, SKTextAlign.Left, font, text);
     }
 }

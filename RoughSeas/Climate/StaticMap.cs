@@ -11,16 +11,19 @@ public class StaticMap
     private readonly WorldClimate climate;
     private readonly LandformHeights ground;
     private readonly Func<double, double> latitude;
+    private readonly SeaShares sea;
     private readonly MaritimeField maritime;
     private readonly ConcurrentDictionary<(int X, int Z), ClimateCell> cells = new(Environment.ProcessorCount, 0);
 
-    public StaticMap(StaticMapConfig config, WorldClimate climate, SeaShares sea, LandformHeights ground, Func<double, double> latitude, double blockMetres)
+    public StaticMap(StaticMapConfig config, WorldClimate climate, SeaShares sea, LandformHeights ground, Func<double, double> latitude, double blockMetres,
+        Action<string, object[]>? log = null)
     {
         cellBlocks = config.CellBlocks;
         this.climate = climate;
         this.ground = ground;
         this.latitude = latitude;
-        maritime = new MaritimeField((x, z) => sea.Of(x * cellBlocks, z * cellBlocks, cellBlocks), config, cellBlocks * blockMetres / 1000);
+        this.sea = sea;
+        maritime = new MaritimeField((x, z) => sea.At(x * cellBlocks, z * cellBlocks), config, cellBlocks * blockMetres / 1000, log);
     }
 
     public int CellBlocks => cellBlocks;
@@ -51,6 +54,8 @@ public class StaticMap
 
     public double Maritime(int cellX, int cellZ) => maritime.At(cellX, cellZ);
 
+    public void Warm(double x, double z, int blocks) => maritime.Warm(x / cellBlocks, z / cellBlocks, (double)blocks / cellBlocks);
+
     public void Forget()
     {
         maritime.Forget();
@@ -61,7 +66,7 @@ public class StaticMap
     {
         var (x, z) = ((cellX + 0.5) * cellBlocks, (cellZ + 0.5) * cellBlocks);
         var (celsius, rainfall) = climate.At(x, z);
-        return new ClimateCell(cellX, cellZ, latitude(z), celsius, rainfall, maritime.Share(cellX, cellZ),
+        return new ClimateCell(cellX, cellZ, latitude(z), celsius, rainfall, sea.Of(cellX * cellBlocks, cellZ * cellBlocks, cellBlocks),
             ground.MetresAboveSea(cellX * cellBlocks, cellZ * cellBlocks, cellBlocks), maritime.At(cellX, cellZ));
     }
 }

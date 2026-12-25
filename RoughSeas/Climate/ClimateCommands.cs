@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using RoughSeas.Logging;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -42,6 +43,19 @@ public static class ClimateCommands
             .EndSubCommand();
     }
 
+    public static void Register(ClimateModSystem climate, ICoreClientAPI capi)
+    {
+        capi.ChatCommands.Create("climate")
+            .WithDescription("Rough Seas: the climate here as this client reads it from the server's map")
+            .HandleWith(_ =>
+            {
+                var pos = capi.World.Player.Entity.Pos.AsBlockPos;
+                var maritime = climate.MaritimeAt(pos.X, pos.Z);
+                var now = capi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.NowValues)?.Temperature;
+                return TextCommandResult.Success($"the sea's air {maritime:0.000} here, the air {now:0.0} °C now at {pos.Y}");
+            });
+    }
+
     private static string Here(ClimateModSystem climate, ICoreServerAPI sapi, Vec3d position)
     {
         var map = climate.Map;
@@ -77,7 +91,7 @@ public static class ClimateCommands
         var folder = Path.Combine(GamePaths.DataPath, "RoughSeas", "climate");
         var picture = new ClimatePicture(climate.Map);
         var started = DateTime.UtcNow;
-        var paths = layers.Select(layer => picture.Draw(layer, position.X, position.Z, radius, yearRel, folder,
+        var paths = layers.Select(layer => picture.Draw(layer, position.X, position.Z, radius, yearRel, month > 0 ? $"month {month}" : "now", folder,
             $"{layer.Code}-{monthName}-{(int)position.X}-{(int)position.Z}.png")).ToArray();
         climate.Log("drew {0} round {1:0} {2:0} for month {3}, {4} blocks round, in {5:0.0} s", string.Join(", ", layers.Select(layer => layer.Code)),
             position.X, position.Z, monthName, radius, (DateTime.UtcNow - started).TotalSeconds);

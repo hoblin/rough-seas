@@ -1,3 +1,5 @@
+using System;
+
 namespace RoughSeas.Climate;
 
 public class SeaShares(IOceanMap ocean, OceanCalibration calibration)
@@ -14,4 +16,7 @@ public class SeaShares(IOceanMap ocean, OceanCalibration calibration)
         }
         return (double)sea / (pixels * pixels);
     }
+
+    public double At(double x, double z) =>
+        calibration.IsSea(ocean.Sample((int)Math.Floor(x / WorldOceanMap.PixelSize), (int)Math.Floor(z / WorldOceanMap.PixelSize))) ? 1 : 0;
 }

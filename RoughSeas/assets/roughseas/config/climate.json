@@ -8,14 +8,17 @@
         "cellBlocks": 512,
         "maritimeReachKm": 3500,
         "kernelReaches": 3,
-        "farCells": 8,
-        "farSamplesPerSide": 2,
+        "samplesPerReach": 5,
+        "taperReaches": 0.5,
+        "warmBlocks": 40000,
         "syncRadiusCells": 3,
         "syncSeconds": 2,
         "sources": {
             "maritimeReachKm": "How far the sea's air reaches over land, the length over which its share of a place's seasons falls by e: weighing the measured annual ranges of Plymouth (10 °C), Prague (18), Vienna (20) and Moscow (29) (IPCC, Regional Impacts of Climate Change, Europe, table of station climates) between the ocean's swing and vanilla's continental one at each latitude gives the sea a share of 0.8 about 1,100 km from the Atlantic, 0.7 at 1,300 km and 0.45 at 2,500 km, an e-folding distance of 3,100 to 4,900 km. Stine, Huybers and Fung (2009, Changes in the phase of the annual cycle of surface temperature, Nature 457) find the seasons of a place to be that mixture of continental and marine air, ordered by the distance to the coast upwind, over some 10,000 km. Measured along the westerlies; laid here round a place in every direction until the weather's own winds carry the sea's air",
             "kernelReaches": "Not from data: how many reaches of the sea's air are summed round a place, where the weights left out fall under a fifth",
-            "farCells": "Not from data: the cells beyond a place's near ring are summed in squares of this many cells a side, each by a few of its cells, since a far sea's weight changes little across one",
+            "samplesPerReach": "Not from data: the world's ocean map is read on a grid fixed on the world, this many points to a reach, about 700 km apart; the sea's air is summed at each point of the grid and laid smoothly between them, so it has no steps",
+            "taperReaches": "Not from data: over this last share of a reach the far sea's weight fades to nothing",
+            "warmBlocks": "The ticket's reach of the map round players, the longest way a storm of ours travels to them: worked out ahead, off the game's thread, when the server starts and a player joins",
             "cellBlocks": "About 100 km on the game's horizontal scale at the default 50,000 blocks from pole to equator; vanilla's climate map changes its random part every 512 blocks"
         }
     },

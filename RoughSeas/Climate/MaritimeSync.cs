@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using ProtoBuf;
 using RoughSeas.Logging;
 using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 
 namespace RoughSeas.Climate;
@@ -28,7 +30,21 @@ public class MaritimeServer(ClimateModSystem climate, ICoreServerAPI sapi)
     private readonly Dictionary<string, (int X, int Z)> sent = [];
     private readonly HashSet<string> pending = [];
 
-    public void Start() => sapi.Event.RegisterGameTickListener(_ => Tick(), (int)(climate.Config.Map.SyncSeconds * 1000));
+    public void Start()
+    {
+        sapi.Event.RegisterGameTickListener(_ => Tick(), (int)(climate.Config.Map.SyncSeconds * 1000));
+        sapi.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () => Warm("the spawn", sapi.World.DefaultSpawnPosition.XYZ));
+        sapi.Event.PlayerJoin += player => Task.Run(() => Warm(player.PlayerName, player.Entity.Pos.XYZ))
+            .ContinueWith(done => climate.Logs().Error(done.Exception!), TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    private void Warm(string around, Vec3d position)
+    {
+        var radius = climate.Config.Map.WarmBlocks;
+        var started = DateTime.UtcNow;
+        climate.Map.Static.Warm(position.X, position.Z, radius);
+        climate.Log("the sea's air worked out {0} blocks round {1} in {2:0.0} s", radius, around, (DateTime.UtcNow - started).TotalSeconds);
+    }
 
     public void Resend() => sent.Clear();
 

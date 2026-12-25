@@ -73,6 +73,7 @@ public class ClimateModSystem : ModSystem
     {
         client = new MaritimeClient(capi);
         client.Start();
+        ClimateCommands.Register(this, capi);
     }
 
     public override void Dispose()
@@ -114,7 +115,7 @@ public class ClimateModSystem : ModSystem
             regionSize / LandformHeights.PixelSize, TerraGenConfig.landformMapPadding);
         var ground = new LandformHeights(landforms, () => NoiseLandforms.landforms?.LandFormsByIndex, Ocean, world.SeaLevel, sapi.WorldManager.MapSizeY);
         var staticMap = new StaticMap(Config.Map, WorldClimate, new SeaShares(Ocean, Calibration), ground, z => calendar.OnGetLatitude?.Invoke(z) ?? 0.5,
-            BlockMetres(Config, world));
+            BlockMetres(Config, world), Log);
         Log("static map: cells of {0} blocks, the sea's air reaching {1} km at {2:0} m a block", Config.Map.CellBlocks, Config.Map.MaritimeReachKm, BlockMetres(Config, world));
         return new ClimateMap(staticMap, Seasons, () => calendar.DaysPerYear, () => calendar.SeasonOverride);
     }
