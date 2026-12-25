@@ -1,5 +1,7 @@
 using RoughSeas.SeaAndWeather;
 
+using RoughSeas.Tests.Climate;
+
 namespace RoughSeas.Tests.SeaAndWeather;
 
 public class OceanCurrentsTests
@@ -8,7 +10,7 @@ public class OceanCurrentsTests
     private const int South = 1;
     private const double Air = 15;
 
-    private static readonly OceanCurrents Currents = new(Fixtures.Config().Currents);
+    private static readonly OceanCurrents Currents = new(Fixtures.Config().Currents, ClimateFixtures.Config().Seasons.SeawaterFreezingCelsius);
     private static readonly double Reach = Fixtures.Config().Currents.BasinReachBlocks;
 
     private static Basin Ocean(double fromWest) => new(2 * Reach * fromWest, 2 * Reach * (1 - fromWest));
@@ -85,7 +87,7 @@ public class OceanCurrentsTests
     [Fact]
     public void NeverCoolsSeawaterBelowItsFreezingPoint()
     {
-        var freezing = Fixtures.Config().Currents.SeawaterFreezingCelsius;
+        var freezing = ClimateFixtures.Config().Seasons.SeawaterFreezingCelsius;
 
         Assert.Equal(freezing, Currents.At(58, North, Ocean(0.01), -20).WaterCelsius);
     }

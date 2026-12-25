@@ -1,7 +1,7 @@
 using System;
-using Climate = Vintagestory.API.Common.Climate;
+using VanillaClimate = Vintagestory.API.Common.Climate;
 
-namespace RoughSeas.SeaAndWeather;
+namespace RoughSeas.Climate;
 
 /// <summary>
 /// The world's worldgen climate at a position, from its <see cref="RegionMaps"/>. Its temperature is the sea level's,
@@ -21,6 +21,6 @@ public class WorldClimate(RegionMaps maps, int regionSize)
         var regionZ = (int)Math.Floor(z / regionSize);
         if (maps.Of(regionX, regionZ) is not { } map) return (UnknownCelsius, 0);
         var packed = map.GetUnpaddedColorLerpedForNormalizedPos((float)(x / regionSize - regionX), (float)(z / regionSize - regionZ));
-        return (Climate.GetScaledAdjustedTemperatureFloat((packed >> 16) & 0xff, 0), ((packed >> 8) & 0xff) / 255.0);
+        return (VanillaClimate.GetScaledAdjustedTemperatureFloat((packed >> 16) & 0xff, 0), ((packed >> 8) & 0xff) / 255.0);
     }
 }

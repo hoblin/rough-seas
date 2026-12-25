@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RoughSeas.Climate;
 using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
@@ -16,16 +17,18 @@ public class SeaWeatherModel
     private readonly NormalizedSimplexNoise strengthNoise;
     private readonly NormalizedSimplexNoise veerNoise;
     private readonly double[] lags;
+    private readonly Func<double, double, double, double> waterCelsius;
 
     public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, OceanBasins basins, Func<double, double> latitude, double hoursPerYear, double blockMetres,
-        Func<double, double, double, double>? seasonalCelsius = null)
+        Func<double, double, double, double> waterCelsius, double freezingCelsius, Func<double, double, double, double>? seasonalCelsius = null)
     {
+        this.waterCelsius = waterCelsius;
         this.config = config;
         lags = LagsOf(config);
         this.climate = climate;
         this.basins = basins;
         prevailing = new PrevailingWinds(config.PrevailingWinds, latitude);
-        currents = new OceanCurrents(config.Currents);
+        currents = new OceanCurrents(config.Currents, freezingCelsius);
         Storms = new StormField(seed, config, climate, prevailing, basins.IsSea, hoursPerYear, blockMetres, seasonalCelsius);
         showers = new Showers(seed, config.Showers, climate);
         strengthNoise = NormalizedSimplexNoise.FromDefaultOctaves(2, 1, 0.5, seed + 41017);
@@ -79,8 +82,8 @@ public class SeaWeatherModel
 
     public bool IsSea(double x, double z) => basins.IsSea(x, z);
 
-    public SeaCurrent Current(double x, double z) =>
-        currents.At(prevailing.LatitudeDegrees(z), prevailing.PolewardZ(z), basins.At(x, z), climate.At(x, z).Celsius);
+    public SeaCurrent Current(double x, double z, double hours) =>
+        currents.At(prevailing.LatitudeDegrees(z), prevailing.PolewardZ(z), basins.At(x, z), waterCelsius(x, z, hours));
 
     public WindSample Wind(double x, double z, double hours)
     {

@@ -5,7 +5,7 @@ Rough Seas doesn't replace the game's weather; it drives it. Vanilla's weather s
 - **Wind.** `BlockAccessor.GetWindSpeedAt(pos)` returns the wind there, through the same `OnGetWindSpeed` event as in vanilla. Vanilla's wind has a strength and no direction, so it fills X alone. Ours has a direction, so we fill X toward east and Z toward south. If your mod reads X as the strength, read the vector's length instead; it is the same strength vanilla would give.
 - **Units.** 1.0 is 25 m/s, a storm on the Beaufort scale; vanilla's own `storm` pattern blows at 1.0 and its `mediumbreeze` at 0.3, so ours land on the scale you already know. Above sea level vanilla caps the wind at 1.5; ours isn't capped there, so a hurricane goes past it.
 - **Rain.** Our rain falls from our model's clouds: ordinary showers, oftener and heavier where worldgen made the climate wetter, and our storms' rain. We write it into the same values vanilla writes its own: `GetClimateAt(pos)` gives the rain falling there as `Rainfall` and the cloud as `RainCloudOverlay`, and `WeatherSystemBase.GetPrecipitation(pos)` the rain alone.
-- **Temperature.** Untouched: we read it. A mod that shifts the temperature shifts where our storms snow and where they thunder, and how strong our gales grow.
+- **Temperature.** Ours, through vanilla's own formula. `GetClimateAt(pos)` gives the place's yearly mean, as worldgen laid it down, and our season around it: a wide swing inland, a narrow and later one on the sea, and between them on a coast by its share of sea. We take the place of vanilla's seasonal term alone; its day and night, its noise and every mod's shift lie on ours as they lay on vanilla's. Worldgen reads the temperature as before (`WorldGenValues`), so the world is built from vanilla's. A mod that shifts the temperature shifts where our storms snow and where they thunder, and how strong our gales grow.
 
 Wind direction, waves and currents have no place in vanilla; read them from our own code, on [Reading the sea](Reading-the-Sea).
 
@@ -29,6 +29,8 @@ The weather a player meets is whatever the last hand to touch it left. Where we 
   - `WeatherSystemBase.GetPrecipitation`, both overloads;
   - `WeatherDataReaderBase.LoadLerp`, the rain where no climate is loaded;
   - `CloudRenderer.CloudTick` and `CloudRendererMap.CloudTick`, the clouds' drift with our wind.
+
+  A postfix of ours on `ModTemperature.updateTemperature`, at the default priority, adds the difference between our season and vanilla's to the temperature it worked out. A postfix of yours that adds to the temperature there adds to ours, whichever runs first; one that sets it runs after ours at a lower priority than the default.
 
   Everything else of ours runs late (`Priority.Low`), after yours:
   - a transpiler on `WeatherSimulationRegion.RandomWeatherEvent` ([Weather events](Weather-Events));

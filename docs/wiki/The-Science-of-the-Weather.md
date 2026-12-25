@@ -5,6 +5,13 @@ What Rough Seas' wind, rain and storms stand on, and where we bent it. The waves
 - **Space.** Vintage Story draws the world small: 50,000 blocks from pole to equator, about 200 times less than the Earth's 10,000 km, and its climate zones are squeezed to fit (the world setting `polarEquatorDistance`). Rough Seas reads the same squeeze: a block across the world is 200 m of real distance in a default world, and 100 m in the *Rough Seas* playstyle, which sets 100,000 blocks from pole to equator. Storm sizes, speeds and birth rates are real distances and areas, turned into blocks by the world's own scale. Heights and depths are not squeezed: a block is a metre.
 - **Time.** A day in the game is a day: storms live, travel and blow for as many days as real ones. Only the calendar is short, 12 months of 9 days. So the seasons follow the game's calendar, about 3.4 times faster than the real year, while each day's weather is a real day's.
 
+## Temperature and the seasons
+
+- **The yearly mean** of a place is the one worldgen gave it, so a place keeps the climate its forest or desert grew in. Only the swing of the seasons around it is ours.
+- **Land** swings as vanilla's climate has it: 65 °C from coldest to warmest month times the latitude's share of the way to the pole, coldest in mid-January, 25 days after the shortest day, near the 29 days measured over land (Stine and others, below).
+- **Sea** answers the sun more slowly than land, since its heat goes deep. Its seasons swing 28 °C for each kW m⁻² of the sun's yearly swing and follow the sun by 56 days, where land on average swings 74 °C and follows it by 29 (CRU records north of the tropics, 1954–2007; [Stine, Huybers and Fung 2009](https://phuybers.sites.fas.harvard.edu/Doc/Stine_Nature2009.pdf)). The sun's yearly swing at each latitude comes from its daily light over the year. So at 50° the sea swings 12 °C from coldest to warmest month; the air at Plymouth, on the coast, swings 10. The sea is coldest in mid-February and warmest in mid-August. The water's own temperature is that, plus a current's warmth, and never below −1.8 °C, where sea water freezes. The game's sea never freezes, so it stays open in any frost, and the air it makes is no colder than its water.
+- **A coast** lies between the two, as Stine and his co-authors found every place does: its seasons are a mixture of the land's and the sea's. On the static map a place mixes them by its own share of sea, so a coast's mildness reaches about a cell inland, 100 km. Sea air carried further on the wind is the weather's to add.
+
 ## Wind
 
 - **The Beaufort scale**, as the World Meteorological Organization keeps it, names the wind's strength everywhere in the mod. ([Beaufort scale](https://en.wikipedia.org/wiki/Beaufort_scale))
@@ -36,7 +43,8 @@ Squall lines move at 30 to 80 km/h; the Amazon's coastal lines run at 50 to 60 k
 
 ## Where we bent reality, and what is not yet real
 
-- **The world's scale** (×200 across, a block a metre high) and **the short calendar** are the game's own; we follow them.
+- **The world's scale** (×200 across, a block a metre high) and **the short calendar** are the game's own; we follow them. The sea's lag is a share of the year, so it follows the short calendar too.
+- **Sea air reaches no further inland than a coast's own cell.** Real sea air comes on the prevailing wind and keeps a west coast in the westerlies mild for a thousand kilometres; ours waits for the weather's own winds to carry it. Until then the middle of a large island has the land's seasons.
 - **Winter gales come too seldom.** At 47° north our open sea sees gale-force wind under 2 percent of a winter; the North Sea, among the stormiest seas, sees 7 to 14 percent. The births, seasons and strengths above come from measurements; how wide a depression's gale-force band is, and how long it blows at one place, are not yet measured for the mod.
 - **Squalls' frequency** is the mod's own, not yet from data.
 - **Rain in the storm tracks comes too often.** Showers alone rain the measured share of hours, and storms rain on top of it, so where depressions pass often it rains up to about four hours in a hundred more than measured.

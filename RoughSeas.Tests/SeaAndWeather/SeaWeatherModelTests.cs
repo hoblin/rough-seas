@@ -37,7 +37,7 @@ public class SeaWeatherModelTests
     {
         var other = Fixtures.Model(seed: 42);
 
-        Assert.All(Samples, sample => Assert.Equal(Model.Current(sample.X, sample.Z), other.Current(sample.X, sample.Z)));
+        Assert.All(Samples, sample => Assert.Equal(Model.Current(sample.X, sample.Z, 0), other.Current(sample.X, sample.Z, 0)));
     }
 
     [Fact]

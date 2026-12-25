@@ -14,15 +14,8 @@ public class SeaWeatherConfig
     public StormShapeConfig Storm = new();
     public VanillaConfig Vanilla = new();
     public CurrentsConfig Currents = new();
-    public OceanConfig Ocean = new();
     public WavesConfig Waves = new();
     public SeaMapConfig Map = new();
-}
-
-public class OceanConfig
-{
-    public int DefaultSeaFrom;
-    public int CalibrationSamples;
 }
 
 public class WavesConfig
@@ -55,7 +48,6 @@ public class CurrentsConfig
     public double InteriorMps;
     public double WesternBoundaryCelsius;
     public double EasternBoundaryCelsius;
-    public double SeawaterFreezingCelsius;
     public int BasinReachBlocks;
 }
 

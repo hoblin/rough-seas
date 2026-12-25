@@ -14,7 +14,7 @@ The gyres repeat in bands of latitude, so which way a current runs depends on wh
 
 ## Warm and cold water
 
-The water takes its temperature from the climate above it, plus the warmth a current carries: up to about 7 °C more along a warm current, up to about 5 °C less along a cold one. Sea water never falls below −1.8 °C, the point where it freezes.
+The water takes its temperature from the sea's own seasons, plus the warmth a current carries: up to about 7 °C more along a warm current, up to about 5 °C less along a cold one. The sea warms and cools behind the air, as a real one does: it is coldest late in winter and warmest late in summer, about a month after the land, and its seasons swing about a third as far. So in May the shore is warm and the water still cold. Sea water never falls below −1.8 °C, the point where it freezes; the sea stays open in any frost.
 
 The temperature of the water has no effect yet. Cold water that saps a swimmer's strength is planned for [The living sea](Roadmap#the-living-sea).
 

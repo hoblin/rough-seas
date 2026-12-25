@@ -1,6 +1,8 @@
 using System.Globalization;
 using Newtonsoft.Json;
+using RoughSeas.Climate;
 using RoughSeas.SeaAndWeather;
+using RoughSeas.Tests.Climate;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.ServerMods;
@@ -19,27 +21,17 @@ public static class Fixtures
 
     public static SeaWeatherConfig Config() => config.Value;
 
-    public const int MapSize = 1024000;
-
     public static SeaWeatherModel Model(long seed, double latitude = NorthernLatitude) => Model(seed, _ => latitude);
 
-    public static SeaWeatherModel Model(long seed, Func<double, double> latitude) =>
-        new(seed, Config(), Climate(seed), Basins(seed), latitude, HoursPerYear, BlockMetres);
-
-    public const int RegionSize = 512;
-
-    public static MapLayerBase ClimateLayer(long seed) =>
-        GenMaps.GetClimateMapGen(seed + 1, new NoiseClimateRealistic(seed, (double)MapSize / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale, 50000, 6, 14));
-
-    public static WorldClimate Climate(long seed) =>
-        new(new RegionMaps((_, _) => null, () => ClimateLayer(seed), RegionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), RegionSize);
+    public static SeaWeatherModel Model(long seed, Func<double, double> latitude)
+    {
+        var climate = ClimateFixtures.Climate(seed);
+        return new(seed, Config(), climate, Basins(seed), latitude, HoursPerYear, BlockMetres, (x, z, _) => climate.At(x, z).Celsius,
+            ClimateFixtures.Config().Seasons.SeawaterFreezingCelsius);
+    }
 
     public static OceanBasins Basins(long seed, string landcover = "0.3") =>
-        new(Ocean(seed, landcover), new OceanCalibration(Config().Ocean), Config().Currents);
-
-    public static WorldOceanMap Ocean(long seed, string landcover = "0.3") =>
-        new(new RegionMaps((_, _) => null, () => GenMaps.GetOceanMapGen(seed + 1873, float.Parse(landcover, CultureInfo.InvariantCulture), TerraGenConfig.oceanMapScale, 1,
-            [new XZ(MapSize / 2 / TerraGenConfig.oceanMapScale, MapSize / 2 / TerraGenConfig.oceanMapScale)], false), RegionSize / WorldOceanMap.PixelSize, WorldOceanMap.Padding));
+        new(ClimateFixtures.Ocean(seed, landcover), new OceanCalibration(ClimateFixtures.Config().Ocean), Config().Currents);
 
     public const double TropicalZ = 928000;
 

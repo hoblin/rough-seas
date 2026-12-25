@@ -1,0 +1,29 @@
+{
+    "ocean": {
+        "defaultSeaFrom": 128,
+        "calibrationSamples": 200
+    },
+    "map": {
+        "cellBlocks": 512,
+        "syncRadiusCells": 3,
+        "syncSeconds": 2,
+        "sources": {
+            "cellBlocks": "About 100 km on the game's horizontal scale at the default 50,000 blocks from pole to equator; vanilla's climate map changes its random part every 512 blocks"
+        }
+    },
+    "seasons": {
+        "seaGainCelsiusPerKilowatt": 28,
+        "seaLagDays": 56,
+        "daysPerRealYear": 365.25,
+        "solarConstantWattsPerSquareMetre": 1361,
+        "axialTiltDegrees": 23.44,
+        "seawaterFreezingCelsius": -1.8,
+        "sources": {
+            "seaGainCelsiusPerKilowatt": "The sea's seasons swing 28 °C for each kW m⁻² of the sun's yearly swing, the mean over the ocean points north of the tropics in the CRU records 1954–2007 (Stine, Huybers and Fung 2009, Changes in the phase of the annual cycle of surface temperature, Nature 457). At Plymouth's 50.4° the sun swings 0.21 kW m⁻², so the sea and the air over it 11.8 °C from coldest to warmest month; the air at Plymouth, on the coast, swings 10",
+            "seaLagDays": "The sea's seasons follow the sun by 56 days, the same mean (Stine, Huybers and Fung 2009): warmest in mid-August, coldest in mid-February. A share of the year, as the seasons keep to the game's calendar",
+            "solarConstantWattsPerSquareMetre": "The sun's light at the top of the air, 1361 W m⁻² (Kopp and Lean 2011, A new, lower value of total solar irradiance, GRL 38); the sun's yearly swing at a latitude is the yearly sinusoid of its daily light there",
+            "axialTiltDegrees": "The Earth's tilt, the 23.44° vanilla's sun keeps",
+            "seawaterFreezingCelsius": "Ocean water freezes near −1.8 °C (UNESCO 1983, Algorithms for computation of fundamental properties of seawater). The game's sea never freezes, so the climate takes it as open, cooling no further: hoblin's decision for the climate (thoughts/shared/notes/2026-12-25/climate-system-brainstorm.md, No new mechanics). The sea's share of a place's air is held to it too, so a cold sea warms the air over it"
+        }
+    }
+}

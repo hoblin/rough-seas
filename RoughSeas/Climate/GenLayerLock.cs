@@ -5,7 +5,7 @@ using System.Threading;
 using HarmonyLib;
 using Vintagestory.ServerMods;
 
-namespace RoughSeas.SeaAndWeather;
+namespace RoughSeas.Climate;
 
 /// <summary>
 /// Vanilla's chunk thread asks the world's ocean and climate layers unlocked, and their noise keeps shared state, the
@@ -18,7 +18,7 @@ namespace RoughSeas.SeaAndWeather;
 [ReliesOn("Vintagestory.ServerMods.GenMaps", "initWorldGen", "hands one NoiseClimate to the climate layer and the landform layer")]
 public static class GenLayerLock
 {
-    private const string HarmonyId = "roughseas.seaandweather.genlayers";
+    private const string HarmonyId = "roughseas.climate.genlayers";
 
     private static readonly object patchLock = new();
     private static readonly HashSet<Type> patched = [];

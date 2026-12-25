@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using Vintagestory.API.Datastructures;
 using Vintagestory.ServerMods;
 
-namespace RoughSeas.SeaAndWeather;
+namespace RoughSeas.Climate;
 
 /// <summary>
 /// One of the world's region maps, loaded or not: a loaded region's own, and elsewhere the world's own layer, asked
@@ -25,6 +25,12 @@ public class RegionMaps(Func<int, int, IntDataMap2D?> loaded, Func<MapLayerBase?
         if (generated.TryGetValue((regionX, regionZ), out var map)) return map;
         if (generated.Count > CacheLimit) generated.Clear();
         return generated.GetOrAdd((regionX, regionZ), static (key, maps) => maps.Generate(key.X, key.Z), this);
+    }
+
+    public int? At(int pixelX, int pixelZ)
+    {
+        var (regionX, regionZ) = ((int)Math.Floor((double)pixelX / pixelsPerRegion), (int)Math.Floor((double)pixelZ / pixelsPerRegion));
+        return Of(regionX, regionZ)?.GetUnpaddedInt(pixelX - regionX * pixelsPerRegion, pixelZ - regionZ * pixelsPerRegion);
     }
 
     private IntDataMap2D Generate(int regionX, int regionZ)

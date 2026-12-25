@@ -3,7 +3,7 @@ using System.Linq;
 using ProtoBuf;
 using Vintagestory.API.Util;
 
-namespace RoughSeas.SeaAndWeather;
+namespace RoughSeas.Climate;
 
 /// <summary>
 /// Where the world's ocean map turns to sea, learned once from the columns of the built world that do and don't hold salt

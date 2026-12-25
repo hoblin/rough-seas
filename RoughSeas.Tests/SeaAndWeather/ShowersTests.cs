@@ -1,4 +1,7 @@
+using RoughSeas.Climate;
 using RoughSeas.SeaAndWeather;
+
+using RoughSeas.Tests.Climate;
 
 namespace RoughSeas.Tests.SeaAndWeather;
 
@@ -7,7 +10,7 @@ public class ShowersTests
     private const long Seed = 1234;
     private const double Raining = 0.5;
 
-    private readonly WorldClimate climate = Fixtures.Climate(Seed);
+    private readonly WorldClimate climate = ClimateFixtures.Climate(Seed);
 
     private Showers Showers() => new(Seed, Fixtures.Config().Showers, climate);
 

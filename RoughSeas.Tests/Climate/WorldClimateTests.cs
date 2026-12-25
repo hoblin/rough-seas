@@ -1,8 +1,8 @@
-using RoughSeas.SeaAndWeather;
+using RoughSeas.Climate;
 using Vintagestory.API.Datastructures;
 using Vintagestory.ServerMods;
 
-namespace RoughSeas.Tests.SeaAndWeather;
+namespace RoughSeas.Tests.Climate;
 
 public class WorldClimateTests
 {
@@ -10,11 +10,11 @@ public class WorldClimateTests
     private const int Padding = 2;
 
     private static WorldClimate Climate(Func<int, int, IntDataMap2D?> loaded, Func<MapLayerBase?> generator) =>
-        new(new RegionMaps(loaded, generator, Fixtures.RegionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), Fixtures.RegionSize);
+        new(new RegionMaps(loaded, generator, ClimateFixtures.RegionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), ClimateFixtures.RegionSize);
 
     private static IntDataMap2D BuiltRegion(MapLayerBase layer, int regionX, int regionZ)
     {
-        var pixels = Fixtures.RegionSize / TerraGenConfig.climateMapScale;
+        var pixels = ClimateFixtures.RegionSize / TerraGenConfig.climateMapScale;
         var size = pixels + 2 * Padding;
         return new IntDataMap2D
         {
@@ -40,9 +40,9 @@ public class WorldClimateTests
     [Fact]
     public void GivesAnUnbuiltRegionTheClimateTheWorldWillBuildThere()
     {
-        var layer = Fixtures.ClimateLayer(Seed);
+        var layer = ClimateFixtures.ClimateLayer(Seed);
         var built = Climate((x, z) => BuiltRegion(layer, x, z), () => null);
-        var unbuilt = Climate((_, _) => null, () => Fixtures.ClimateLayer(Seed));
+        var unbuilt = Climate((_, _) => null, () => ClimateFixtures.ClimateLayer(Seed));
         var places = Enumerable.Range(0, 200).Select(i => (X: 500000.0 + i * 173.3, Z: 500000.0 + i * 97.1));
 
         Assert.All(places, place => Assert.Equal(built.At(place.X, place.Z), unbuilt.At(place.X, place.Z)));
@@ -51,7 +51,7 @@ public class WorldClimateTests
     [Fact]
     public void ChangesRainfallSmoothlyAcrossRegions()
     {
-        var climate = Fixtures.Climate(Seed);
+        var climate = ClimateFixtures.Climate(Seed);
         var steps = Enumerable.Range(0, 4096).Select(i => climate.At(500000 + i, 500000).Rainfall).ToArray();
 
         Assert.All(steps.Zip(steps.Skip(1)), pair => Assert.True(Math.Abs(pair.First - pair.Second) < 0.01));
