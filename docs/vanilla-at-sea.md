@@ -1,6 +1,6 @@
 # Vanilla at sea
 
-Read before working on boats, anchors, ropes, accessories or lightning: what 1.22.7 already has, and what we cannot change.
+Read before working on boats, anchors, ropes, accessories or lightning: what 1.22.8 already has, and what we cannot change.
 
 - The sailboat carries a stone anchor (`anchor-stone`) in its prow slot. Right-click lowers and raises it (the `lowered` stack attribute); in vanilla that is only a shape. Our mooring gives it hold.
 - Boat accessories go on with Ctrl+right-click on the slot's own selection box (`bin/game hover ID LProwAP`). A slot holds one item, never a stack. The sailboat's `Lower Mast Storage` takes category `rope`, which no vanilla item has; our anchor warp fills it.

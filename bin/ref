@@ -15,7 +15,11 @@ for repo in vsapi vssurvivalmod vsessentialsmod; do
 done
 
 vs=$(mise exec -- printenv VINTAGE_STORY)
-if [ ! -d decompiled/VintagestoryLib ]; then
+game=$(mise exec -- printenv GAME)
+if [ "$(cat decompiled/game 2>/dev/null)" != "$game" ]; then
+  rm -rf decompiled
   mise exec -- dotnet ilspycmd -p -o decompiled/VintagestoryLib "$vs/VintagestoryLib.dll"
+  echo "$game" > decompiled/game
 fi
+echo "Engine decompiled from $game"
 echo "Sources in $root/ref"

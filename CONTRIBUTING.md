@@ -6,11 +6,11 @@ Thank you for wanting to help. This page shows how to set up, build and test the
 
 You need:
 
-- Vintage Story **1.22.7**, the current game: `GAME` in `mise.toml`.
+- Vintage Story **1.22.8**, the current game: `GAME` in `mise.toml`.
 - The **.NET 10 SDK**.
 - [mise](https://mise.jdx.dev) (recommended). It installs the pinned SDK and sets the environment from `mise.toml`. Run `mise trust` once in the clone.
 
-The build finds the game through `VINTAGE_STORY`. The default is `~/.local/share/vintagestory-1.22.7`. If your install is elsewhere, put the path in a gitignored `mise.local.toml` at the root of the clone:
+The build finds the game through `VINTAGE_STORY`. The default is `~/.local/share/vintagestory-1.22.8`. If your install is elsewhere, put the path in a gitignored `mise.local.toml` at the root of the clone:
 
 ```toml
 [env]
