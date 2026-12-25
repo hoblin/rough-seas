@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using RoughSeas.Logging;
 using RoughSeas.Vessels;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -114,12 +114,9 @@ public class ShipyardModSystem : ModSystem
             .Select(code => wood?.Locate(new AssetLocation(code)) ?? new AssetLocation(code));
     }
 
-    public void Log(Entity entity, string format, params object[] args) =>
-        Mod.Logger.Debug("[shipyard] " + string.Format(CultureInfo.InvariantCulture,
-            $"{entity.Code} {entity.EntityId} at {(int)entity.Pos.X} {(int)entity.Pos.Z}: {format}", args));
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("shipyard", entity, format, args);
 
-    public void Log(string format, params object[] args) =>
-        Mod.Logger.Debug("[shipyard] " + string.Format(CultureInfo.InvariantCulture, format, args));
+    public void Log(string format, params object[] args) => this.Logs().Decision("shipyard", format, args);
 
     private static IEnumerable<Block> LyingLogs(IWorldAccessor world, Wood wood) =>
         LyingRotations.SelectMany(rotation => LogPaths.Select(path => new AssetLocation(wood.Domain, string.Format(path, wood.Species, rotation))))

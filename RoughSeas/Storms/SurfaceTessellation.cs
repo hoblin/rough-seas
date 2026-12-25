@@ -9,7 +9,6 @@ using OpenTK.Graphics.OpenGL;
 using RoughSeas.Water;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
-using Vintagestory.Client;
 using Vintagestory.Client.NoObf;
 
 namespace RoughSeas.Storms;
@@ -135,7 +134,7 @@ public static class SurfaceTessellation
         GL.GetProgram(id, GetProgramParameterName.LinkStatus, out int linked);
         if (linked != 1)
         {
-            ScreenManager.Platform.Logger.Error("Link error in the tessellated water for pass {0}: {1}", program.PassName, GL.GetProgramInfoLog(id));
+            logger?.Error("Link error in the tessellated water for pass {0}: {1}", program.PassName, GL.GetProgramInfoLog(id));
             Refuse($"pass {program.PassName} failed to link with them");
         }
         __result = linked == 1;
@@ -156,7 +155,7 @@ public static class SurfaceTessellation
         GL.CompileShader(id);
         GL.GetShader(id, ShaderParameter.CompileStatus, out int compiled);
         if (compiled == 1) return id;
-        ScreenManager.Platform.Logger.Error("Shader compile error in the tessellated water, {0}: {1}", type, GL.GetShaderInfoLog(id));
+        logger?.Error("Shader compile error in the tessellated water, {0}: {1}", type, GL.GetShaderInfoLog(id));
         GL.DeleteShader(id);
         return 0;
     }

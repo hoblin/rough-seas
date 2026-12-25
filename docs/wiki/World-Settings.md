@@ -37,3 +37,13 @@ A world made before version 4.1.0 had one setting, *Dangerous oceans*. On its fi
 Each setting's description on the world screen, under its name, says what it stops and what stays.
 
 A swimmer breathes by the waves you see whatever the settings: a crest over your head takes your air, and a trough gives it back. Drowning is the game's own. Cold water and swimming stamina are planned for [The living sea](Roadmap#the-living-sea).
+
+## Logs
+
+Rough Seas writes to the game's logs only what you need to act on: its warnings and errors, in `server-main.log` and `client-main.log` and on a server's console. To see every decision it makes as well (every storm, wave, strike and break, with its time), set its log level in `ModConfig/roughseas.json` in the game's data folder, on the server and on each client you want them from:
+
+```json
+{ "LogLevel": "Debug" }
+```
+
+The game writes those lines to `server-debug.log` and `client-debug.log`, never to the console, so a report of a fault can carry them. `Notification` adds only the line that says Rough Seas loaded; `Error` leaves out the warnings too. The file is made with `Warning`, the default, the first time the game loads the mod, and a change takes effect on the next start.

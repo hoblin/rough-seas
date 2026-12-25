@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection.Emit;
 using HarmonyLib;
+using RoughSeas.Logging;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
 
@@ -38,7 +39,7 @@ public static class VanillaRowing
             .MatchEndForward(new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(GameMath), nameof(GameMath.Clamp), [typeof(float), typeof(float), typeof(float)])));
         if (matcher.IsInvalid)
         {
-            sounds?.Mod.Logger.Error("Vanilla's rowing sound changed; it is left at its own volume");
+            sounds?.Logs().Error("Vanilla's rowing sound changed; it is left at its own volume");
             return original;
         }
         sounds?.Log("vanilla's rowing sound plays at {0:F2} of its volume", volume);

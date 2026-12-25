@@ -17,4 +17,4 @@ A storm's thunder shouldn't wait on a lucky roll. Every two seconds we look for 
 
 While we hold a region's event, an event your mod sets there with `SetWeatherEvent` is replaced within two seconds. Set it where no storm is, or after the storm.
 
-Every event a region takes is logged with the rain and warmth at its centre, in the server's debug log: `grep -a 'weather event'`.
+Every event a region takes is logged with the rain and warmth at its centre, in the server's debug log while Rough Seas writes its debug lines ([logs](World-Settings#logs)): `grep -a 'weather event'`.

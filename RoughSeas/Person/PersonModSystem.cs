@@ -1,4 +1,4 @@
-using System.Globalization;
+using RoughSeas.Logging;
 using RoughSeas.SeaAndWeather;
 using RoughSeas.Storms;
 using Vintagestory.API.Client;
@@ -25,7 +25,7 @@ public class PersonModSystem : ModSystem
 
     public PersonConfig Config => config ??= api.Assets.Get<PersonConfig>(ConfigAsset);
 
-    public IPerson Person => person ??= new PlayerPerson(Body.Of(Config.Body), Config.Carried, text => Log(text.Replace("{", "{{").Replace("}", "}}")));
+    public IPerson Person => person ??= new PlayerPerson(Body.Of(Config.Body), Config.Carried, text => Log("{0}", text));
 
     public override void StartPre(ICoreAPI api) => this.api = api;
 
@@ -58,9 +58,7 @@ public class PersonModSystem : ModSystem
         BodyOnTheBed.Detach();
     }
 
-    public void Log(Entity entity, string format, params object[] args) =>
-        Log($"{entity.Code} {entity.EntityId} at {(int)entity.Pos.X} {(int)entity.Pos.Z}: {format}", args);
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("person", entity, format, args);
 
-    public void Log(string format, params object[] args) =>
-        Mod.Logger.Debug("[person] " + string.Format(CultureInfo.InvariantCulture, format, args));
+    public void Log(string format, params object[] args) => this.Logs().Decision("person", format, args);
 }

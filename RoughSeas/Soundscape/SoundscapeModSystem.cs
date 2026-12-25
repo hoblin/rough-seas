@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Linq;
+using RoughSeas.Logging;
 using RoughSeas.SeaAndWeather;
 using RoughSeas.Storms;
 using Vintagestory.API.Client;
@@ -99,9 +99,7 @@ public class SoundscapeModSystem : ModSystem
         vessels?.Dispose();
     }
 
-    public void Log(Entity entity, string format, params object[] args) =>
-        Log($"{entity.Code} {entity.EntityId} at {(int)entity.Pos.X} {(int)entity.Pos.Z}: {format}", args);
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("sounds", entity, format, args);
 
-    public void Log(string format, params object[] args) =>
-        Mod.Logger.Debug("[sounds] " + string.Format(CultureInfo.InvariantCulture, format, args));
+    public void Log(string format, params object[] args) => this.Logs().Decision("sounds", format, args);
 }
