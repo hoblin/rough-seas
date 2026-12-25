@@ -90,7 +90,7 @@ public static class SeaWeatherCommands
                 {
                     var (pos, days) = (((Vec3d)args[1]).Clone(), (double)args[0]);
                     var world = sapi.World.BlockAccessor.GetClimateAt(new BlockPos((int)pos.X, sapi.World.SeaLevel, (int)pos.Z, Dimensions.NormalWorld), EnumGetClimateMode.WorldGenValues);
-                    return days > 0 ? Later(sapi, args, () => Rain(sea, pos, days * sapi.World.Calendar.HoursPerDay, world)) : NoDays;
+                    return days > 0 ? Later(sea, sapi, args, () => Rain(sea, pos, days * sapi.World.Calendar.HoursPerDay, world)) : NoDays;
                 })
             .EndSubCommand()
             .BeginSubCommand("currents")
