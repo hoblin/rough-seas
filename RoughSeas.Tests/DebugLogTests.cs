@@ -1,5 +1,6 @@
 using System.Globalization;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 
 namespace RoughSeas.Tests;
 
@@ -38,6 +39,17 @@ public class DebugLogTests
         logger.Decision("person", "{0} carries {1}", "{Ahab}", "a harpoon");
 
         Assert.Equal("[person] {Ahab} carries a harpoon", Assert.Single(logger.Lines).Text);
+    }
+
+    [Fact]
+    public void NamesTheEntityADecisionIsAbout()
+    {
+        var vessel = new EntityAgent { EntityId = 42, Code = new AssetLocation("roughseas:dugout-oak") };
+        vessel.Pos.SetPos(512.7, 110, -64.2);
+
+        logger.Decision("cargo", vessel, "{0} piles", 3);
+
+        Assert.Equal("[cargo] roughseas:dugout-oak 42 at 512 -64: 3 piles", Assert.Single(logger.Lines).Text);
     }
 
     private class RecordingLogger : LoggerBase
