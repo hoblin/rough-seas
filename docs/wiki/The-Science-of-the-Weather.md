@@ -1,4 +1,4 @@
-What Rough Seas' wind and storms stand on, and where we bent it. The waves they raise are on [The science of the waves](The-Science-of-the-Waves).
+What Rough Seas' wind, rain and storms stand on, and where we bent it. The waves they raise are on [The science of the waves](The-Science-of-the-Waves).
 
 ## The world's scale
 
@@ -10,6 +10,11 @@ What Rough Seas' wind and storms stand on, and where we bent it. The waves they 
 - **The Beaufort scale**, as the World Meteorological Organization keeps it, names the wind's strength everywhere in the mod. ([Beaufort scale](https://en.wikipedia.org/wiki/Beaufort_scale))
 - **Background wind.** About 7 m/s over the open sea and 2–4 m/s over land are the means reanalyses and ship records give. Out of storms the wind averages 7 m/s at sea and 4 m/s ashore. ([Copernicus wind climatology](https://data.marine.copernicus.eu/product/WIND_GLO_PHY_CLIMATE_L4_MY_012_003))
 - **Prevailing winds** follow the Earth's circulation by latitude: the trade winds, the westerlies and the polar easterlies.
+
+## Rain
+
+- **How often.** Showers fall on as large a share of the hours as satellites measure for all rain in the climate: under 4 percent in deserts, about 10 percent in most places, over 30 percent in the tropical rain belts (hourly CMORPH; [Trenberth and Zhang 2018](https://www.osti.gov/biblio/1541808)). The climate is the world's own, as worldgen laid it out: a desert ends where the game's cacti stop growing, at a rainfall of 0.25, and a rainforest starts where its kapok and tree ferns grow, at 0.73. Between them the share follows the place's rainfall. Storms bring their own rain on top of that share, up to about four hours in a hundred more where depressions are common, so a middling climate in the storm tracks rains about 14 percent of the hours against the measured 10.
+- **How long.** A shower stays over one place for about two hours. Hourly records give 1.5 to over 3 hours.
 
 ## Gales: mid-latitude depressions
 
@@ -34,3 +39,4 @@ Squall lines move at 30 to 80 km/h; the Amazon's coastal lines run at 50 to 60 k
 - **The world's scale** (×200 across, a block a metre high) and **the short calendar** are the game's own; we follow them.
 - **Winter gales come too seldom.** At 47° north our open sea sees gale-force wind under 2 percent of a winter; the North Sea, among the stormiest seas, sees 7 to 14 percent. The births, seasons and strengths above come from measurements; how wide a depression's gale-force band is, and how long it blows at one place, are not yet measured for the mod.
 - **Squalls' frequency** is the mod's own, not yet from data.
+- **Rain in the storm tracks comes too often.** Showers alone rain the measured share of hours, and storms rain on top of it, so where depressions pass often it rains up to about four hours in a hundred more than measured.

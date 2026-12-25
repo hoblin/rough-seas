@@ -28,15 +28,25 @@
         "spreadFraction": 0.7,
         "spatialScale": 6000,
         "timeScaleHours": 30,
-        "veerDegrees": 60
+        "veerDegrees": 60,
+        "sources": {
+            "seaMeanMps": "About 7 m/s over the open sea, the global mean of satellite and reanalysis 10 m winds (Copernicus Marine, WIND_GLO_PHY_CLIMATE_L4_MY_012_003)",
+            "landMeanMps": "Not yet from a named dataset: 2 to 4 m/s over land, the range reanalyses and station records are said to give"
+        }
     },
     "showers": {
         "spatialScale": 1200,
         "timeScaleHours": 6,
-        "dryThreshold": 0.82,
-        "wetThreshold": 0.565,
+        "rainShares": [[0, 0], [0.25, 0.04], [0.5, 0.1], [0.73, 0.3]],
         "span": 0.27,
-        "wettestRain": 0.8
+        "wettestRain": 0.8,
+        "sources": {
+            "rainShares": "The share of hours with rain of at least 0.1 mm: below 4 percent in arid and desert regions, 10 percent or so elsewhere, over 30 percent in the tropical rain belts, each over a box of the satellite grid a quarter of a degree across, a little more often than at a point (hourly CMORPH, Trenberth and Zhang 2018, How often does it really rain?, BAMS 99). Laid on the rainfall of the world's climate map, which vanilla's plants grow by with a lift for their height: 0.16 at the sea's edge, 0.12 two blocks up, least eight blocks up (0.02), and growing again inland to 0.18 ninety blocks up, so on a low coast the anchors stand up to 0.14 lower in the map's own terms: the desert's edge at 0.25, where its cacti stop, the rainforest's at 0.73, where its kapok and other jungle trees start, and the 10 percent in the middle of the band between, among the temperate grass and forest vanilla grows from 0.4. The share counts all rain, yet storms rain on top of it: up to about four hours in a hundred more where depressions are common",
+            "timeScaleHours": "Not from data: the showers it gives stay over one place for 1.5 to 3 hours, as hourly satellite records give (Trenberth et al., Intermittency of precipitation, AMS 2017)",
+            "spatialScale": "Not yet from data",
+            "span": "Not yet from data: how fast a shower's rain grows from its edge",
+            "wettestRain": "Not yet from data: the heaviest a shower rains, against the climate's rainfall"
+        }
     },
     "storms": [
         {
@@ -171,7 +181,7 @@
     "map": {
         "cellBlocks": 32,
         "updateSeconds": 5,
-        "staleHours": 0.5,
+        "staleSeconds": 60,
         "tickBudgetMilliseconds": 8
     }
 }

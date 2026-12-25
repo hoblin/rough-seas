@@ -1,5 +1,4 @@
 using RoughSeas.SeaAndWeather;
-using Vintagestory.API.Datastructures;
 
 namespace RoughSeas.Tests.SeaAndWeather;
 
@@ -8,36 +7,66 @@ public class ShowersTests
     private const long Seed = 1234;
     private const double Raining = 0.5;
 
-    private readonly WorldClimate climate = new(Seed, new TreeAttribute(), Fixtures.MapSize);
+    private readonly WorldClimate climate = Fixtures.Climate(Seed);
 
     private Showers Showers() => new(Seed, Fixtures.Config().Showers, climate);
 
-    private static double RainyShare(Showers showers, double x, double z) =>
-        Enumerable.Range(0, 500).Count(hour => showers.CloudnessAt(x, z, hour * 1.7) > Raining) / 500.0;
+    private (double X, double Z)[] PlacesOf(double driest, double wettest)
+    {
+        var places = Enumerable.Range(0, 20000)
+            .Select(i => (X: 300000.0 + i * 37.3 % 400000, Z: 300000.0 + i * 911.7 % 400000))
+            .Where(place => climate.At(place.X, place.Z).Rainfall is var rainfall && rainfall >= driest && rainfall <= wettest)
+            .Take(100)
+            .ToArray();
+        Assert.True(places.Length == 100, "the world holds too few places of that climate");
+        return places;
+    }
 
-    [Fact]
-    public void RainsMoreOftenWhereTheClimateIsWetter()
+    private double ShareOfRainyHours(double driest, double wettest)
     {
         var showers = Showers();
-        var places = Enumerable.Range(0, 40)
-            .Select(i => (x: 400000.0 + i * 5000, z: 500000.0 + i * 3100))
-            .Select(place => (rainfall: climate.RainfallAt(place.x, place.z), share: RainyShare(showers, place.x, place.z)))
-            .OrderBy(place => place.rainfall)
-            .ToArray();
-        var third = places.Length / 3;
-
-        Assert.True(places[^1].rainfall - places[0].rainfall > 0.3, "the sampled places span too narrow a climate");
-        Assert.True(places.TakeLast(third).Average(place => place.share) > places.Take(third).Average(place => place.share));
+        return PlacesOf(driest, wettest).Average(place => Enumerable.Range(0, 300).Count(hour => showers.CloudnessAt(place.X, place.Z, hour * 3.1) > Raining) / 300.0);
     }
 
     [Fact]
-    public void RainsNowAndThenInATemperateClimate()
+    public void StaysOverAPlaceForOneAndAHalfToThreeHours()
     {
+        const double step = 0.1;
         var showers = Showers();
-        var temperate = Enumerable.Range(0, 200)
-            .Select(i => (x: 400000.0 + i * 2900, z: 500000.0 + i * 1300))
-            .First(place => climate.RainfallAt(place.x, place.z) is > 0.45 and < 0.6);
+        var lengths = PlacesOf(0.48, 0.52).SelectMany(place =>
+        {
+            var runs = new List<double>();
+            var run = 0.0;
+            for (var hours = 0.0; hours < 500; hours += step)
+            {
+                if (showers.CloudnessAt(place.X, place.Z, hours) > Raining) run += step;
+                else if (run > 0)
+                {
+                    runs.Add(run);
+                    run = 0;
+                }
+            }
+            return runs;
+        }).ToArray();
 
-        Assert.InRange(RainyShare(showers, temperate.x, temperate.z), 0.01, 0.3);
+        Assert.InRange(lengths.Average(), 1.5, 3);
+    }
+
+    [Fact]
+    public void RainsATenthOfTheHoursInAnOrdinaryClimate()
+    {
+        Assert.InRange(ShareOfRainyHours(0.48, 0.52), 0.08, 0.12);
+    }
+
+    [Fact]
+    public void RainsSeldomAtTheDesertsEdge()
+    {
+        Assert.InRange(ShareOfRainyHours(0.23, 0.27), 0.025, 0.055);
+    }
+
+    [Fact]
+    public void RainsNearlyAThirdOfTheHoursWhereRainforestGrows()
+    {
+        Assert.InRange(ShareOfRainyHours(0.75, 1), 0.26, 0.34);
     }
 }

@@ -67,12 +67,15 @@ public class SeaWeatherModel
     /// The rain here, on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain
     /// falls above 0.5, its rainfall the excess.
     /// </summary>
-    public double RainCloudness(double x, double z, double hours)
+    public double RainCloudness(double x, double z, double hours) => Math.Max(showers.CloudnessAt(x, z, hours), StormCloudness(x, z, hours));
+
+    public double StormCloudness(double x, double z, double hours)
     {
         var storms = StormsAt(x, z, hours);
-        var stormCloudness = storms.Presence > 0 ? 0.5 * storms.Presence + storms.Rain : 0;
-        return Math.Max(showers.CloudnessAt(x, z, hours), stormCloudness);
+        return storms.Presence > 0 ? 0.5 * storms.Presence + storms.Rain : 0;
     }
+
+    public static bool Rains(double cloudness) => cloudness > 0.5;
 
     public bool IsSea(double x, double z) => basins.IsSea(x, z);
 

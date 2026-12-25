@@ -21,7 +21,7 @@ public class SwellAroundTests
     public SwellAroundTests()
     {
         clock = new SeaClock(() => hours, () => 0.5, () => 60);
-        map = new SeaMap(Sea.Config(), clock, () => RegionSize);
+        map = new SeaMap(Sea.Config(), clock, () => RegionSize, () => clock.SecondsAt(hours));
     }
 
     private double SlotSeconds => clock.SecondsAt(Sea.Config().SeaSampleHours);

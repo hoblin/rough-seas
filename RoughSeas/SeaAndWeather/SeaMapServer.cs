@@ -19,7 +19,7 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
     private SeaMapConfig Config => sea.Config.Map;
 
     /// <summary>The map as the clients near it hold it, from the snapshots sent them.</summary>
-    public SeaMap Sent { get; } = new(sea.Config, sea.Clock, () => sapi.WorldManager.RegionSize);
+    public SeaMap Sent { get; } = new(sea.Config, sea.Clock, () => sapi.WorldManager.RegionSize, () => sapi.World.ElapsedMilliseconds / 1000.0);
 
     private SeaModel Model => sea.Model;
 

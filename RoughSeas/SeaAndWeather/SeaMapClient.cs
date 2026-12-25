@@ -7,7 +7,7 @@ namespace RoughSeas.SeaAndWeather;
 
 /// <summary>The sea map a client reads: the snapshots the server sends it, and those stored with the map regions it loads.</summary>
 public class SeaMapClient(SeaWeatherSystem sea, ICoreClientAPI capi)
-    : SeaMap(sea.Config, sea.Clock, () => capi.World.BlockAccessor.RegionSize)
+    : SeaMap(sea.Config, sea.Clock, () => capi.World.BlockAccessor.RegionSize, () => capi.InWorldEllapsedMilliseconds / 1000.0)
 {
     public void Start()
     {
@@ -22,7 +22,7 @@ public class SeaMapClient(SeaWeatherSystem sea, ICoreClientAPI capi)
         if (data == null) return;
         try
         {
-            Receive(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
+            Restore(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
         }
         catch (Exception exception)
         {

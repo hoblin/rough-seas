@@ -43,7 +43,7 @@ public class SeaMapConfig
 {
     public int CellBlocks;
     public double UpdateSeconds;
-    public double StaleHours;
+    public double StaleSeconds;
     public double TickBudgetMilliseconds;
 }
 
@@ -88,10 +88,11 @@ public class ShowersConfig
 {
     public double SpatialScale;
     public double TimeScaleHours;
-    public double DryThreshold;
-    public double WetThreshold;
+    public double[][] RainShares = [];
     public double Span;
     public double WettestRain;
+
+    public double ShareAt(double rainfall) => Curve.At(RainShares, rainfall);
 }
 
 public class StormTypeConfig
