@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
@@ -12,11 +11,8 @@ namespace RoughSeas.SeaAndWeather;
 /// save for a region a client takes for the first time: the client reads that snapshot at once, while the copy still
 /// eases from the one before.
 /// </summary>
-public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSize, Func<double>? realSeconds = null) : ISeaSource
+public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSize, Func<double> unpausedSeconds) : ISeaSource
 {
-    private static readonly Stopwatch Uptime = Stopwatch.StartNew();
-
-    private readonly Func<double> realSeconds = realSeconds ?? (() => Uptime.Elapsed.TotalSeconds);
     private readonly ConcurrentDictionary<(int X, int Z), Region> regions = new(Environment.ProcessorCount, 0);
     private readonly BeaufortScale beaufort = new(config.Beaufort);
 
@@ -79,7 +75,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var key = (snapshot.RegionX, snapshot.RegionZ);
         var samples = snapshot.Samples();
         var generations = snapshot.Generations();
-        var received = realSeconds();
+        var received = unpausedSeconds();
         regions.AddOrUpdate(key,
             _ => new Region(samples, samples, snapshot.TotalHours, received, 0, snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations),
             (_, old) => snapshot.TotalHours < old.SnapshotHours
@@ -106,7 +102,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     private Region? Fresh((int X, int Z) key)
     {
         if (!regions.TryGetValue(key, out var region)) return null;
-        if (realSeconds() - region.ReceivedSeconds <= config.Map.StaleSeconds) return region;
+        if (unpausedSeconds() - region.ReceivedSeconds <= config.Map.StaleSeconds) return region;
         regions.TryRemove(key, out _);
         return null;
     }

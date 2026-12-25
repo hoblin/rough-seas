@@ -26,7 +26,7 @@ public static class SeaWeatherCommands
     private const double DefaultCurrentRange = 4000;
     private const double MaxCurrentRange = 8000;
     private const double CurrentScanStep = 64;
-    // Vanilla lifts rainfall within 8 blocks of the sea; at 8 it adds only 4 of 255, and the temperature reads 1.3 °C below the sea level's.
+    // Vanilla lifts rainfall by the sea and on high ground; 8 blocks above the sea it adds the least, 4 of 255, and the temperature reads 1.3 °C below the sea level's.
     private const int LiftlessBlocks = 8;
 
     public static void Register(SeaWeatherSystem sea, ICoreServerAPI sapi)
@@ -133,7 +133,7 @@ public static class SeaWeatherCommands
         var weather = sea.Model.Weather;
         var (celsius, rainfall) = weather.Climate.At(pos.X, pos.Z);
         var now = sea.Clock.Hours;
-        var hours = Enumerable.Range(0, (int)span).Select(hour => now + hour).ToArray();
+        var hours = Enumerable.Range(0, (int)Math.Ceiling(span)).Select(hour => now + hour).ToArray();
         var raining = hours.Count(hour => SeaWeatherModel.Rains(weather.RainCloudness(pos.X, pos.Z, hour)));
         var stormy = hours.Count(hour => SeaWeatherModel.Rains(weather.StormCloudness(pos.X, pos.Z, hour)));
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";

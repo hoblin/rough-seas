@@ -8,7 +8,7 @@ namespace RoughSeas.SeaAndWeather;
 /// <summary>
 /// The world's worldgen climate, loaded or not: a built region's own climate map, and where nothing is built the
 /// world's own climate layer, asked as GenMaps asks it for a region. Its temperature is the sea level's, and its
-/// rainfall the map's own, before the lift vanilla adds within a few blocks of the sea.
+/// rainfall the map's own, before the lift vanilla adds by the height above the sea.
 /// </summary>
 [ReliesOn("Vintagestory.ServerMods.GenMaps", "OnMapRegionGen", "pads a region's climate map by 2, as this class does")]
 [ReliesOn("Vintagestory.Server.ServerWorldMap", "getWorldGenClimateAt", "reads a region's climate map lerped at the position within the region")]
