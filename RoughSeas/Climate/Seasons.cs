@@ -11,7 +11,7 @@ namespace RoughSeas.Climate;
 /// </summary>
 [ReliesOn("Vintagestory.GameContent.ModTemperature", "updateTemperature",
     "adds |latitude|·65·(Smootherstep(distance from mid-January, mid-July south of the equator, or the season override, over half a year) − ½) to the worldgen temperature")]
-[ReliesOn("Vintagestory.GameContent.Core", "GetSolarSphericalCoords", "turns the sun's declination by −23.44°·cos(2π(yearRel + 10/365)), the shortest day 10 days before the year starts")]
+[ReliesOn("Vintagestory.GameContent.SurvivalCoreSystem", "GetSolarSphericalCoords", "turns the sun's declination by −23.44°·cos(2π(yearRel + 10/365)), the shortest day 10 days before the year starts")]
 public class Seasons
 {
     private const double VanillaRangePerLatitude = 65;
