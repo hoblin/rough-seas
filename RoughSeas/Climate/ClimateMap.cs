@@ -19,11 +19,8 @@ public class ClimateMap(StaticMap map, Seasons seasons, WorldClimate climate, Fu
         return year - Math.Floor(year);
     }
 
-    public double SeaSurfaceCelsius(double x, double z, double totalDays)
-    {
-        var mean = climate.At(x, z).Celsius;
-        return Math.Max(seasons.FreezingCelsius, mean + seasons.Sea(latitude(z), YearRel(totalDays), seasonOverride()));
-    }
+    public double SeaSurfaceCelsius(double x, double z, double totalDays) =>
+        climate.At(x, z).Celsius + seasons.Sea(latitude(z), YearRel(totalDays), seasonOverride());
 
     public double UsualCelsius(ClimateCell cell, double yearRel) => cell.Celsius - cell.GroundBlocks * CelsiusPerBlock + SwingCelsius(cell, yearRel);
 

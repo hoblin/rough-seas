@@ -28,7 +28,7 @@ public static class ClimateCommands
             .BeginSubCommand("here")
                 .WithDescription("The climate's cell here, and its temperatures month by month: the land's, the sea's, the air's and the game's")
                 .WithArgs(parsers.OptionalWorldPosition("position"))
-                .HandleWith(args => Later(climate, sapi, args, () => Here(climate, sapi, (Vec3d)args[0])))
+                .HandleWith(args => TextCommandResult.Success(Here(climate, sapi, (Vec3d)args[0])))
             .EndSubCommand()
             .BeginSubCommand("draw")
                 .WithDescription("Draws the map round a place as a picture, a pixel square for each cell: temperature, season, sea, wetness, height or all")

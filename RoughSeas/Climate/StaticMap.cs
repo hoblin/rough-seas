@@ -28,20 +28,18 @@ public class StaticMap(StaticMapConfig config, WorldClimate climate, SeaShares s
         return Cell(cellX, cellZ);
     }
 
-    public ClimateCell Cell(int cellX, int cellZ) => cells.GetOrAdd((cellX, cellZ, calibration()), static (key, map) => map.Build(key.X, key.Z), this);
+    public ClimateCell Cell(int cellX, int cellZ) => cells.GetOrAdd((cellX, cellZ, calibration()), static (key, map) => map.Build(key), this);
 
-    public double SeaShare(int cellX, int cellZ) =>
-        shares.GetOrAdd((cellX, cellZ, calibration()), static (key, map) => map.sea.Of(key.X * map.CellBlocks, key.Z * map.CellBlocks, map.CellBlocks), this);
+    public double SeaShare(int cellX, int cellZ) => SeaShare((cellX, cellZ, calibration()));
 
     public double SeaShareAt(double x, double z)
     {
-        var (cellX, cellZ) = (x / CellBlocks - 0.5, z / CellBlocks - 0.5);
-        var (westX, northZ) = ((int)Math.Floor(cellX), (int)Math.Floor(cellZ));
-        var (east, south) = (cellX - westX, cellZ - northZ);
-        var north = SeaShare(westX, northZ) * (1 - east) + SeaShare(westX + 1, northZ) * east;
-        var southern = SeaShare(westX, northZ + 1) * (1 - east) + SeaShare(westX + 1, northZ + 1) * east;
-        return north * (1 - south) + southern * south;
+        var read = calibration();
+        return CellBlend.At(x, z, CellBlocks, (cellX, cellZ) => SeaShare((cellX, cellZ, read)))!.Value;
     }
+
+    private double SeaShare((int X, int Z, int Calibration) key) =>
+        shares.GetOrAdd(key, static (cell, map) => map.sea.Of(cell.X * map.CellBlocks, cell.Z * map.CellBlocks, map.CellBlocks), this);
 
     public void Forget()
     {
@@ -49,11 +47,12 @@ public class StaticMap(StaticMapConfig config, WorldClimate climate, SeaShares s
         shares.Clear();
     }
 
-    private ClimateCell Build(int cellX, int cellZ)
+    private ClimateCell Build((int X, int Z, int Calibration) key)
     {
+        var (cellX, cellZ) = (key.X, key.Z);
         var (x, z) = ((cellX + 0.5) * CellBlocks, (cellZ + 0.5) * CellBlocks);
         var (celsius, rainfall) = climate.At(x, z);
-        var cell = new ClimateCell(cellX, cellZ, latitude(z), celsius, rainfall, SeaShare(cellX, cellZ),
+        var cell = new ClimateCell(cellX, cellZ, latitude(z), celsius, rainfall, SeaShare(key),
             ground.BlocksAboveSea(cellX * CellBlocks, cellZ * CellBlocks, CellBlocks));
         log?.Invoke("cell {0} {1}: latitude {2:0.0}°, {3:0.0} °C, wetness {4:0.00}, sea {5:0.00}, ground {6:0} blocks above the sea",
             [cellX, cellZ, cell.Latitude * 90, celsius, rainfall, cell.SeaShare, cell.GroundBlocks]);

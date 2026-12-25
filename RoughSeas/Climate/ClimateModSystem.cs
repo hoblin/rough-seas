@@ -95,6 +95,7 @@ public class ClimateModSystem : ModSystem
         var water = OpenWater.At(sapi.World.BlockAccessor, surface).LiquidCode == "saltwater";
         if (!Calibration.Add(Ocean.At(x / WorldOceanMap.PixelSize, z / WorldOceanMap.PixelSize), water)) return;
         Log("ocean map calibrated against the built world: open sea from {0} of 255", Calibration.SeaFrom);
+        calibrated.Clear();
         if (map is { IsValueCreated: true }) map.Value.Static.Forget();
         Calibrated?.Invoke();
     }
