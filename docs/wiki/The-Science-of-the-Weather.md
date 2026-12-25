@@ -13,7 +13,7 @@ What Rough Seas' wind, rain and storms stand on, and where we bent it. The waves
 
 ## Rain
 
-- **How often.** Out of storms, showers fall on as large a share of the hours as satellites measure for the climate: under 4 percent in deserts, about 10 percent in most places, over 30 percent in the tropical rain belts (hourly CMORPH; [Trenberth and Zhang 2018](https://www.osti.gov/biblio/1541808)). The climate is the world's own, as worldgen laid it out: a desert ends where the game's cacti stop growing, at a rainfall of 0.25, and a rainforest starts where its kapok and tree ferns grow, at 0.73. Between them the share follows the place's rainfall. Storms bring their own rain on top.
+- **How often.** Showers fall on as large a share of the hours as satellites measure for all rain in the climate: under 4 percent in deserts, about 10 percent in most places, over 30 percent in the tropical rain belts (hourly CMORPH; [Trenberth and Zhang 2018](https://www.osti.gov/biblio/1541808)). The climate is the world's own, as worldgen laid it out: a desert ends where the game's cacti stop growing, at a rainfall of 0.25, and a rainforest starts where its kapok and tree ferns grow, at 0.73. Between them the share follows the place's rainfall. Storms bring their own rain, a few hours in a hundred more where they are common.
 - **How long.** A shower stays over one place for about two hours. Hourly records give 1.5 to over 3 hours.
 
 ## Gales: mid-latitude depressions

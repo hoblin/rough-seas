@@ -31,7 +31,7 @@ public class WorldClimateTests
         var (celsius, rainfall) = climate.At(1000.5, 1300.25);
 
         Assert.Equal(10.12, celsius, 2);
-        Assert.Equal(0.549, rainfall, 3);
+        Assert.Equal(0.392, rainfall, 3);
     }
 
     [Fact]

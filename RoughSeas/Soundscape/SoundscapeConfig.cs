@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -40,11 +41,11 @@ public class BedsConfig
 
     public double[] Mix(double windMps)
     {
-        var shares = Loops.Select(loop => System.Math.Max(0, Curve.At(loop.Share, windMps))).ToArray();
-        var power = System.Math.Sqrt(shares.Sum(share => share * share));
+        var shares = Loops.Select(loop => Math.Max(0, Curve.At(loop.Share, windMps))).ToArray();
+        var power = Math.Sqrt(shares.Sum(share => share * share));
         var level = Curve.At(Lufs, windMps);
-        var presence = System.Math.Min(1, shares.Sum());
-        return Loops.Select((loop, i) => power > 0 ? presence * shares[i] / power * System.Math.Pow(10, (level - loop.Lufs) / 20) : 0).ToArray();
+        var presence = Math.Min(1, shares.Sum());
+        return Loops.Select((loop, i) => power > 0 ? presence * shares[i] / power * Math.Pow(10, (level - loop.Lufs) / 20) : 0).ToArray();
     }
 }
 

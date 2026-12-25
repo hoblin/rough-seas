@@ -26,6 +26,8 @@ public static class SeaWeatherCommands
     private const double DefaultCurrentRange = 4000;
     private const double MaxCurrentRange = 8000;
     private const double CurrentScanStep = 64;
+    // Vanilla lifts rainfall within 8 blocks of the sea; at 8 it adds only 4 of 255, and the temperature reads 1.3 °C below the sea level's.
+    private const int LiftlessBlocks = 8;
 
     public static void Register(SeaWeatherSystem sea, ICoreServerAPI sapi)
     {
@@ -89,7 +91,7 @@ public static class SeaWeatherCommands
                 .HandleWith(args =>
                 {
                     var (pos, days) = (((Vec3d)args[1]).Clone(), (double)args[0]);
-                    var world = sapi.World.BlockAccessor.GetClimateAt(new BlockPos((int)pos.X, sapi.World.SeaLevel, (int)pos.Z, Dimensions.NormalWorld), EnumGetClimateMode.WorldGenValues);
+                    var world = sapi.World.BlockAccessor.GetClimateAt(new BlockPos((int)pos.X, sapi.World.SeaLevel + LiftlessBlocks, (int)pos.Z, Dimensions.NormalWorld), EnumGetClimateMode.WorldGenValues);
                     return days > 0 ? Later(sea, sapi, args, () => Rain(sea, pos, days * sapi.World.Calendar.HoursPerDay, world)) : NoDays;
                 })
             .EndSubCommand()
@@ -134,7 +136,7 @@ public static class SeaWeatherCommands
         var hours = Enumerable.Range(0, (int)span).Select(hour => now + hour).ToArray();
         var raining = hours.Count(hour => SeaWeatherModel.Rains(weather.RainCloudness(pos.X, pos.Z, hour)));
         var stormy = hours.Count(hour => SeaWeatherModel.Rains(weather.StormCloudness(pos.X, pos.Z, hour)));
-        var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00}";
+        var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
             + $"Over the next {span:0} hours it rains {(double)raining / hours.Length:P1} of the hours, storms {(double)stormy / hours.Length:P1}; "
             + $"showers alone would rain {sea.Config.Showers.ShareAt(rainfall):P1} of them";

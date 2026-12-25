@@ -41,8 +41,11 @@
         "span": 0.27,
         "wettestRain": 0.8,
         "sources": {
-            "rainShares": "The share of hours with rain of at least 0.1 mm: below 4 percent in arid and desert regions, 10 percent or so elsewhere, over 30 percent in the tropical rain belts (hourly CMORPH, Trenberth and Zhang 2018, How often does it really rain?, BAMS 99). Laid on worldgen's own rainfall as the game gives it at sea level, where the sea's weather falls: the desert's edge at 0.25, where vanilla's cacti stop, the rainforest's at 0.73, where its kapok and other jungle trees start, and the 10 percent in the middle of the band between, among the temperate grass and forest vanilla grows from 0.4. A few blocks above the sea vanilla judges its plants on up to 0.15 less, so on land the anchors sit as much higher in the world's own terms",
-            "timeScaleHours": "A shower at one place lasts about two hours, within the 1.5 to over 3 hours hourly satellite records give (Trenberth et al., Intermittency of precipitation, AMS 2017)"
+            "rainShares": "The share of hours with rain of at least 0.1 mm: below 4 percent in arid and desert regions, 10 percent or so elsewhere, over 30 percent in the tropical rain belts (hourly CMORPH, Trenberth and Zhang 2018, How often does it really rain?, BAMS 99). Laid on the rainfall of the world's climate map, which vanilla's plants grow by a few blocks above the sea: the desert's edge at 0.25, where its cacti stop, the rainforest's at 0.73, where its kapok and other jungle trees start, and the 10 percent in the middle of the band between, among the temperate grass and forest vanilla grows from 0.4. The share counts all rain, so a storm's rain adds a little on top",
+            "timeScaleHours": "Not from data: the showers it gives stay over one place for 1.5 to 3 hours, as hourly satellite records give (Trenberth et al., Intermittency of precipitation, AMS 2017)",
+            "spatialScale": "Not yet from data",
+            "span": "Not yet from data: how fast a shower's rain grows from its edge",
+            "wettestRain": "Not yet from data: the heaviest a shower rains, against the climate's rainfall"
         }
     },
     "storms": [
