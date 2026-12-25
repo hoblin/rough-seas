@@ -22,7 +22,7 @@ public class SeaMapClient(SeaWeatherSystem sea, ICoreClientAPI capi)
         if (data == null) return;
         try
         {
-            Receive(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
+            Restore(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
         }
         catch (Exception exception)
         {

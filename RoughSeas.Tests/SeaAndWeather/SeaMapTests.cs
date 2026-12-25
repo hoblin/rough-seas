@@ -19,8 +19,11 @@ public class SeaMapTests
         map = new SeaMap(Fixtures.Config(), clock, () => RegionSize, () => realSeconds);
     }
 
-    private void Send() => map.Receive(SeaMapSnapshot.Of(0, 0, hours, 4, RegionSize / Fixtures.Config().Map.CellBlocks,
-        Enumerable.Repeat(Shower, (RegionSize / Fixtures.Config().Map.CellBlocks) * (RegionSize / Fixtures.Config().Map.CellBlocks)).ToArray()));
+    private static int Side => RegionSize / Fixtures.Config().Map.CellBlocks;
+
+    private SeaMapSnapshot Snapshot() => SeaMapSnapshot.Of(0, 0, hours, 4, Side, Enumerable.Repeat(Shower, Side * Side).ToArray());
+
+    private void Send() => map.Receive(Snapshot());
 
     [Fact]
     public void RainsFromTheMapWhileTheCalendarRacesAsInSleep()
@@ -33,6 +36,17 @@ public class SeaMapTests
         }
 
         Assert.Equal(0.8f, map.RainCloudness(X, Z, hours / 24)!.Value, 3);
+    }
+
+    [Fact]
+    public void TakesNoWeatherFromARegionsStoredSnapshotOfDaysAgo()
+    {
+        var stored = Snapshot();
+        hours += 72;
+
+        map.Restore(stored);
+
+        Assert.Null(map.RainCloudness(X, Z, hours / 24));
     }
 
     [Fact]

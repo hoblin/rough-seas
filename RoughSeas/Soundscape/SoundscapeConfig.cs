@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RoughSeas.Soundscape;
 
@@ -36,6 +37,15 @@ public class BedsConfig
     public double EaseSeconds = 4;
     public double[][] Lufs = [];
     public BedConfig[] Loops = [];
+
+    public double[] Mix(double windMps)
+    {
+        var shares = Loops.Select(loop => System.Math.Max(0, Curve.At(loop.Share, windMps))).ToArray();
+        var power = System.Math.Sqrt(shares.Sum(share => share * share));
+        var level = Curve.At(Lufs, windMps);
+        var presence = System.Math.Min(1, shares.Sum());
+        return Loops.Select((loop, i) => power > 0 ? presence * shares[i] / power * System.Math.Pow(10, (level - loop.Lufs) / 20) : 0).ToArray();
+    }
 }
 
 public class BedConfig

@@ -89,6 +89,12 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         foreach (var stale in regions.Keys) Fresh(stale);
     }
 
+    /// <summary>A snapshot stored with a map region, taken only while no older in game time than a live one stays fresh.</summary>
+    public void Restore(SeaMapSnapshot snapshot)
+    {
+        if (clock.Hours - snapshot.TotalHours <= clock.HoursAt(config.Map.StaleSeconds)) Receive(snapshot);
+    }
+
     public void Forget(int regionX, int regionZ) => regions.TryRemove((regionX, regionZ), out _);
 
     private double Now => clock.Hours;

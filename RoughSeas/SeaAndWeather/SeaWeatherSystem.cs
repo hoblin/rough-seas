@@ -135,8 +135,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         var calendar = world.Calendar;
         var basins = new OceanBasins(Ocean(sapi), calibration!, Config.Currents);
         var blockMetres = Config.Waves.RealPolarEquatorMetres / world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
-        var climate = new WorldClimate((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.ClimateMap, () => Layer(sapi, genMaps => genMaps.climateGen, "climate"),
-            sapi.WorldManager.RegionSize);
+        var climate = new WorldClimate((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.ClimateMap, () => ClimateLayer(sapi), sapi.WorldManager.RegionSize);
         var weather = new SeaWeatherModel(
             world.Seed,
             Config,
@@ -159,15 +158,23 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         return condition.Temperature;
     }
 
-    private WorldOceanMap Ocean(ICoreServerAPI sapi) => ocean ??= new WorldOceanMap(sapi, new GeneratedOcean(() => Layer(sapi, genMaps => genMaps.oceanGen, "ocean")));
+    private WorldOceanMap Ocean(ICoreServerAPI sapi) => ocean ??= new WorldOceanMap(sapi, new GeneratedOcean(() => OceanLayer(sapi)));
 
-    private MapLayerBase? Layer(ICoreServerAPI sapi, System.Func<GenMaps, MapLayerBase?> of, string map)
+    private MapLayerBase? OceanLayer(ICoreServerAPI sapi)
     {
-        var generator = sapi.ModLoader.GetModSystem<GenMaps>() is { } genMaps ? of(genMaps) : null;
-        if (generator == null) return null;
-        GenLayerLock.Attach(generator);
-        Log("{0} map: built regions' own, and the world's {1} where not built", map, generator.GetType().Name);
-        return generator;
+        if (sapi.ModLoader.GetModSystem<GenMaps>()?.oceanGen is not { } ocean) return null;
+        GenLayerLock.Attach(ocean, ocean);
+        Log("ocean map: built regions' own, and the world's {0} where not built", ocean.GetType().Name);
+        return ocean;
+    }
+
+    private MapLayerBase? ClimateLayer(ICoreServerAPI sapi)
+    {
+        if (sapi.ModLoader.GetModSystem<GenMaps>() is not { climateGen: { } climate } genMaps) return null;
+        GenLayerLock.Attach(climate, climate);
+        if (genMaps.landformsGen is { } landforms) GenLayerLock.Attach(landforms, climate);
+        Log("climate map: built regions' own, and the world's {0} where not built", climate.GetType().Name);
+        return climate;
     }
 
     public void Calibrate(ICoreServerAPI sapi, int x, int z)

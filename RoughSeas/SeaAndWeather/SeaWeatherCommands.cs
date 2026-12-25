@@ -131,8 +131,8 @@ public static class SeaWeatherCommands
         var (celsius, rainfall) = weather.Climate.At(pos.X, pos.Z);
         var now = sea.Clock.Hours;
         var hours = Enumerable.Range(0, (int)span).Select(hour => now + hour).ToArray();
-        var raining = hours.Count(hour => weather.RainCloudness(pos.X, pos.Z, hour) > 0.5);
-        var stormy = hours.Count(hour => weather.StormsAt(pos.X, pos.Z, hour) is { Presence: > 0 } storms && 0.5 * storms.Presence + storms.Rain > 0.5);
+        var raining = hours.Count(hour => SeaWeatherModel.Rains(weather.RainCloudness(pos.X, pos.Z, hour)));
+        var stormy = hours.Count(hour => SeaWeatherModel.Rains(weather.StormCloudness(pos.X, pos.Z, hour)));
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00}";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
             + $"Over the next {span:0} hours it rains {(double)raining / hours.Length:P1} of the hours, storms {(double)stormy / hours.Length:P1}; "

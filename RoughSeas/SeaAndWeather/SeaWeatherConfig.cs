@@ -88,26 +88,11 @@ public class ShowersConfig
 {
     public double SpatialScale;
     public double TimeScaleHours;
-    public RainShare[] RainShares = [];
+    public double[][] RainShares = [];
     public double Span;
     public double WettestRain;
 
-    public double ShareAt(double rainfall)
-    {
-        if (rainfall <= RainShares[0].Rainfall) return RainShares[0].Share;
-        for (var i = 1; i < RainShares.Length; i++)
-        {
-            var (below, above) = (RainShares[i - 1], RainShares[i]);
-            if (rainfall <= above.Rainfall) return below.Share + (above.Share - below.Share) * (rainfall - below.Rainfall) / (above.Rainfall - below.Rainfall);
-        }
-        return RainShares[^1].Share;
-    }
-}
-
-public class RainShare
-{
-    public double Rainfall;
-    public double Share;
+    public double ShareAt(double rainfall) => Curve.At(RainShares, rainfall);
 }
 
 public class StormTypeConfig
