@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using RoughSeas.Floating;
 using RoughSeas.SeaAndWeather;
@@ -70,11 +69,11 @@ public class StormsModSystem : ModSystem
         var sea = capi.ModLoader.GetModSystem<SeaWeatherSystem>();
         var surface = Surface = new SeaSurface(Config.Surface, Waves);
         var field = new SurfaceField();
-        surface.Trains.Changed += change => Log("surface: " + change);
+        surface.Trains.Changed += change => Log("surface: {0}", change);
         DrawnSea = new DrawnSea(surface, field);
         DrawnWater = new DrawnWater(DrawnSea);
         var shoreConfig = capi.ModLoader.GetModSystem<ShoreModSystem>().Config;
-        if (SurfaceShader.Attach(surface, field, shoreConfig.Sheet.LensDepthRatio, Config.Surface.Shore.WetReflectance, Config.Surface.Shore.WaterAttenuation, shoreConfig.Faces.FoamDecaySeconds, shoreConfig.RunUp.WallSlope, Config.Surface.Tessellation, message => Log(message), Mod.Logger, capi))
+        if (SurfaceShader.Attach(surface, field, shoreConfig.Sheet.LensDepthRatio, Config.Surface.Shore.WetReflectance, Config.Surface.Shore.WaterAttenuation, shoreConfig.Faces.FoamDecaySeconds, shoreConfig.RunUp.WallSlope, Config.Surface.Tessellation, message => Log("{0}", message), Mod.Logger, capi))
         {
             clock = new SurfaceClock(this, sea, surface, field, Surf(capi), capi);
             EyeUnderSurface.Attach(this, capi, DrawnWater, Config.Eye);
@@ -308,9 +307,7 @@ public class StormsModSystem : ModSystem
 
     private static TextCommandResult Drawn(string part, bool on) => TextCommandResult.Success($"Sea {part} {(on ? "drawn" : "left out")}");
 
-    public void Log(Entity entity, string format, params object[] args) =>
-        Log($"{entity.Code} {entity.EntityId} at {(int)entity.Pos.X} {(int)entity.Pos.Z}: {format}", args);
+    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("storms", entity, format, args);
 
-    public void Log(string format, params object[] args) =>
-        Mod.Logger.Debug("[storms] " + string.Format(CultureInfo.InvariantCulture, format, args));
+    public void Log(string format, params object[] args) => Mod.Logger.Decision("storms", format, args);
 }

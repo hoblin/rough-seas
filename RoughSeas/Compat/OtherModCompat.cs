@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using Vintagestory.API.Common;
 
 namespace RoughSeas.Compat;
@@ -35,6 +34,5 @@ public abstract class OtherModCompat : ModSystem
 
     protected abstract void Meet(ICoreAPI api, string name, string version);
 
-    public void Log(string format, params object[] args) =>
-        Mod.Logger.Debug($"[{LogTag}] " + string.Format(CultureInfo.InvariantCulture, format, args));
+    public void Log(string format, params object[] args) => Mod.Logger.Decision(LogTag, format, args);
 }

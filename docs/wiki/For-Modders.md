@@ -26,6 +26,14 @@ Where a page touches physics, it says what the mod does and links [The science b
 
 If you build on these pages, or need something they don't give, tell us on the [issue tracker](https://github.com/hoblin/rough-seas/issues).
 
+### Logs at the game's own levels
+
+Our tagged lines (`[seas]`, `[storms]`, `[vessels]` and the rest) are written at `VerboseDebug`, which the game puts in `server-debug.log` and `client-debug.log` and never on a server's console. The console and `server-main.log` carry only our warnings and errors, and the one line that says Rough Seas loaded.
+
+- `RoughSeas.DebugLog.Decision` writes a line with its module's tag, its numbers formatted the same in every locale. Each module's `Log` goes through it.
+- A rope with no breaking load in `config/vessels/materials.json` is warned of once, not every tick it holds a vessel.
+- A `[cargo]` line names the vessel as every other line does: its code, id and position.
+
 ### Swimming beside other mods, and compatibility by what we reach
 
 A mod that patches vanilla's swim stroke no longer stops our swimmer ([Player Model Library](Other-Mods#player-model-library)), and our modules for other mods check the members they reach instead of the other mod's version.

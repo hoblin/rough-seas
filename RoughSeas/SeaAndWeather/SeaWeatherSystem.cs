@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using RoughSeas.Water;
 using Vintagestory.API.Client;
@@ -116,8 +115,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     [MethodImpl(MethodImplOptions.NoInlining)]
     public SeaCurrent CurrentAt(double x, double z) => Source.CurrentAt(x, z);
 
-    public void Log(string format, params object[] args) =>
-        Mod.Logger.Debug("[seas] " + string.Format(CultureInfo.InvariantCulture, format, args));
+    public void Log(string format, params object[] args) => Mod.Logger.Decision("seas", format, args);
 
     private void MigrateSettings(ICoreServerAPI sapi)
     {

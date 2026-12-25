@@ -1,4 +1,3 @@
-using System.Globalization;
 using RoughSeas.SeaAndWeather;
 using RoughSeas.Water;
 using Vintagestory.API.Common;
@@ -57,6 +56,5 @@ public class ShoreModSystem : ModSystem
         Water = null;
     }
 
-    private void Log(string format, object[] args) =>
-        Mod.Logger.Debug("[shore] " + string.Format(CultureInfo.InvariantCulture, format, args));
+    private void Log(string format, object[] args) => Mod.Logger.Decision("shore", format, args);
 }

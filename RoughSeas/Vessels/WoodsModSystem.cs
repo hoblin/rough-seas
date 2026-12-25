@@ -93,5 +93,5 @@ public class WoodsModSystem : ModSystem
         }
     }
 
-    private void Log(string format, params object[] args) => Mod.Logger.Debug("[vessels] " + string.Format(format, args));
+    private void Log(string format, params object[] args) => Mod.Logger.Decision("vessels", format, args);
 }

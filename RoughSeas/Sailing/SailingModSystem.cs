@@ -1,4 +1,3 @@
-using System.Globalization;
 using RoughSeas.Lines;
 using RoughSeas.Vessels;
 using RoughSeas.Wind;
@@ -42,7 +41,5 @@ public class SailingModSystem : ModSystem
         VanillaRopes.Detach();
     }
 
-    public void Log(Entity entity, string format, params object[] args) =>
-        Mod.Logger.Debug("[sail] " + string.Format(CultureInfo.InvariantCulture,
-            $"{entity.Code} {entity.EntityId} at {(int)entity.Pos.X} {(int)entity.Pos.Z}: {format}", args));
+    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("sail", entity, format, args);
 }

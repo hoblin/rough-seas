@@ -1,4 +1,3 @@
-using System.Globalization;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 
@@ -14,7 +13,5 @@ public class WindModSystem : ModSystem
 
     public override void AssetsLoaded(ICoreAPI api) => Config = api.Assets.Get<WindConfig>(ConfigAsset);
 
-    public void Log(Entity entity, string format, params object[] args) =>
-        Mod.Logger.Debug("[wind] " + string.Format(CultureInfo.InvariantCulture,
-            $"{entity.Code} {entity.EntityId} at {(int)entity.Pos.X} {(int)entity.Pos.Z}: {format}", args));
+    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("wind", entity, format, args);
 }
