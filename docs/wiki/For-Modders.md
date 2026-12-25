@@ -26,11 +26,13 @@ Where a page touches physics, it says what the mod does and links [The science b
 
 If you build on these pages, or need something they don't give, tell us on the [issue tracker](https://github.com/hoblin/rough-seas/issues).
 
-### Logs at the game's own levels
+### A log level of our own
 
-Our tagged lines (`[seas]`, `[storms]`, `[vessels]` and the rest) are written at `VerboseDebug`, which the game puts in `server-debug.log` and `client-debug.log` and never on a server's console. The console and `server-main.log` carry only our warnings and errors, and the one line that says Rough Seas loaded.
+Rough Seas writes from the log level in `ModConfig/roughseas.json` up, `Warning` by default ([logs](World-Settings#logs)). Our tagged lines (`[seas]`, `[storms]`, `[vessels]` and the rest) are written only at `Debug`, and then at the game's `VerboseDebug`, so they reach `server-debug.log` and `client-debug.log` and never a server's console.
 
-- `RoughSeas.DebugLog.Decision` writes a line with its module's tag, its numbers formatted the same in every locale. Each module's `Log` goes through it.
+- `RoughSeas.Logging.ModLog` is our logger over the mod's own; every line of ours goes through it, `this.Logs()` on any of our mod systems. `LoggingModSystem` reads the level, and writes the file with its default when there is none.
+- `ModLogs.Decision` writes a line with its module's tag, its numbers formatted the same in every locale. Each module's `Log` goes through it.
+- The errors of the tessellated water and of a failed `/seas` command now carry our `[roughseas]` prefix.
 - A rope with no breaking load in `config/vessels/materials.json` is warned of once, not every tick it holds a vessel.
 - A `[cargo]` line names the vessel as every other line does: its code, id and position.
 

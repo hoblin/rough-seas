@@ -1,3 +1,4 @@
+using RoughSeas.Logging;
 using RoughSeas.SeaAndWeather;
 using RoughSeas.Water;
 using Vintagestory.API.Common;
@@ -56,5 +57,5 @@ public class ShoreModSystem : ModSystem
         Water = null;
     }
 
-    private void Log(string format, object[] args) => Mod.Logger.Decision("shore", format, args);
+    private void Log(string format, object[] args) => this.Logs().Decision("shore", format, args);
 }

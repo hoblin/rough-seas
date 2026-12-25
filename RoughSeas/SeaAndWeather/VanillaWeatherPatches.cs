@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using RoughSeas.Logging;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -93,7 +94,7 @@ public static class VanillaWeatherPatches
         var log = systems.Values.FirstOrDefault();
         if (matcher.IsInvalid)
         {
-            log?.Mod.Logger.Error("Vanilla's weather event roll changed; it is left as it is, reading worldgen rainfall and picking by bare weights");
+            log?.Logs().Error("Vanilla's weather event roll changed; it is left as it is, reading worldgen rainfall and picking by bare weights");
             return original;
         }
         log?.Log("vanilla's weather event roll reads the current rain and picks by each event's conditions");

@@ -1,3 +1,4 @@
+using RoughSeas.Logging;
 using RoughSeas.SeaAndWeather;
 using RoughSeas.Storms;
 using Vintagestory.API.Client;
@@ -57,7 +58,7 @@ public class PersonModSystem : ModSystem
         BodyOnTheBed.Detach();
     }
 
-    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("person", entity, format, args);
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("person", entity, format, args);
 
-    public void Log(string format, params object[] args) => Mod.Logger.Decision("person", format, args);
+    public void Log(string format, params object[] args) => this.Logs().Decision("person", format, args);
 }

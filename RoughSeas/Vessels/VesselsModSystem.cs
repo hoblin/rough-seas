@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RoughSeas.Logging;
 using RoughSeas.Person;
 using RoughSeas.SeaAndWeather;
 using Vintagestory.API.Client;
@@ -79,7 +80,7 @@ public class VesselsModSystem : ModSystem
 
     public override void AssetsLoaded(ICoreAPI api)
     {
-        Materials = new MaterialTable(api.Assets.Get<Dictionary<string, Material>>(MaterialsAsset), Mod.Logger);
+        Materials = new MaterialTable(api.Assets.Get<Dictionary<string, Material>>(MaterialsAsset), this.Logs());
         DamageConversion = api.Assets.Get<DamageConversion>(DamageAsset);
         Rapids = api.Assets.Get<Rapids>(RapidsAsset);
         Mass = api.Assets.Get<VesselMass>(MassAsset);
@@ -89,7 +90,7 @@ public class VesselsModSystem : ModSystem
         Drag = api.Assets.Get<DragConfig>(DragAsset);
     }
 
-    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("vessels", entity, format, args);
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("vessels", entity, format, args);
 
     private static void OnPlayerInteractEntity(Entity entity, IPlayer byPlayer, ItemSlot slot, Vec3d hitPosition, int mode, ref EnumHandling handling)
     {

@@ -1,19 +1,20 @@
 using System.Globalization;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using RoughSeas.Logging;
 
-namespace RoughSeas.Tests;
+namespace RoughSeas.Tests.Logging;
 
-public class DebugLogTests
+public class ModLogsTests
 {
     private readonly RecordingLogger logger = new();
 
     [Fact]
-    public void WritesADecisionToTheDebugLogAlone()
+    public void WritesADecisionAsADebugLineTaggedWithItsModule()
     {
         logger.Decision("storms", "surf field at {0} {1}", 512, -64);
 
-        Assert.Equal((EnumLogType.VerboseDebug, "[storms] surf field at 512 -64"), Assert.Single(logger.Lines));
+        Assert.Equal((EnumLogType.Debug, "[storms] surf field at 512 -64"), Assert.Single(logger.Lines));
     }
 
     [Fact]
@@ -50,13 +51,5 @@ public class DebugLogTests
         logger.Decision("cargo", vessel, "{0} piles", 3);
 
         Assert.Equal("[cargo] roughseas:dugout-oak 42 at 512 -64: 3 piles", Assert.Single(logger.Lines).Text);
-    }
-
-    private class RecordingLogger : LoggerBase
-    {
-        public List<(EnumLogType Type, string Text)> Lines { get; } = [];
-
-        protected override void LogImpl(EnumLogType logType, string format, params object[] args) =>
-            Lines.Add((logType, string.Format(format, args)));
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection.Emit;
 using HarmonyLib;
+using RoughSeas.Logging;
 using RoughSeas.SeaAndWeather;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -64,7 +65,7 @@ public static class BodyOnTheBed
         var reads = code.Where(instruction => instruction.LoadsField(swimming)).Take(ActivityFlagReads).ToList();
         if (reads.Count < ActivityFlagReads)
         {
-            system?.Mod.Logger.Error("Vanilla's player animation no longer reads Swimming for its activity flags; a swimmer on the bed keeps the swim pose");
+            system?.Logs().Error("Vanilla's player animation no longer reads Swimming for its activity flags; a swimmer on the bed keeps the swim pose");
             return code;
         }
         foreach (var read in reads) (read.opcode, read.operand) = (OpCodes.Call, AccessTools.Method(typeof(BodyOnTheBed), nameof(Swims)));

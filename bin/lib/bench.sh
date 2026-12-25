@@ -43,9 +43,17 @@ wait_until_running() {
   done
 }
 
+log_everything() {
+  local config=$1/ModConfig/roughseas.json
+  mkdir -p "${config%/*}"
+  { cat "$config" 2>/dev/null || echo '{}'; } | jq '.LogLevel = "Debug"' > "$config.bench"
+  mv -f "$config.bench" "$config"
+}
+
 start_server() {
   local session=$1 data=$2 config=${3:-}
   stop_server "$session" "$data"
+  log_everything "$data"
   require_free_port "$BENCH_SERVER_PORT" "dedicated server"
   mkdir -p "$data" "$BENCH_TMP"
   touch "$BENCH_TMP/server-started"

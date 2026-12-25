@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using RoughSeas.Floating;
+using RoughSeas.Logging;
 using RoughSeas.SeaAndWeather;
 using RoughSeas.Shore;
 using RoughSeas.Water;
@@ -73,13 +74,13 @@ public class StormsModSystem : ModSystem
         DrawnSea = new DrawnSea(surface, field);
         DrawnWater = new DrawnWater(DrawnSea);
         var shoreConfig = capi.ModLoader.GetModSystem<ShoreModSystem>().Config;
-        if (SurfaceShader.Attach(surface, field, shoreConfig.Sheet.LensDepthRatio, Config.Surface.Shore.WetReflectance, Config.Surface.Shore.WaterAttenuation, shoreConfig.Faces.FoamDecaySeconds, shoreConfig.RunUp.WallSlope, Config.Surface.Tessellation, message => Log("{0}", message), Mod.Logger, capi))
+        if (SurfaceShader.Attach(surface, field, shoreConfig.Sheet.LensDepthRatio, Config.Surface.Shore.WetReflectance, Config.Surface.Shore.WaterAttenuation, shoreConfig.Faces.FoamDecaySeconds, shoreConfig.RunUp.WallSlope, Config.Surface.Tessellation, message => Log("{0}", message), this.Logs(), capi))
         {
             clock = new SurfaceClock(this, sea, surface, field, Surf(capi), capi);
             EyeUnderSurface.Attach(this, capi, DrawnWater, Config.Eye);
             WatchStrikes(capi, surface, field);
         }
-        else Mod.Logger.Error("The sea surface is not drawn: its shaders failed to compile or vanilla's water shader changed; see the client log");
+        else this.Logs().Error("The sea surface is not drawn: its shaders failed to compile or vanilla's water shader changed; see the client log");
         VesselMotion.Attach(this, capi, DrawnSea, surface);
         FloatMotion.Attach(DrawnSea);
         RegisterSurfaceCommands(capi, field);
@@ -307,7 +308,7 @@ public class StormsModSystem : ModSystem
 
     private static TextCommandResult Drawn(string part, bool on) => TextCommandResult.Success($"Sea {part} {(on ? "drawn" : "left out")}");
 
-    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("storms", entity, format, args);
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("storms", entity, format, args);
 
-    public void Log(string format, params object[] args) => Mod.Logger.Decision("storms", format, args);
+    public void Log(string format, params object[] args) => this.Logs().Decision("storms", format, args);
 }

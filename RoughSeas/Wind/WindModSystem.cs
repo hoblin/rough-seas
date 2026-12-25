@@ -1,3 +1,4 @@
+using RoughSeas.Logging;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 
@@ -13,5 +14,5 @@ public class WindModSystem : ModSystem
 
     public override void AssetsLoaded(ICoreAPI api) => Config = api.Assets.Get<WindConfig>(ConfigAsset);
 
-    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("wind", entity, format, args);
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("wind", entity, format, args);
 }

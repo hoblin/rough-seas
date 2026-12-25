@@ -1,4 +1,5 @@
 using RoughSeas.Lines;
+using RoughSeas.Logging;
 using RoughSeas.Vessels;
 using RoughSeas.Wind;
 using Vintagestory.API.Client;
@@ -41,5 +42,5 @@ public class SailingModSystem : ModSystem
         VanillaRopes.Detach();
     }
 
-    public void Log(Entity entity, string format, params object[] args) => Mod.Logger.Decision("sail", entity, format, args);
+    public void Log(Entity entity, string format, params object[] args) => this.Logs().Decision("sail", entity, format, args);
 }
