@@ -1,4 +1,5 @@
 using System;
+using RoughSeas.Climate;
 using System.Collections.Concurrent;
 
 namespace RoughSeas.SeaAndWeather;

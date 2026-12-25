@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Linq;
+using RoughSeas.Climate;
 using RoughSeas.Logging;
 using RoughSeas.Water;
 using Vintagestory.API.Client;
@@ -21,16 +22,12 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     private const double DiurnalMeanHour = 10;
     public const string Channel = "roughseas:seamap";
 
-    private const string CalibrationKey = "roughseas:oceancalibration";
-
     private ICoreAPI api = null!;
     private Lazy<SeaWeatherConfig> config = null!;
     private Lazy<SeaModel>? model;
     private SeaMapClient? map;
     private SeaMapServer? server;
-    private OceanCalibration? calibration;
-    private readonly HashSet<(int X, int Z)> calibrated = [];
-    private WorldOceanMap? ocean;
+    private ClimateModSystem climate = null!;
 
     public TickBudget Budget { get; } = new("sea and weather");
 
@@ -49,14 +46,13 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
 
     public override void StartServerSide(ICoreServerAPI sapi)
     {
-        calibration = new OceanCalibration(Config.Ocean);
+        climate = sapi.ModLoader.GetModSystem<ClimateModSystem>();
         model = new Lazy<SeaModel>(() => CreateModel(sapi));
-        sapi.Event.SaveGameLoaded += () =>
+        climate.Calibrated += () =>
         {
-            calibration.Load(sapi.WorldManager.SaveGame.GetData(CalibrationKey));
-            MigrateSettings(sapi);
+            if (model is { IsValueCreated: true }) model.Value.Forget();
         };
-        sapi.Event.GameWorldSave += () => sapi.WorldManager.SaveGame.StoreData(CalibrationKey, calibration.ToBytes());
+        sapi.Event.SaveGameLoaded += () => MigrateSettings(sapi);
         new VanillaRain(this, sapi).Follow();
         new VanillaRegions(this, sapi).Drive();
         server = new SeaMapServer(this, sapi);
@@ -78,7 +74,6 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     {
         VanillaWeatherPatches.Detach(api.Side);
         if (api.Side == EnumAppSide.Client) WindOnCoordinates.Detach();
-        if (api.Side == EnumAppSide.Server) GenLayerLock.Detach();
     }
 
     public SeaWeatherConfig Config => config.Value;
@@ -94,8 +89,9 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
 
     public string OceanReport(ICoreServerAPI sapi, double x, double z)
     {
-        var (water, land) = calibration!.Seen;
-        var value = Ocean(sapi).At((int)Math.Floor(x / WorldOceanMap.PixelSize), (int)Math.Floor(z / WorldOceanMap.PixelSize));
+        var calibration = climate.Calibration;
+        var (water, land) = calibration.Seen;
+        var value = climate.Ocean.At((int)Math.Floor(x / WorldOceanMap.PixelSize), (int)Math.Floor(z / WorldOceanMap.PixelSize));
         var wind = Model.Wind(x, z);
         var reach = Model.Upwind(x, z, Compass.Radians(wind.X, wind.Z));
         var reading = calibration.Settled ? "calibrated against the built world" : "the default until the built world shows enough of both";
@@ -132,20 +128,19 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     {
         var world = sapi.World;
         var calendar = world.Calendar;
-        var basins = new OceanBasins(Ocean(sapi), calibration!, Config.Currents);
-        var blockMetres = Config.Waves.RealPolarEquatorMetres / world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
-        var regionSize = sapi.WorldManager.RegionSize;
-        var climate = new WorldClimate(new RegionMaps((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.ClimateMap, () => ClimateLayer(sapi),
-            regionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), regionSize);
+        var basins = new OceanBasins(climate.Ocean, climate.Calibration, Config.Currents);
+        var blockMetres = ClimateModSystem.BlockMetres(climate.Config, world);
+        var worldClimate = climate.WorldClimate;
         var weather = new SeaWeatherModel(
             world.Seed,
             Config,
-            climate,
+            worldClimate,
             basins,
             z => calendar.OnGetLatitude?.Invoke(z) ?? 0.5,
             calendar.DaysPerYear * calendar.HoursPerDay,
             blockMetres,
-            (x, z, hours) => SeasonalCelsius(sapi, climate, x, z, hours));
+            (x, z, hours) => SeasonalCelsius(sapi, worldClimate, x, z, hours),
+            (x, z, hours) => climate.Map.SeaSurfaceCelsius(x, z, hours / calendar.HoursPerDay));
         return new SeaModel(this, sapi, weather, new WaterBody(sapi, basins, Config.Waves, blockMetres, () => Clock.Hours));
     }
 
@@ -159,34 +154,5 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         return condition.Temperature;
     }
 
-    private WorldOceanMap Ocean(ICoreServerAPI sapi) => ocean ??= new WorldOceanMap(new RegionMaps((x, z) => sapi.WorldManager.GetMapRegion(x, z)?.OceanMap,
-        () => OceanLayer(sapi), sapi.WorldManager.RegionSize / WorldOceanMap.PixelSize, WorldOceanMap.Padding));
-
-    private MapLayerBase? OceanLayer(ICoreServerAPI sapi)
-    {
-        if (sapi.ModLoader.GetModSystem<GenMaps>()?.oceanGen is not { } ocean) return null;
-        GenLayerLock.Attach(ocean, ocean);
-        Log("ocean map: built regions' own, and the world's {0} where not built", ocean.GetType().Name);
-        return ocean;
-    }
-
-    private MapLayerBase? ClimateLayer(ICoreServerAPI sapi)
-    {
-        if (sapi.ModLoader.GetModSystem<GenMaps>() is not { climateGen: { } climate } genMaps) return null;
-        GenLayerLock.Attach(climate, climate);
-        if (genMaps.landformsGen is { } landforms) GenLayerLock.Attach(landforms, climate);
-        Log("climate map: built regions' own, and the world's {0} where not built", climate.GetType().Name);
-        return climate;
-    }
-
-    public void Calibrate(ICoreServerAPI sapi, int x, int z)
-    {
-        if (calibration is not { Settled: false }) return;
-        var surface = new BlockPos(x, sapi.World.SeaLevel - 1, z, Dimensions.NormalWorld);
-        if (sapi.World.BlockAccessor.GetChunkAtBlockPos(surface) == null || !calibrated.Add((x, z))) return;
-        var water = OpenWater.At(sapi.World.BlockAccessor, surface).LiquidCode == "saltwater";
-        if (!calibration.Add(Ocean(sapi).At(x / WorldOceanMap.PixelSize, z / WorldOceanMap.PixelSize), water)) return;
-        Log("ocean map calibrated against the built world: open sea from {0} of 255", calibration.SeaFrom);
-        if (model is { IsValueCreated: true }) model.Value.Forget();
-    }
+    public void Calibrate(ICoreServerAPI sapi, int x, int z) => climate.Calibrate(sapi, x, z);
 }

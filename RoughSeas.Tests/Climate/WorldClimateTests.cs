@@ -1,8 +1,9 @@
-using RoughSeas.SeaAndWeather;
+using RoughSeas.Climate;
+using RoughSeas.Tests.SeaAndWeather;
 using Vintagestory.API.Datastructures;
 using Vintagestory.ServerMods;
 
-namespace RoughSeas.Tests.SeaAndWeather;
+namespace RoughSeas.Tests.Climate;
 
 public class WorldClimateTests
 {

@@ -14,20 +14,12 @@ public class SeaWeatherConfig
     public StormShapeConfig Storm = new();
     public VanillaConfig Vanilla = new();
     public CurrentsConfig Currents = new();
-    public OceanConfig Ocean = new();
     public WavesConfig Waves = new();
     public SeaMapConfig Map = new();
 }
 
-public class OceanConfig
-{
-    public int DefaultSeaFrom;
-    public int CalibrationSamples;
-}
-
 public class WavesConfig
 {
-    public double RealPolarEquatorMetres;
     public double KneeMetres;
     public double CeilingMetres;
     public int FetchStepBlocks;

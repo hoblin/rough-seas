@@ -162,12 +162,7 @@
         "seawaterFreezingCelsius": -1.8,
         "basinReachBlocks": 8192
     },
-    "ocean": {
-        "defaultSeaFrom": 128,
-        "calibrationSamples": 200
-    },
     "waves": {
-        "realPolarEquatorMetres": 10000000,
         "kneeMetres": 9,
         "ceilingMetres": 16,
         "fetchStepBlocks": 16,

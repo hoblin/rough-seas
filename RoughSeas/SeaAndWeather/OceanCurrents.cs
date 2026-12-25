@@ -18,9 +18,9 @@ public class OceanCurrents
         this.config = config;
     }
 
-    public SeaCurrent At(double latitudeDegrees, int polewardZ, Basin basin, double airCelsius)
+    public SeaCurrent At(double latitudeDegrees, int polewardZ, Basin basin, double seaCelsius)
     {
-        if (!basin.IsSea) return new SeaCurrent(0, 0, Math.Max(config.SeawaterFreezingCelsius, airCelsius), 0);
+        if (!basin.IsSea) return new SeaCurrent(0, 0, Math.Max(config.SeawaterFreezingCelsius, seaCelsius), 0);
 
         var s = basin.FromWest;
         var delta = config.BoundaryFraction;
@@ -37,6 +37,6 @@ public class OceanCurrents
 
         var gradient = Math.Sin(2 * Math.Abs(latitudeDegrees) * GameMath.DEG2RAD_DOUBLE);
         var warmth = strength * meridional * gradient * (config.WesternBoundaryCelsius * fromWestCoast - config.EasternBoundaryCelsius * fromEastCoast);
-        return new SeaCurrent(east, poleward * polewardZ, Math.Max(config.SeawaterFreezingCelsius, airCelsius + warmth), warmth);
+        return new SeaCurrent(east, poleward * polewardZ, Math.Max(config.SeawaterFreezingCelsius, seaCelsius + warmth), warmth);
     }
 }

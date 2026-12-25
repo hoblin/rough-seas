@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using Vintagestory.API.Datastructures;
 using Vintagestory.ServerMods;
 
-namespace RoughSeas.SeaAndWeather;
+namespace RoughSeas.Climate;
 
 /// <summary>
 /// One of the world's region maps, loaded or not: a loaded region's own, and elsewhere the world's own layer, asked

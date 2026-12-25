@@ -5,7 +5,7 @@ using System.Threading;
 using HarmonyLib;
 using Vintagestory.ServerMods;
 
-namespace RoughSeas.SeaAndWeather;
+namespace RoughSeas.Climate;
 
 /// <summary>
 /// Vanilla's chunk thread asks the world's ocean and climate layers unlocked, and their noise keeps shared state, the

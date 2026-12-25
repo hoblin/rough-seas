@@ -1,3 +1,4 @@
+using RoughSeas.Climate;
 using RoughSeas.SeaAndWeather;
 
 namespace RoughSeas.Tests.SeaAndWeather;

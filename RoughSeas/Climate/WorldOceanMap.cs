@@ -1,7 +1,7 @@
 using System;
 using Vintagestory.ServerMods;
 
-namespace RoughSeas.SeaAndWeather;
+namespace RoughSeas.Climate;
 
 public interface IOceanMap
 {

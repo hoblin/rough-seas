@@ -1,5 +1,6 @@
 using System.Globalization;
 using Newtonsoft.Json;
+using RoughSeas.Climate;
 using RoughSeas.SeaAndWeather;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -17,7 +18,12 @@ public static class Fixtures
     private static readonly Lazy<SeaWeatherConfig> config = new(() =>
         JsonConvert.DeserializeObject<SeaWeatherConfig>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "seaweather.json")))!);
 
+    private static readonly Lazy<ClimateConfig> climateConfig = new(() =>
+        JsonConvert.DeserializeObject<ClimateConfig>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "climate.json")))!);
+
     public static SeaWeatherConfig Config() => config.Value;
+
+    public static ClimateConfig ClimateConfig() => climateConfig.Value;
 
     public const int MapSize = 1024000;
 
@@ -35,7 +41,7 @@ public static class Fixtures
         new(new RegionMaps((_, _) => null, () => ClimateLayer(seed), RegionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), RegionSize);
 
     public static OceanBasins Basins(long seed, string landcover = "0.3") =>
-        new(Ocean(seed, landcover), new OceanCalibration(Config().Ocean), Config().Currents);
+        new(Ocean(seed, landcover), new OceanCalibration(ClimateConfig().Ocean), Config().Currents);
 
     public static WorldOceanMap Ocean(long seed, string landcover = "0.3") =>
         new(new RegionMaps((_, _) => null, () => GenMaps.GetOceanMapGen(seed + 1873, float.Parse(landcover, CultureInfo.InvariantCulture), TerraGenConfig.oceanMapScale, 1,

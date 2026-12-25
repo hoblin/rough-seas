@@ -1,4 +1,5 @@
 using System;
+using RoughSeas.Climate;
 using System.Linq;
 using Vintagestory.API.MathTools;
 

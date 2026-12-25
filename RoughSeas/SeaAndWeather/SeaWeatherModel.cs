@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RoughSeas.Climate;
 using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
@@ -16,10 +17,12 @@ public class SeaWeatherModel
     private readonly NormalizedSimplexNoise strengthNoise;
     private readonly NormalizedSimplexNoise veerNoise;
     private readonly double[] lags;
+    private readonly Func<double, double, double, double> waterCelsius;
 
     public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, OceanBasins basins, Func<double, double> latitude, double hoursPerYear, double blockMetres,
-        Func<double, double, double, double>? seasonalCelsius = null)
+        Func<double, double, double, double>? seasonalCelsius = null, Func<double, double, double, double>? waterCelsius = null)
     {
+        this.waterCelsius = waterCelsius ?? ((x, z, _) => climate.At(x, z).Celsius);
         this.config = config;
         lags = LagsOf(config);
         this.climate = climate;
@@ -79,8 +82,8 @@ public class SeaWeatherModel
 
     public bool IsSea(double x, double z) => basins.IsSea(x, z);
 
-    public SeaCurrent Current(double x, double z) =>
-        currents.At(prevailing.LatitudeDegrees(z), prevailing.PolewardZ(z), basins.At(x, z), climate.At(x, z).Celsius);
+    public SeaCurrent Current(double x, double z, double hours) =>
+        currents.At(prevailing.LatitudeDegrees(z), prevailing.PolewardZ(z), basins.At(x, z), waterCelsius(x, z, hours));
 
     public WindSample Wind(double x, double z, double hours)
     {
