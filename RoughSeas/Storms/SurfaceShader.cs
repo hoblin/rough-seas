@@ -15,7 +15,7 @@ using Vintagestory.Client.NoObf;
 namespace RoughSeas.Storms;
 
 /// <summary>
-/// Draws the <see cref="SeaSurface"/> in vanilla's water shaders, patched as text at anchors in 1.22.8's
+/// Draws the <see cref="SeaSurface"/> in vanilla's water shaders, patched as text at anchors in vanilla's
 /// <c>vertexwarp.vsh</c>, <c>chunkliquid.vsh</c> and <c>chunkliquid.fsh</c>, and wet ground in <c>chunkopaque.fsh</c> and
 /// <c>chunktopsoil.fsh</c>. A patch goes into a program only when every anchor and declaration its code reads is there,
 /// and one of vanilla's programs that fails to compile with one is rebuilt without it, so another mod's shaders never
