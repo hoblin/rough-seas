@@ -9,7 +9,6 @@ public class SeasonsTests
     private const double MidJanuary = 0.5 / 12;
     private const double Inland = 0;
     private const double OnTheSea = 1;
-    private const double TemperateCelsius = 10;
 
     private static readonly Seasons Seasons = new(ClimateFixtures.Config().Seasons);
 
@@ -18,19 +17,19 @@ public class SeasonsTests
     [Fact]
     public void GivesInlandAirVanillasSeasons()
     {
-        Assert.Equal(-16.25, Seasons.Air(Northern, MidJanuary, null, Inland, TemperateCelsius), 3);
+        Assert.Equal(-16.25, Seasons.Air(Northern, MidJanuary, null, Inland), 3);
     }
 
     [Fact]
     public void GivesTheSeasAirAMilderWinter()
     {
-        Assert.Equal(-4.66, Seasons.Air(Northern, MidJanuary, null, OnTheSea, TemperateCelsius), 2);
+        Assert.Equal(-4.66, Seasons.Air(Northern, MidJanuary, null, OnTheSea), 2);
     }
 
     [Fact]
     public void GivesACoastAWinterBetweenTheLandsAndTheSeas()
     {
-        Assert.Equal(-10.45, Seasons.Air(Northern, MidJanuary, null, 0.5, TemperateCelsius), 2);
+        Assert.Equal(-10.45, Seasons.Air(Northern, MidJanuary, null, 0.5), 2);
     }
 
     [Fact]
@@ -52,9 +51,9 @@ public class SeasonsTests
     }
 
     [Fact]
-    public void KeepsTheOpenSeasAirNoColderThanItsWater()
+    public void LetsTheSeasAirFollowItsSeasonOverAColdSea()
     {
-        Assert.Equal(18.2, Seasons.Air(0.9, MidJanuary, null, OnTheSea, -20), 3);
+        Assert.Equal(-6.51, Seasons.Air(0.9, MidJanuary, null, OnTheSea), 2);
     }
 
     [Theory]
@@ -63,12 +62,12 @@ public class SeasonsTests
     [InlineData(OnTheSea)]
     public void KeepsThePlacesYearlyMean(double seaShare)
     {
-        Assert.Equal(0, Year.Average(yearRel => Seasons.Air(Northern, yearRel, null, seaShare, TemperateCelsius)), 6);
+        Assert.Equal(0, Year.Average(yearRel => Seasons.Air(Northern, yearRel, null, seaShare)), 6);
     }
 
     [Fact]
     public void HoldsAFixedSeasonsSwingWhereverTheCalendarStands()
     {
-        Assert.Equal(Seasons.Air(Northern, 0.1, 0.6f, 0.5, TemperateCelsius), Seasons.Air(Northern, 0.7, 0.6f, 0.5, TemperateCelsius));
+        Assert.Equal(Seasons.Air(Northern, 0.1, 0.6f, 0.5), Seasons.Air(Northern, 0.7, 0.6f, 0.5));
     }
 }

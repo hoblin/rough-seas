@@ -31,6 +31,8 @@ public class ClimateModSystem : ModSystem
 
     public ClimateConfig Config => config.Value;
 
+    public double SeawaterFreezingCelsius => Config.Seasons.SeawaterFreezingCelsius;
+
     public Seasons Seasons => seasons ??= new Seasons(Config.Seasons);
 
     public OceanCalibration Calibration { get; private set; } = null!;

@@ -6,8 +6,8 @@ namespace RoughSeas.Climate;
 
 /// <summary>
 /// The swing of the seasons round a place's yearly mean: vanilla's on land; on the sea the sun's yearly swing times the
-/// sea's measured gain, late by its measured lag, and no colder than open sea water gets; a place's air between the two by
-/// its share of sea. Lags are shares of the year, so they keep to the game's calendar.
+/// sea's measured gain, late by its measured lag; a place's air between the two by its share of sea. Lags are shares of the
+/// year, so they keep to the game's calendar.
 /// </summary>
 [ReliesOn("Vintagestory.GameContent.ModTemperature", "updateTemperature",
     "adds |latitude|·65·(Smootherstep(distance from mid-January, mid-July south of the equator, or the season override, over half a year) − ½) to the worldgen temperature")]
@@ -30,8 +30,6 @@ public class Seasons
         sunSwings = Enumerable.Range(0, 91).Select(degrees => SunSwing(degrees * GameMath.DEG2RAD_DOUBLE)).ToArray();
     }
 
-    public double FreezingCelsius => config.SeawaterFreezingCelsius;
-
     public double Land(double latitude, double yearRel, float? seasonOverride)
     {
         var coldest = seasonOverride != null || latitude > 0 ? NorthernColdestMonth : SouthernColdestMonth;
@@ -46,14 +44,11 @@ public class Seasons
         return config.SeaGainCelsiusPerKilowatt * SunSwingAt(latitude) * Math.Cos(2 * Math.PI * ((seasonOverride ?? yearRel) - warmest));
     }
 
-    public double Air(double latitude, double yearRel, float? seasonOverride, double seaShare, double seaLevelCelsius) =>
-        Land(latitude, yearRel, seasonOverride) + Correction(latitude, yearRel, seasonOverride, seaShare, seaLevelCelsius);
+    public double Air(double latitude, double yearRel, float? seasonOverride, double seaShare) =>
+        Land(latitude, yearRel, seasonOverride) + Correction(latitude, yearRel, seasonOverride, seaShare);
 
-    public double Correction(double latitude, double yearRel, float? seasonOverride, double seaShare, double seaLevelCelsius)
-    {
-        var sea = Math.Max(Sea(latitude, yearRel, seasonOverride), FreezingCelsius - seaLevelCelsius);
-        return seaShare * (sea - Land(latitude, yearRel, seasonOverride));
-    }
+    public double Correction(double latitude, double yearRel, float? seasonOverride, double seaShare) =>
+        seaShare * (Sea(latitude, yearRel, seasonOverride) - Land(latitude, yearRel, seasonOverride));
 
     private double SunSwingAt(double latitude)
     {

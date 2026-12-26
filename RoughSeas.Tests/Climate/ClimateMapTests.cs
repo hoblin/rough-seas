@@ -30,6 +30,13 @@ public class ClimateMapTests
     private static readonly double[] Year = Enumerable.Range(0, 1080).Select(tenth => tenth / 10.0).ToArray();
 
     [Fact]
+    public void CoolsHighGroundNoFurtherThanVanillasColdestWorldgen()
+    {
+        var pole = new ClimateCell(0, 0, 0.9946, -19.06, 0.14, 0, 48.5);
+        Assert.Equal(-52.32, Map().UsualCelsius(pole, 0.5 / 12), 2);
+    }
+
+    [Fact]
     public void CoolsTheWaterMostLateInWinter()
     {
         var map = Map();

@@ -65,7 +65,7 @@ public static class ClimateCommands
         var report = new StringBuilder()
             .Append($"cell {cell.X} {cell.Z}: latitude {cell.Latitude * 90:0.0}°, yearly mean {cell.Celsius:0.0} °C at sea level, wetness {cell.Wetness:0.00}, ")
             .Append($"sea {cell.SeaShare:0.00} (here {seaShare:0.00}), ground {cell.GroundBlocks:0} blocks above the sea");
-        report.Append("\nmonth: land / sea / air swing, water, the air in play here at sea level and vanilla's without our season");
+        report.Append("\nmonth: land / sea / air swing, the sea's surface by its season before a current and the freezing point, the air in play here at sea level and vanilla's without our season");
         var seasons = map.Seasons;
         var latitude = calendar.OnGetLatitude(position.Z);
         var pos = new BlockPos((int)position.X, sapi.World.SeaLevel, (int)position.Z, Dimensions.NormalWorld);
@@ -75,9 +75,9 @@ public static class ClimateCommands
             var days = yearRel * calendar.DaysPerYear + DiurnalMeanHour / calendar.HoursPerDay;
             var game = sapi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, days)?.Temperature;
             var land = seasons.Land(latitude, yearRel, map.SeasonOverride);
-            var vanilla = game - seasons.Correction(latitude, yearRel, map.SeasonOverride, seaShare, cell.Celsius);
-            report.Append($"\n{month,2}: {land,6:0.0} / {seasons.Sea(latitude, yearRel, map.SeasonOverride),6:0.0} / {seasons.Air(latitude, yearRel, map.SeasonOverride, seaShare, cell.Celsius),6:0.0}")
-                .Append($", water {map.SeaSurfaceCelsius(position.X, position.Z, days),5:0.0}, air {game,5:0.0} °C, vanilla's {vanilla,5:0.0}");
+            var vanilla = game - seasons.Correction(latitude, yearRel, map.SeasonOverride, seaShare);
+            report.Append($"\n{month,2}: {land,6:0.0} / {seasons.Sea(latitude, yearRel, map.SeasonOverride),6:0.0} / {seasons.Air(latitude, yearRel, map.SeasonOverride, seaShare),6:0.0}")
+                .Append($", sea surface {map.SeaSurfaceCelsius(position.X, position.Z, days),5:0.0}, air {game,5:0.0} °C, vanilla's {vanilla,5:0.0}");
         }
         return report.ToString();
     }
