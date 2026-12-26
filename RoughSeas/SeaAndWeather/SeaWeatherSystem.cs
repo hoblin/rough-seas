@@ -42,6 +42,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         api.Network.RegisterChannel(Channel).RegisterMessageType<SeaMapSnapshot>();
         new VanillaWind(this, api).Follow();
         VanillaWeatherPatches.Attach(this, api.Side);
+        VanillaAirTemperature.Attach(this, api.Side);
     }
 
     public override void StartServerSide(ICoreServerAPI sapi)
@@ -73,10 +74,13 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     public override void Dispose()
     {
         VanillaWeatherPatches.Detach(api.Side);
+        VanillaAirTemperature.Detach(api.Side);
         if (api.Side == EnumAppSide.Client) WindOnCoordinates.Detach();
     }
 
     public SeaWeatherConfig Config => config.Value;
+
+    public ClimateModSystem Climate => climate;
 
     public SeaClock Clock { get; private set; } = null!;
     /// <summary>The model, on the server; a client reads the map the server sends instead.</summary>
@@ -101,6 +105,13 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     }
 
     public SeaState At(double x, double z) => Source.At(x, z);
+
+    public double? AirWarmthAt(double x, double z, double totalDays)
+    {
+        if (api.World?.Calendar is not { } calendar || Math.Abs(totalDays - calendar.TotalDays) > Config.Air.InPlayDays) return null;
+        if (model != null) return model.Value.Weather.AirWarmth(x, z, totalDays * calendar.HoursPerDay);
+        return map != null && map.Covers(x, z) ? map.Sample(x, z).AirWarmth : null;
+    }
 
     public double WindSpeedAt(double x, double z)
     {
@@ -135,8 +146,10 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
             world.Seed,
             Config,
             worldClimate,
+            climate.Map,
             basins,
             z => calendar.OnGetLatitude?.Invoke(z) ?? 0.5,
+            calendar.HoursPerDay,
             calendar.DaysPerYear * calendar.HoursPerDay,
             blockMetres,
             (x, z, hours) => climate.Map.SeaSurfaceCelsius(x, z, hours / calendar.HoursPerDay),
@@ -150,9 +163,12 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         var (celsius, rainfall) = climate.At(x, z);
         var condition = new ClimateCondition { WorldGenTemperature = (float)celsius, Temperature = (float)celsius, Rainfall = (float)rainfall, WorldgenRainfall = (float)rainfall };
         var days = Math.Floor(hours / sapi.World.Calendar.HoursPerDay) + DiurnalMeanHour / 24;
-        ((ServerMain)sapi.World).EventManager.TriggerOnGetClimate(ref condition, new BlockPos((int)x, sapi.World.SeaLevel, (int)z, Dimensions.NormalWorld),
-            EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, days);
-        return condition.Temperature;
+        return VanillaAirTemperature.ClimateAlone(() =>
+        {
+            ((ServerMain)sapi.World).EventManager.TriggerOnGetClimate(ref condition, new BlockPos((int)x, sapi.World.SeaLevel, (int)z, Dimensions.NormalWorld),
+                EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, days);
+            return condition.Temperature;
+        });
     }
 
 }

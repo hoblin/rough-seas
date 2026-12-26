@@ -13,7 +13,8 @@ public static class Fixtures
 {
     public const double NorthernLatitude = 0.5;
     public const double TropicalLatitude = 15.0 / 90;
-    public const double HoursPerYear = 12 * 9 * 24;
+    public const double HoursPerDay = 24;
+    public const double HoursPerYear = 12 * 9 * HoursPerDay;
     public const double BlockMetres = 200;
 
     private static readonly Lazy<SeaWeatherConfig> config = new(() =>
@@ -26,8 +27,20 @@ public static class Fixtures
     public static SeaWeatherModel Model(long seed, Func<double, double> latitude)
     {
         var climate = ClimateFixtures.Climate(seed);
-        return new(seed, Config(), climate, Basins(seed), latitude, HoursPerYear, BlockMetres, (x, z, _) => climate.At(x, z).Celsius,
-            ClimateFixtures.Config().Seasons.SeawaterFreezingCelsius);
+        return new(seed, Config(), climate, ClimateMap(seed, latitude), Basins(seed), latitude, HoursPerDay, HoursPerYear, BlockMetres,
+            (x, z, _) => climate.At(x, z).Celsius, ClimateFixtures.Config().Seasons.SeawaterFreezingCelsius);
+    }
+
+    public static ClimateMap ClimateMap(long seed, Func<double, double> latitude)
+    {
+        var climate = ClimateFixtures.Climate(seed);
+        var ocean = ClimateFixtures.Ocean(seed);
+        var calibration = new OceanCalibration(ClimateFixtures.Config().Ocean);
+        var flat = new RegionMaps((_, _) => new IntDataMap2D { Data = new int[40 * 40], Size = 40, TopLeftPadding = 4, BottomRightPadding = 4 },
+            () => null, ClimateFixtures.RegionSize / LandformHeights.PixelSize, 4);
+        var cells = new StaticMap(ClimateFixtures.Config().Map, climate, new SeaShares(ocean, calibration), new LandformHeights(flat, () => null, ocean, 110, 256),
+            latitude, () => calibration.SeaFrom);
+        return new ClimateMap(cells, new Seasons(ClimateFixtures.Config().Seasons), climate, latitude, () => HoursPerYear / HoursPerDay, () => null);
     }
 
     public static OceanBasins Basins(long seed, string landcover = "0.3") =>

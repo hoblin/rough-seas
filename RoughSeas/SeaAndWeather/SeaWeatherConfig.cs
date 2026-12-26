@@ -10,12 +10,93 @@ public class SeaWeatherConfig
     public PrevailingWind[] PrevailingWinds = [];
     public BackgroundWindConfig Background = new();
     public ShowersConfig Showers = new();
+    public AirConfig Air = new();
+    public ThermalConfig Thermal = new();
+    public LowsConfig Lows = new();
     public StormTypeConfig[] Storms = [];
     public StormShapeConfig Storm = new();
     public VanillaConfig Vanilla = new();
     public CurrentsConfig Currents = new();
     public WavesConfig Waves = new();
     public SeaMapConfig Map = new();
+}
+
+public class AirConfig
+{
+    public double StepHours;
+    public double MemoryHours;
+    public double ForgottenShare;
+    public double AirDensity;
+    public double SurfacePascals;
+    public double BoundaryLayerMetres;
+    public double SeaTransfer;
+    public double LandMixingKm;
+    public double GustMps;
+    public int DivergenceStepBlocks;
+    public double TraceRainMmPerHour;
+    public double HeavyRainMmPerHour;
+    public double InPlayDays;
+}
+
+public class LowsConfig
+{
+    public double CellKm;
+    public double SlotHours;
+    public double SeedsPerMillionKm2PerDay;
+    public ValueRange WavelengthKm = new();
+    public ValueRange TightRadiusKm = new();
+    public ValueRange SeedPascals = new();
+    public double StepHours;
+    public double LongestLifeHours;
+    public double FillsBelowPascals;
+    public double Peakedness;
+    public double BuoyancyFrequency;
+    public double TropopauseMetres;
+    public double GradientSpanKm;
+    public int NodeBlocks;
+    public double SeaDrag;
+    public double LandDrag;
+    public double EnthalpyTransfer;
+    public double WarmCoreMetres;
+    public double GenesisCelsius;
+    public PotentialIntensity PotentialIntensity = new();
+    public double BetaDriftMps;
+    public double FastestMps;
+    public SurfaceWind Surface = new();
+    public StormName[] Names = [];
+}
+
+public class PotentialIntensity
+{
+    public double BaseMps;
+    public double RiseMps;
+    public double PerCelsius;
+    public double ReferenceCelsius;
+
+    public double At(double seaCelsius) => BaseMps + RiseMps * Math.Exp(PerCelsius * (seaCelsius - ReferenceCelsius));
+}
+
+public class SurfaceWind
+{
+    public double SeaRatio;
+    public double SeaInflowDegrees;
+    public double LandRatio;
+    public double LandInflowDegrees;
+}
+
+public class StormName
+{
+    public string Code = "";
+    public double MinMps;
+    public string? WeatherEvent;
+}
+
+public class ThermalConfig
+{
+    public int NodeBlocks;
+    public double SmoothingKm;
+    public double DepthMetres;
+    public double SurfacePascals;
 }
 
 public class WavesConfig

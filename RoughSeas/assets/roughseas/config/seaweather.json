@@ -48,6 +48,96 @@
             "wettestRain": "Not yet from data: the heaviest a shower rains, against the climate's rainfall"
         }
     },
+    "air": {
+        "stepHours": 6,
+        "memoryHours": 240,
+        "forgottenShare": 0.05,
+        "airDensity": 1.225,
+        "surfacePascals": 101325,
+        "boundaryLayerMetres": 1000,
+        "seaTransfer": 0.0012,
+        "landMixingKm": 4000,
+        "gustMps": 0.5,
+        "divergenceStepBlocks": 32,
+        "traceRainMmPerHour": 0.1,
+        "heavyRainMmPerHour": 7.6,
+        "inPlayDays": 1,
+        "sources": {
+            "memoryHours": "Over the sea the air takes on the water's warmth and moisture at the bulk transfer's rate, C·U/h, about a day at 10 m/s over 1 km of mixed air; over land it gives way over landMixingKm of its way, five or six days at 8 m/s; ten days back leave a sixth of what it carried before over land, nothing over the sea",
+            "stepHours": "The air's path is stepped every 6 hours, a quarter of the day the sea takes to change it",
+            "forgottenShare": "The air's path is followed back until what it carried from further still counts for under a twentieth of its warmth and moisture: three days over the sea at 10 m/s, up to memoryHours over land",
+            "airDensity": "Air at sea level, 1.225 kg m⁻³ (International Standard Atmosphere)",
+            "boundaryLayerMetres": "The depth the surface mixes: radio occultation puts the marine layer at 1.8 to 2.1 km over the trade-wind Pacific and lower near cold coasts (The Marine Boundary Layer Height over the Western North Pacific, PMC6339253); a kilometre is its usual depth outside the trades",
+            "seaTransfer": "The neutral bulk transfer of heat and vapour over the sea, 1.2 × 10⁻³ for winds of 4 to 14 m/s (the Dalton number of the HEXOS and earlier records, DeCosmo et al. 1996, JGR 101); TOGA COARE gives 1.1 × 10⁻³ (Fairall et al. 1996, JGR 101)",
+            "landMixingKm": "Over land the sea's air gives way to the land's over 3,100 to 4,900 km of its way, an e-folding fitted to the seasons' ranges of Plymouth 10 °C, Prague 18, Vienna 20 and Moscow 29 from the Atlantic (IPCC regional tables, in #416's handover): the ground has little heat of its own and follows the air, so the air sheds its warmth by radiation, far slower than over water",
+            "gustMps": "In a calm, convection still stirs the air over the ground: the bulk formulas add a gust velocity of 1.25 times the convective velocity (Fairall et al. 1996, JGR 101), half a metre a second where COARE starts it",
+            "divergenceStepBlocks": "The rising air is the boundary layer's convergence, mass by mass, read over 32 blocks either side, under the smallest eye's radius",
+            "traceRainMmPerHour": "Rain counts from 0.1 mm an hour, the threshold of the hourly records the showers' shares come from (Trenberth and Zhang 2018)",
+            "heavyRainMmPerHour": "Heavy rain is above 0.76 cm an hour (AMS Glossary, Rain); vanilla's heaviest rain stands for it, which has no measure of its own"
+        }
+    },
+    "lows": {
+        "cellKm": 2000,
+        "slotHours": 24,
+        "seedsPerMillionKm2PerDay": 0.07,
+        "wavelengthKm": { "min": 2800, "max": 5600 },
+        "tightRadiusKm": { "min": 20, "max": 60 },
+        "seedPascals": { "min": 100, "max": 300 },
+        "stepHours": 3,
+        "longestLifeHours": 168,
+        "fillsBelowPascals": 50,
+        "peakedness": 1.5,
+        "buoyancyFrequency": 0.01,
+        "tropopauseMetres": 10000,
+        "gradientSpanKm": 1500,
+        "nodeBlocks": 4096,
+        "seaDrag": 0.0012,
+        "landDrag": 0.0075,
+        "enthalpyTransfer": 0.0012,
+        "warmCoreMetres": 1000,
+        "genesisCelsius": 26.5,
+        "potentialIntensity": { "baseMps": 28.2, "riseMps": 55.8, "perCelsius": 0.1813, "referenceCelsius": 30 },
+        "betaDriftMps": 2,
+        "fastestMps": 15,
+        "surface": { "seaRatio": 0.7, "seaInflowDegrees": 15, "landRatio": 0.6, "landInflowDegrees": 30 },
+        "names": [
+            { "code": "gale", "minMps": 17.2, "weatherEvent": "lightthunder" },
+            { "code": "hurricane", "minMps": 32.7, "weatherEvent": "heavythunder" }
+        ],
+        "sources": {
+            "seedsPerMillionKm2PerDay": "Not from a count: weak lows and highs stand about half a synoptic wavelength apart, one of each to 4000 by 2000 km, and each lasts about the 3.5 days a depression lives (ERA5 median, in the storms' sources), so a new one every 3.5 days to 8 million km²",
+            "wavelengthKm": "The storm tracks' waves run at zonal wavenumbers 5 to 8, 4000 to 6000 km at 45° (Holton and Hakim, An Introduction to Dynamic Meteorology), the Eady wave's 3.9 Rossby radii; a low is half a wave, its pressure e-folding over a quarter wavelength over π",
+            "tightRadiusKm": "A warm core's strongest wind rings 20 to 60 km out, round a median near 40 to 50 km (Kimball and Mulekar 2004, J. Climate 17; Willoughby et al. 2006, MWR 134)",
+            "seedPascals": "Not from data: a disturbance is a few hPa deep when a tracker first finds it, the depth depending on the tracker's threshold",
+            "longestLifeHours": "A depression lives 2 to 5 days (ERA5); a week bounds nearly all, and a low is followed no further",
+            "peakedness": "Holland's B of a warm core's pressure, 1 to 2.5 (Holland 1980, MWR 108), its wind cyclostrophic at the core: V² = B Δp / (ρ e)",
+            "buoyancyFrequency": "The troposphere's stability, N = 0.01 s⁻¹ (Holton and Hakim)",
+            "tropopauseMetres": "The troposphere's depth, 11 to 12 km in midlatitudes, 16 to 17 in the tropics, 8 to 9 at the poles (Hoinka 1998, MWR 126)",
+            "gradientSpanKm": "A low grows on the temperature contrast across a frontal zone: the climate's temperature is read 1500 km either side, past the noise of worldgen's 100 km patches",
+            "nodeBlocks": "A low's surroundings, the climate's temperature and the share of sea under it, are read every 4096 blocks, about 800 km, a fifth of its wave",
+            "seaDrag": "The sea's neutral drag at 10 m, 1.2 × 10⁻³ for 4 to 11 m/s (Large and Pond 1981, J. Phys. Oceanogr. 11)",
+            "landDrag": "Roughly open country, roughness 0.1 m (Wieringa 1993, Boundary-Layer Meteorology 63): (0.4 / ln(10 / z₀))² = 7.5 × 10⁻³",
+            "enthalpyTransfer": "The sea's heat and vapour reach the air at 1.2 × 10⁻³ (DeCosmo et al. 1996, JGR 101); a warm core gains wind as C_k V² over the depth of the boundary layer it draws its heat from (Emanuel's intensification law, after Peng et al. 2018, JAS), up to its potential intensity",
+            "warmCoreMetres": "The boundary layer a warm core draws its heat from, a kilometre, as the air's own",
+            "genesisCelsius": "A warm core forms over water of at least 26.5 °C (Gray 1968, MWR 96)",
+            "potentialIntensity": "The highest wind a warm core reaches over a sea temperature, V = 28.2 + 55.8 exp(0.1813 (SST − 30)) m/s (DeMaria and Kaplan 1994, J. Climate 7), as NOAA's SHIPS model still runs it (mpical.f)",
+            "betaDriftMps": "A vortex drifts across the steering wind at 1 to 3 m/s, a low toward the pole and west, a high toward the equator and west, by the change of the Coriolis force across it (Holland 1983, JAS 40; Chan and Williams 1987, JAS 44)",
+            "fastestMps": "Depressions move at 15 to 55 km/h (Lodise et al. 2022, Fig. 5): none faster than 15 m/s, which bounds how far one is looked for",
+            "fillsBelowPascals": "A low shallower than half a hectopascal is too weak to find and is let go",
+            "surface": "The wind at 10 m blows about 0.7 of the free wind over the sea, 10 to 20° across the isobars toward the low (lecture notes after Roll 1965, Physics of the Marine Atmosphere); over land two thirds and 30 to 35° (Aerographer's Mate, tpub; Penn State METEO 3)",
+            "names": "Beaufort's own names for a wind of 17.2 m/s and of 32.7 m/s: a gale and a hurricane; the event each brings is the one vanilla's storms bring"
+        }
+    },
+    "thermal": {
+        "nodeBlocks": 2048,
+        "smoothingKm": 1000,
+        "depthMetres": 3000,
+        "surfacePascals": 101325,
+        "sources": {
+            "smoothingKm": "A high or low smaller than the Rossby radius of deformation, about 1000 km in midlatitudes (Gill 1982, Atmosphere–Ocean Dynamics), spreads its pressure away: the land's warmth and cold are taken over a Gaussian of that width",
+            "depthMetres": "Air colder or warmer than the sea at its latitude through 3 km: a cold continental high is confined below 500 hPa (D'Arrigo et al. 2005, GRL), a heat low reaches the depth of the mixed layer, 3 to 4 km (after Rácz and Smith 1999, QJRMS 125); the surface pressure follows by hydrostatics, p g h ΔT / (R T²)"
+        }
+    },
     "storms": [
         {
             "code": "squall",

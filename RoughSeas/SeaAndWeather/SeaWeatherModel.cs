@@ -18,24 +18,66 @@ public class SeaWeatherModel
     private readonly NormalizedSimplexNoise veerNoise;
     private readonly double[] lags;
     private readonly Func<double, double, double, double> waterCelsius;
+    private readonly double hoursPerYear;
 
-    public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, OceanBasins basins, Func<double, double> latitude, double hoursPerYear, double blockMetres,
-        Func<double, double, double, double> waterCelsius, double freezingCelsius, Func<double, double, double, double>? seasonalCelsius = null)
+    public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, ClimateMap climateMap, OceanBasins basins, Func<double, double> latitude,
+        double hoursPerDay, double hoursPerYear, double blockMetres, Func<double, double, double, double> waterCelsius, double freezingCelsius,
+        Func<double, double, double, double>? seasonalCelsius = null)
     {
         this.waterCelsius = waterCelsius;
         this.config = config;
+        this.hoursPerYear = hoursPerYear;
         lags = LagsOf(config);
         this.climate = climate;
         this.basins = basins;
+        Globe = new Globe(latitude, blockMetres);
         prevailing = new PrevailingWinds(config.PrevailingWinds, latitude);
         currents = new OceanCurrents(config.Currents, freezingCelsius);
         Storms = new StormField(seed, config, climate, prevailing, basins.IsSea, hoursPerYear, blockMetres, seasonalCelsius);
         showers = new Showers(seed, config.Showers, climate);
         strengthNoise = NormalizedSimplexNoise.FromDefaultOctaves(2, 1, 0.5, seed + 41017);
         veerNoise = NormalizedSimplexNoise.FromDefaultOctaves(2, 1, 0.5, seed + 90121);
+        Thermal = new ThermalPressure(config.Thermal, climateMap.Static, climateMap.Seasons, Globe, () => climateMap.SeasonOverride);
+        Rising = new Rising(config.Air, climateMap.Static, Globe, (x, z, hours) => WindVector(x, z, hours));
+        Air = new AirMass(config.Air, new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius), Globe, climateMap.Static.CellBlocks,
+            WindVector, Rising.MetresPerSecond);
     }
 
+    public Globe Globe { get; }
+
     public StormField Storms { get; }
+
+    public ThermalPressure Thermal { get; }
+
+    public Rising Rising { get; }
+
+    public AirMass Air { get; }
+
+    public double YearRel(double hours) => (hours / hoursPerYear % 1 + 1) % 1;
+
+    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius;
+
+    public double RainMmPerHour(double x, double z, double hours) => Air.RainMmPerHour(x, z, hours);
+
+    public double AirCloudness(double x, double z, double hours)
+    {
+        var rain = RainMmPerHour(x, z, hours);
+        var trace = config.Air.TraceRainMmPerHour;
+        return rain >= trace ? 0.5 + Math.Min(1, rain / config.Air.HeavyRainMmPerHour) : 0.5 * rain / trace;
+    }
+
+    private (double X, double Z) WindVector(double x, double z, double hours)
+    {
+        var wind = Wind(x, z, hours);
+        return (wind.X, wind.Z);
+    }
+
+    public void Forget()
+    {
+        Storms.Forget();
+        Thermal.Forget();
+        Air.Forget();
+    }
 
     public WorldClimate Climate => climate;
 
@@ -70,7 +112,8 @@ public class SeaWeatherModel
     /// The rain here, on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain
     /// falls above 0.5, its rainfall the excess.
     /// </summary>
-    public double RainCloudness(double x, double z, double hours) => Math.Max(showers.CloudnessAt(x, z, hours), StormCloudness(x, z, hours));
+    public double RainCloudness(double x, double z, double hours) =>
+        Math.Max(Math.Max(showers.CloudnessAt(x, z, hours), StormCloudness(x, z, hours)), AirCloudness(x, z, hours));
 
     public double StormCloudness(double x, double z, double hours)
     {

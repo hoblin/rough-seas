@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using RoughSeas.Logging;
@@ -23,6 +24,9 @@ public static class SeaWeatherCommands
     private static readonly TextCommandResult NoDays = TextCommandResult.Error("Days must be more than 0");
     private const int ForecastBearings = 12;
     private static readonly double[] ForecastReaches = [0.08, 0.15, 0.25, 0.4, 0.6, 0.8];
+    private const int DefaultPictureRadius = 20000;
+    private const double DefaultFilmDays = 108;
+    private const double DefaultFilmStepHours = 6;
     private const double DefaultCurrentRange = 4000;
     private const double MaxCurrentRange = 8000;
     private const double CurrentScanStep = 64;
@@ -95,6 +99,32 @@ public static class SeaWeatherCommands
                     return days > 0 ? Later(sea, sapi, args, () => Rain(sea, pos, days * sapi.World.Calendar.HoursPerDay, world)) : NoDays;
                 })
             .EndSubCommand()
+            .BeginSubCommand("draw")
+                .WithDescription("Draws the weather round a place as a picture, a pixel square for each climate cell, some hours from now: " + LayerCodes)
+                .WithArgs(sapi.ChatCommands.Parsers.Word("layer", LayerNames),
+                    sapi.ChatCommands.Parsers.OptionalDouble("hours", 0),
+                    sapi.ChatCommands.Parsers.OptionalInt("radius", DefaultPictureRadius),
+                    sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var (layer, hours, radius, pos) = (Layer(args[0]), sea.Clock.Hours + (double)args[1], (int)args[2], ((Vec3d)args[3]).Clone());
+                    return Later(sea, sapi, args, () => Draw(sea, layer, pos, radius, hours));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("film")
+                .WithDescription("Draws the weather round a place as a picture every few hours over the coming days, a frame a picture in one folder: " + LayerCodes)
+                .WithArgs(sapi.ChatCommands.Parsers.Word("layer", LayerNames),
+                    sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultFilmDays),
+                    sapi.ChatCommands.Parsers.OptionalDouble("step", DefaultFilmStepHours),
+                    sapi.ChatCommands.Parsers.OptionalInt("radius", DefaultPictureRadius),
+                    sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var (layer, days, step, radius, pos) = (Layer(args[0]), (double)args[1], (double)args[2], (int)args[3], ((Vec3d)args[4]).Clone());
+                    if (days <= 0 || step <= 0) return NoDays;
+                    return Later(sea, sapi, args, () => Film(sea, layer, pos, radius, sea.Clock.Hours, days * sapi.World.Calendar.HoursPerDay, step, sapi.World.Calendar.HoursPerDay));
+                })
+            .EndSubCommand()
             .BeginSubCommand("currents")
                 .WithDescription("The warmest, the coldest and the fastest current within a range of you, up to 8000 blocks")
                 .RequiresPlayer()
@@ -163,6 +193,36 @@ public static class SeaWeatherCommands
         return $"{storm.Code}: {Distance(centre, pos):0} blocks away bearing {bearing:0}°, centre {Coordinates(api, centre.X, centre.Z)}, "
             + $"radius {storm.Radius:0}, strength {storm.Strength(now):P0} of {storm.PeakMps:0} m/s, "
             + $"heading {heading:0}° at {speed:0} blocks/h, {storm.DiesHours - now:0.0} h left";
+    }
+
+    private static string[] LayerNames => WeatherLayer.All.Select(layer => layer.Code).ToArray();
+
+    private static string LayerCodes => string.Join(", ", LayerNames);
+
+    private static WeatherLayer Layer(object code) => WeatherLayer.All.First(layer => layer.Code == (string)code);
+
+    private static string PictureFolder => Path.Combine(GamePaths.DataPath, "RoughSeas", "weather");
+
+    private static string Draw(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double hours)
+    {
+        var picture = new WeatherPicture(sea.Model.Weather, sea.Climate.Map.Static);
+        return picture.Draw(layer, pos.X, pos.Z, radius, hours, $"hour {hours:0}", Path.Combine(PictureFolder, $"{layer.Code}-{hours:0}-{(int)pos.X}-{(int)pos.Z}.png"));
+    }
+
+    private static string Film(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double fromHours, double hours, double stepHours, double hoursPerDay)
+    {
+        var picture = new WeatherPicture(sea.Model.Weather, sea.Climate.Map.Static);
+        var folder = Path.Combine(PictureFolder, $"film-{layer.Code}-{fromHours:0}-{(int)pos.X}-{(int)pos.Z}");
+        var started = DateTime.UtcNow;
+        var frames = (int)Math.Floor(hours / stepHours) + 1;
+        for (var frame = 0; frame < frames; frame++)
+        {
+            var at = fromHours + frame * stepHours;
+            var day = at / hoursPerDay;
+            picture.Draw(layer, pos.X, pos.Z, radius, at, $"day {day:0.00}, month {sea.Model.Weather.YearRel(at) * 12 + 1:0.0}", WeatherPicture.Frame(folder, layer, frame));
+            if (frame % 20 == 0) sea.Log("film {0}: frame {1} of {2}, {3:0} s", layer.Code, frame + 1, frames, (DateTime.UtcNow - started).TotalSeconds);
+        }
+        return $"{frames} frames in {folder}";
     }
 
     private static TextCommandResult Later(SeaWeatherSystem sea, ICoreServerAPI sapi, TextCommandCallingArgs args, Func<string> answer)

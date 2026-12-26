@@ -6,21 +6,17 @@ using SkiaSharp;
 
 namespace RoughSeas.Climate;
 
-public abstract class PictureLayer(string code, string unit, double low, double high)
+public abstract class PictureScale(string code, string unit, double low, double high)
 {
-    public static readonly PictureLayer[] All = [new UsualTemperature(), new SeasonalSwing(), new SeaShareLayer(), new GroundWetness(), new LandHeight()];
+    protected static readonly SKColor[] Cool = [new(68, 1, 84), new(59, 82, 139), new(33, 145, 140), new(94, 201, 98), new(253, 231, 37)];
+    protected static readonly SKColor[] Thermal = [new(49, 54, 149), new(116, 173, 209), new(255, 255, 191), new(244, 109, 67), new(165, 0, 38)];
 
     public string Code => code;
     public string Unit => unit;
     public double Low => low;
     public double High => high;
 
-    public abstract double Value(ClimateMap map, ClimateCell cell, double yearRel);
-
     public virtual SKColor Colour(double value) => Ramp(Math.Clamp((value - low) / (high - low), 0, 1), Cool);
-
-    protected static readonly SKColor[] Cool = [new(68, 1, 84), new(59, 82, 139), new(33, 145, 140), new(94, 201, 98), new(253, 231, 37)];
-    protected static readonly SKColor[] Thermal = [new(49, 54, 149), new(116, 173, 209), new(255, 255, 191), new(244, 109, 67), new(165, 0, 38)];
 
     protected static SKColor Ramp(double share, SKColor[] stops)
     {
@@ -29,6 +25,13 @@ public abstract class PictureLayer(string code, string unit, double low, double 
         var (from, to, t) = (stops[index], stops[index + 1], at - index);
         return new SKColor((byte)(from.Red + (to.Red - from.Red) * t), (byte)(from.Green + (to.Green - from.Green) * t), (byte)(from.Blue + (to.Blue - from.Blue) * t));
     }
+}
+
+public abstract class PictureLayer(string code, string unit, double low, double high) : PictureScale(code, unit, low, high)
+{
+    public static readonly PictureLayer[] All = [new UsualTemperature(), new SeasonalSwing(), new SeaShareLayer(), new GroundWetness(), new LandHeight()];
+
+    public abstract double Value(ClimateMap map, ClimateCell cell, double yearRel);
 }
 
 public class UsualTemperature() : PictureLayer("temperature", "°C", -50, 40)
@@ -62,25 +65,31 @@ public class LandHeight() : PictureLayer("height", "blocks above the sea", 0, 12
 
 public class ClimatePicture(ClimateMap map)
 {
+    public string Draw(PictureLayer layer, double centreX, double centreZ, int radiusBlocks, double yearRel, string when, string folder, string name) =>
+        new MapPicture(map.Static).Draw(layer, centreX, centreZ, radiusBlocks, cell => layer.Value(map, cell, yearRel), when, Path.Combine(folder, name));
+}
+
+public class MapPicture(StaticMap map)
+{
     private const int PixelsPerCell = 4;
     private const int RampPixels = 16;
     private const int LinePixels = 18;
     private const int LegendPixels = RampPixels + 2 * LinePixels;
     private const double CoastShare = 0.5;
 
-    public string Draw(PictureLayer layer, double centreX, double centreZ, int radiusBlocks, double yearRel, string when, string folder, string name)
+    public string Draw(PictureScale scale, double centreX, double centreZ, int radiusBlocks, Func<ClimateCell, double> value, string when, string path,
+        Func<ClimateCell, (double X, double Z)>? arrow = null, int arrowEveryCells = 8, double arrowFullScale = 1)
     {
-        var cellMap = map.Static;
-        var (centreCellX, centreCellZ) = cellMap.CellOf(centreX, centreZ);
-        var radius = radiusBlocks / cellMap.CellBlocks;
+        var (centreCellX, centreCellZ) = map.CellOf(centreX, centreZ);
+        var radius = radiusBlocks / map.CellBlocks;
         var side = 2 * radius + 1;
         var cells = new ClimateCell[side * side];
         for (var z = 0; z < side; z++)
         for (var x = 0; x < side; x++)
         {
-            cells[z * side + x] = cellMap.Cell(centreCellX - radius + x, centreCellZ - radius + z);
+            cells[z * side + x] = map.Cell(centreCellX - radius + x, centreCellZ - radius + z);
         }
-        var values = cells.Select(cell => layer.Value(map, cell, yearRel)).ToArray();
+        var values = cells.Select(value).ToArray();
 
         using var bitmap = new SKBitmap(side * PixelsPerCell, side * PixelsPerCell + LegendPixels);
         using var canvas = new SKCanvas(bitmap);
@@ -88,18 +97,39 @@ public class ClimatePicture(ClimateMap map)
         using var paint = new SKPaint();
         for (var i = 0; i < cells.Length; i++)
         {
-            paint.Color = Coast(cells, side, i) ? SKColors.Black : layer.Colour(values[i]);
+            paint.Color = Coast(cells, side, i) ? SKColors.Black : scale.Colour(values[i]);
             canvas.DrawRect(i % side * PixelsPerCell, i / side * PixelsPerCell, PixelsPerCell, PixelsPerCell, paint);
         }
+        if (arrow != null) Arrows(canvas, cells, side, arrow, arrowEveryCells, arrowFullScale);
         paint.Color = SKColors.White;
         canvas.DrawRect(radius * PixelsPerCell + 1, radius * PixelsPerCell + 1, PixelsPerCell - 2, PixelsPerCell - 2, paint);
-        Legend(canvas, layer, side * PixelsPerCell, side * PixelsPerCell, values, when);
+        Legend(canvas, scale, side * PixelsPerCell, side * PixelsPerCell, values, when);
 
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var file = File.Create(path);
         bitmap.Encode(file, SKEncodedImageFormat.Png, 100);
         return path;
+    }
+
+    private static void Arrows(SKCanvas canvas, ClimateCell[] cells, int side, Func<ClimateCell, (double X, double Z)> arrow, int every, double fullScale)
+    {
+        using var line = new SKPaint { Color = SKColors.White, StrokeWidth = 1.5f, IsAntialias = true, Style = SKPaintStyle.Stroke };
+        var longest = every * PixelsPerCell * 0.9;
+        for (var z = every / 2; z < side; z += every)
+        for (var x = every / 2; x < side; x += every)
+        {
+            var (vx, vz) = arrow(cells[z * side + x]);
+            var length = Math.Sqrt(vx * vx + vz * vz);
+            if (length <= 0) continue;
+            var scale = longest * Math.Min(1, length / fullScale) / length;
+            var (fromX, fromZ) = ((x + 0.5f) * PixelsPerCell, (z + 0.5f) * PixelsPerCell);
+            var (toX, toZ) = ((float)(fromX + vx * scale), (float)(fromZ + vz * scale));
+            canvas.DrawLine(fromX, fromZ, toX, toZ, line);
+            var (headX, headZ) = (vx / length, vz / length);
+            const float head = 4;
+            canvas.DrawLine(toX, toZ, (float)(toX - head * (headX + 0.5 * headZ)), (float)(toZ - head * (headZ - 0.5 * headX)), line);
+            canvas.DrawLine(toX, toZ, (float)(toX - head * (headX - 0.5 * headZ)), (float)(toZ - head * (headZ + 0.5 * headX)), line);
+        }
     }
 
     private static bool Coast(ClimateCell[] cells, int side, int i)
@@ -109,19 +139,19 @@ public class ClimatePicture(ClimateMap map)
         return (x + 1 < side && cells[i + 1].SeaShare >= CoastShare != sea) || (z + 1 < side && cells[i + side].SeaShare >= CoastShare != sea);
     }
 
-    private static void Legend(SKCanvas canvas, PictureLayer layer, int top, int width, IReadOnlyCollection<double> values, string when)
+    private static void Legend(SKCanvas canvas, PictureScale scale, int top, int width, IReadOnlyCollection<double> values, string when)
     {
         using var paint = new SKPaint();
         for (var x = 0; x < width; x++)
         {
-            paint.Color = layer.Colour(layer.Low + (layer.High - layer.Low) * x / Math.Max(1, width - 1));
+            paint.Color = scale.Colour(scale.Low + (scale.High - scale.Low) * x / Math.Max(1, width - 1));
             canvas.DrawRect(x, top, 1, RampPixels, paint);
         }
         using var font = new SKFont(SKTypeface.Default, 13);
         using var text = new SKPaint { Color = SKColors.White, IsAntialias = true };
         var first = top + RampPixels + LinePixels - 5;
-        canvas.DrawText($"{layer.Low:0.##}", 2, first, SKTextAlign.Left, font, text);
-        canvas.DrawText($"{layer.High:0.##}", width - 2, first, SKTextAlign.Right, font, text);
-        canvas.DrawText($"{layer.Code}, {when}: {values.Min():0.##} to {values.Max():0.##} {layer.Unit}", 2, first + LinePixels, SKTextAlign.Left, font, text);
+        canvas.DrawText($"{scale.Low:0.##}", 2, first, SKTextAlign.Left, font, text);
+        canvas.DrawText($"{scale.High:0.##}", width - 2, first, SKTextAlign.Right, font, text);
+        canvas.DrawText($"{scale.Code}, {when}: {values.Min():0.##} to {values.Max():0.##} {scale.Unit}", 2, first + LinePixels, SKTextAlign.Left, font, text);
     }
 }
