@@ -31,7 +31,7 @@ public abstract class PictureLayer(string code, string unit, double low, double 
     }
 }
 
-public class UsualTemperature() : PictureLayer("temperature", "°C", -30, 40)
+public class UsualTemperature() : PictureLayer("temperature", "°C", -50, 40)
 {
     public override double Value(ClimateMap map, ClimateCell cell, double yearRel) => map.UsualCelsius(cell, yearRel);
 
