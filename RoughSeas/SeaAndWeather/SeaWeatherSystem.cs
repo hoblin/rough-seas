@@ -140,7 +140,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
             calendar.DaysPerYear * calendar.HoursPerDay,
             blockMetres,
             (x, z, hours) => climate.Map.SeaSurfaceCelsius(x, z, hours / calendar.HoursPerDay),
-            climate.Seasons.FreezingCelsius,
+            climate.Config.Seasons.SeawaterFreezingCelsius,
             (x, z, hours) => SeasonalCelsius(sapi, worldClimate, x, z, hours));
         return new SeaModel(this, sapi, weather, new WaterBody(sapi, basins, Config.Waves, blockMetres, () => Clock.Hours));
     }

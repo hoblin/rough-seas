@@ -47,7 +47,6 @@ public static class VanillaTemperature
         var api = Api(__instance);
         if (!systems.TryGetValue(api.Side, out var system) || system.SeaShareAt(pos.X, pos.Z) is not { } seaShare) return;
         var calendar = api.World.Calendar;
-        var seaLevelCelsius = climate.WorldGenTemperature + (pos.Y - api.World.SeaLevel) * ClimateMap.CelsiusPerBlock;
-        climate.Temperature += (float)system.Seasons.Correction(calendar.OnGetLatitude(pos.Z), yearRel, calendar.SeasonOverride, seaShare, seaLevelCelsius);
+        climate.Temperature += (float)system.Seasons.Correction(calendar.OnGetLatitude(pos.Z), yearRel, calendar.SeasonOverride, seaShare);
     }
 }

@@ -23,7 +23,7 @@
             "seaLagDays": "The sea's seasons follow the sun by 56 days, the same mean (Stine, Huybers and Fung 2009): warmest in mid-August, coldest in mid-February. A share of the year, as the seasons keep to the game's calendar",
             "solarConstantWattsPerSquareMetre": "The sun's light at the top of the air, 1361 W m⁻² (Kopp and Lean 2011, A new, lower value of total solar irradiance, GRL 38); the sun's yearly swing at a latitude is the yearly sinusoid of its daily light there",
             "axialTiltDegrees": "The Earth's tilt, the 23.44° vanilla's sun keeps",
-            "seawaterFreezingCelsius": "Ocean water freezes near −1.8 °C (UNESCO 1983, Algorithms for computation of fundamental properties of seawater). The game's sea never freezes, so the climate takes it as open, cooling no further: hoblin's decision for the climate (thoughts/shared/notes/2026-12-25/climate-system-brainstorm.md, No new mechanics). The sea's share of a place's air is held to it too, so a cold sea warms the air over it"
+            "seawaterFreezingCelsius": "Ocean water freezes near −1.8 °C (UNESCO 1983, Algorithms for computation of fundamental properties of seawater). The game's sea never freezes, so its water cools no further, a current's warmth included; the air over it keeps its own season round its yearly mean"
         }
     }
 }

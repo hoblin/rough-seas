@@ -27,5 +27,5 @@ public class ClimateMap(StaticMap map, Seasons seasons, WorldClimate climate, Fu
     public double UsualCelsius(ClimateCell cell, double yearRel) =>
         Math.Clamp(cell.Celsius - cell.GroundBlocks * CelsiusPerBlock, ColdestWorldgenCelsius, WarmestWorldgenCelsius) + SwingCelsius(cell, yearRel);
 
-    public double SwingCelsius(ClimateCell cell, double yearRel) => seasons.Air(cell.Latitude, yearRel, seasonOverride(), cell.SeaShare, cell.Celsius);
+    public double SwingCelsius(ClimateCell cell, double yearRel) => seasons.Air(cell.Latitude, yearRel, seasonOverride(), cell.SeaShare);
 }

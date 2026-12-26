@@ -75,9 +75,9 @@ public static class ClimateCommands
             var days = yearRel * calendar.DaysPerYear + DiurnalMeanHour / calendar.HoursPerDay;
             var game = sapi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, days)?.Temperature;
             var land = seasons.Land(latitude, yearRel, map.SeasonOverride);
-            var vanilla = game - seasons.Correction(latitude, yearRel, map.SeasonOverride, seaShare, cell.Celsius);
-            report.Append($"\n{month,2}: {land,6:0.0} / {seasons.Sea(latitude, yearRel, map.SeasonOverride),6:0.0} / {seasons.Air(latitude, yearRel, map.SeasonOverride, seaShare, cell.Celsius),6:0.0}")
-                .Append($", water {map.SeaSurfaceCelsius(position.X, position.Z, days),5:0.0}, air {game,5:0.0} °C, vanilla's {vanilla,5:0.0}");
+            var vanilla = game - seasons.Correction(latitude, yearRel, map.SeasonOverride, seaShare);
+            report.Append($"\n{month,2}: {land,6:0.0} / {seasons.Sea(latitude, yearRel, map.SeasonOverride),6:0.0} / {seasons.Air(latitude, yearRel, map.SeasonOverride, seaShare),6:0.0}")
+                .Append($", water {Math.Max(climate.Config.Seasons.SeawaterFreezingCelsius, map.SeaSurfaceCelsius(position.X, position.Z, days)),5:0.0}, air {game,5:0.0} °C, vanilla's {vanilla,5:0.0}");
         }
         return report.ToString();
     }
