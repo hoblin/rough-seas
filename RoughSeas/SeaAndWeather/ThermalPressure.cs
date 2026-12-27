@@ -10,7 +10,7 @@ public class ThermalPressure(ThermalConfig config, StaticMap map, Seasons season
     private const double GasConstant = 287.05;
     private const double Kelvin = 273.15;
 
-    private readonly ConcurrentDictionary<(int X, int Z), double> landShares = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z), ClimateCell> nodes = new(Environment.ProcessorCount, 0);
     private readonly ConcurrentDictionary<(int X, int Z), double> smoothed = new(Environment.ProcessorCount, 0);
 
     public double Pascals(double x, double z, double yearRel)
@@ -19,13 +19,13 @@ public class ThermalPressure(ThermalConfig config, StaticMap map, Seasons season
         if (land <= 0) return 0;
         var latitude = globe.Latitude(z);
         var contrast = seasons.Land(latitude, yearRel, seasonOverride()) - seasons.Sea(latitude, yearRel, seasonOverride());
-        var kelvin = Kelvin + map.CellAt(x, z).Celsius;
+        var kelvin = Kelvin + NodeGrid.At(x, z, config.NodeBlocks, Celsius);
         return -config.SurfacePascals * Gravity * config.DepthMetres / (GasConstant * kelvin) * land * contrast / kelvin;
     }
 
     public void Forget()
     {
-        landShares.Clear();
+        nodes.Clear();
         smoothed.Clear();
     }
 
@@ -46,12 +46,16 @@ public class ThermalPressure(ThermalConfig config, StaticMap map, Seasons season
         return weighed / weights;
     }
 
-    private double LandShare(int nodeX, int nodeZ) => landShares.GetOrAdd((nodeX, nodeZ), static (node, field) => field.LandUnder(node.X, node.Z), this);
+    private double LandShare(int nodeX, int nodeZ) => 1 - Node(nodeX, nodeZ).SeaShare;
 
-    private double LandUnder(int nodeX, int nodeZ)
+    private double Celsius(int nodeX, int nodeZ) => Node(nodeX, nodeZ).Celsius;
+
+    private ClimateCell Node(int nodeX, int nodeZ) => nodes.GetOrAdd((nodeX, nodeZ), static (node, field) => field.CellUnder(node.X, node.Z), this);
+
+    private ClimateCell CellUnder(int nodeX, int nodeZ)
     {
         var cellX = (int)Math.Floor((nodeX + 0.5) * config.NodeBlocks / map.CellBlocks);
         var cellZ = (int)Math.Floor((nodeZ + 0.5) * config.NodeBlocks / map.CellBlocks);
-        return 1 - map.SeaShare(cellX, cellZ);
+        return map.Cell(cellX, cellZ);
     }
 }

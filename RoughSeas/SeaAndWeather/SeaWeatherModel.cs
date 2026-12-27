@@ -8,52 +8,110 @@ namespace RoughSeas.SeaAndWeather;
 
 public class SeaWeatherModel
 {
+    private const double Gravity = 9.81;
+    private const double Kelvin = 273.15;
+
     private readonly SeaWeatherConfig config;
-    private readonly PrevailingWinds prevailing;
     private readonly WorldClimate climate;
+    private readonly ClimateMap climateMap;
     private readonly OceanBasins basins;
     private readonly OceanCurrents currents;
     private readonly Showers showers;
-    private readonly NormalizedSimplexNoise strengthNoise;
-    private readonly NormalizedSimplexNoise veerNoise;
+    private readonly Surroundings surroundings;
+    private readonly CoarseField coarse;
     private readonly double[] lags;
     private readonly Func<double, double, double, double> waterCelsius;
     private readonly double hoursPerYear;
 
     public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, ClimateMap climateMap, OceanBasins basins, Func<double, double> latitude,
         double hoursPerDay, double hoursPerYear, double blockMetres, Func<double, double, double, double> waterCelsius, double freezingCelsius,
-        Func<double, double, double, double>? seasonalCelsius = null)
+        Func<double, double, double, double> seasonalCelsius, double mapSizeX, double centreZ, double polarEquatorBlocks)
     {
         this.waterCelsius = waterCelsius;
         this.config = config;
         this.hoursPerYear = hoursPerYear;
-        lags = LagsOf(config);
         this.climate = climate;
+        this.climateMap = climateMap;
         this.basins = basins;
+        lags = LagsOf(config);
         Globe = new Globe(latitude, blockMetres);
-        prevailing = new PrevailingWinds(config.PrevailingWinds, latitude);
+        var air = config.Air.AirDensity;
         currents = new OceanCurrents(config.Currents, freezingCelsius);
-        Storms = new StormField(seed, config, climate, prevailing, basins.IsSea, hoursPerYear, blockMetres, seasonalCelsius);
         showers = new Showers(seed, config.Showers, climate);
-        strengthNoise = NormalizedSimplexNoise.FromDefaultOctaves(2, 1, 0.5, seed + 41017);
-        veerNoise = NormalizedSimplexNoise.FromDefaultOctaves(2, 1, 0.5, seed + 90121);
+        Zonal = new ZonalClimate(config.Belts, Globe, seasonalCelsius, hoursPerDay, mapSizeX, centreZ, polarEquatorBlocks);
+        Belts = new Belts(config.Belts, config.Lows, Globe, Zonal, hoursPerDay, air);
         Thermal = new ThermalPressure(config.Thermal, climateMap.Static, climateMap.Seasons, Globe, () => climateMap.SeasonOverride);
-        Rising = new Rising(config.Air, climateMap.Static, Globe, (x, z, hours) => WindVector(x, z, hours));
+        surroundings = new Surroundings(config.Lows, climateMap.Static, climateMap.Seasons, Globe, hoursPerDay, freezingCelsius, seasonalCelsius,
+            () => climateMap.SeasonOverride, YearRel);
+        Lows = new Lows(config.Lows, seed, Globe, surroundings, Steering, SeaShareAt, BackgroundRising, air);
+        Pressure = new PressureField(config.Lows, Globe, Lows, BackgroundPascals, SeaShareAt, air);
+        Rising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.DivergenceStepBlocks);
+        var coarseRising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.CoarseNodeBlocks / 2);
+        coarse = new CoarseField(config.Air.CoarseNodeBlocks, config.Air.StepHours, (x, z, hours) =>
+        {
+            var wind = Pressure.At(x, z, hours);
+            return new CoarseAir(wind.X, wind.Z, coarseRising.MetresPerSecond(x, z, hours));
+        });
         Air = new AirMass(config.Air, new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius), Globe, climateMap.Static.CellBlocks,
-            WindVector, Rising.MetresPerSecond);
+            (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind.WindX, wind.WindZ); },
+            (x, z, hours) => coarse.At(x, z, hours).Rising, Rising.MetresPerSecond);
     }
 
     public Globe Globe { get; }
 
-    public StormField Storms { get; }
+    public ZonalClimate Zonal { get; }
+
+    public Belts Belts { get; }
 
     public ThermalPressure Thermal { get; }
+
+    public Lows Lows { get; }
+
+    public PressureField Pressure { get; }
 
     public Rising Rising { get; }
 
     public AirMass Air { get; }
 
+    public WorldClimate Climate => climate;
+
     public double YearRel(double hours) => (hours / hoursPerYear % 1 + 1) % 1;
+
+    public double SeaShareAt(double x, double z) => climateMap.Static.SeaShareAt(x, z);
+
+    public double BackgroundPascals(double x, double z, double hours) => Belts.Pascals(Globe.Degrees(z), hours) + Thermal.Pascals(x, z, YearRel(hours));
+
+    public double Pascals(double x, double z, double hours) => config.Air.SurfacePascals + Pressure.Pascals(x, z, hours);
+
+    public (double X, double Z) Steering(double x, double z, double hours)
+    {
+        var here = surroundings.At(x, z, hours);
+        var share = here.SeaShare;
+        var (windX, windZ) = Pressure.Background(x, z, hours, share);
+        var ratio = share * config.Lows.Surface.SeaRatio + (1 - share) * config.Lows.Surface.LandRatio;
+        var (steerX, steerZ) = (windX / ratio, windZ / ratio);
+        var degrees = Math.Abs(Globe.Degrees(z));
+        var hadley = Belts.HadleyDegrees(Globe.Degrees(z), hours);
+        var outside = GameMath.SmoothStep(Math.Clamp((degrees - hadley) / config.Belts.WeakGradientEdgeDegrees, 0, 1));
+        var coriolis = Globe.Coriolis(z);
+        if (outside <= 0 || coriolis == 0) return (steerX, steerZ);
+        var shear = outside * Gravity * config.Belts.SteeringMetres / (coriolis * (Kelvin + here.Celsius));
+        return (steerX + shear * here.GradientZ, steerZ - shear * here.GradientX);
+    }
+
+    public double BackgroundRising(double x, double z, double hours)
+    {
+        var step = config.Air.CoarseNodeBlocks / 2.0;
+        (double X, double Z) Flow(double atX, double atZ)
+        {
+            var share = surroundings.At(atX, atZ, hours).SeaShare;
+            var ratio = share * config.Lows.Surface.SeaRatio + (1 - share) * config.Lows.Surface.LandRatio;
+            var (windX, windZ) = Pressure.Background(atX, atZ, hours, share);
+            return (windX / ratio, windZ / ratio);
+        }
+        var divergence = (Flow(x + step, z).X - Flow(x - step, z).X + Flow(x, z + step).Z - Flow(x, z - step).Z) / Globe.Metres(2 * step);
+        return -config.Air.BoundaryLayerMetres * divergence;
+    }
 
     public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius;
 
@@ -66,20 +124,15 @@ public class SeaWeatherModel
         return rain >= trace ? 0.5 + Math.Min(1, rain / config.Air.HeavyRainMmPerHour) : 0.5 * rain / trace;
     }
 
-    private (double X, double Z) WindVector(double x, double z, double hours)
-    {
-        var wind = Wind(x, z, hours);
-        return (wind.X, wind.Z);
-    }
-
     public void Forget()
     {
-        Storms.Forget();
+        Zonal.Forget();
+        Belts.Forget();
         Thermal.Forget();
+        Lows.Forget();
+        coarse.Forget();
         Air.Forget();
     }
-
-    public WorldClimate Climate => climate;
 
     public (double Hours, double Mps)[] SustainedWinds(double x, double z, double hours, double windMps) =>
         TimeWeightedMeans(windMps, lags.Select(lag => (lag, Wind(x, z, hours - lag).Speed)), config.SeaBuildHours);
@@ -112,81 +165,32 @@ public class SeaWeatherModel
     /// The rain here, on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain
     /// falls above 0.5, its rainfall the excess.
     /// </summary>
-    public double RainCloudness(double x, double z, double hours) =>
-        Math.Max(Math.Max(showers.CloudnessAt(x, z, hours), StormCloudness(x, z, hours)), AirCloudness(x, z, hours));
-
-    public double StormCloudness(double x, double z, double hours)
-    {
-        var storms = StormsAt(x, z, hours);
-        return storms.Presence > 0 ? 0.5 * storms.Presence + storms.Rain : 0;
-    }
+    public double RainCloudness(double x, double z, double hours) => Math.Max(showers.CloudnessAt(x, z, hours), AirCloudness(x, z, hours));
 
     public static bool Rains(double cloudness) => cloudness > 0.5;
 
     public bool IsSea(double x, double z) => basins.IsSea(x, z);
 
     public SeaCurrent Current(double x, double z, double hours) =>
-        currents.At(prevailing.LatitudeDegrees(z), prevailing.PolewardZ(z), basins.At(x, z), waterCelsius(x, z, hours));
+        currents.At(Globe.Degrees(z), Globe.PolewardZ(z), basins.At(x, z), waterCelsius(x, z, hours));
 
     public WindSample Wind(double x, double z, double hours)
     {
-        var storms = StormsAt(x, z, hours);
-        var (backgroundX, backgroundZ) = Background(x, z, hours);
-        var calm = 1 - storms.Presence;
-        return storms with { X = backgroundX * calm + storms.X, Z = backgroundZ * calm + storms.Z };
+        var wind = Pressure.At(x, z, hours);
+        return new WindSample(wind.X, wind.Z, wind.Presence, wind.Storm, wind.StormCode, wind.Pascals);
     }
 
     public WindSample StormsAt(double x, double z, double hours)
     {
-        double windX = 0, windZ = 0, presence = 0, rain = 0, strongest = 0;
-        Storm? dominant = null;
-        foreach (var storm in Storms.Near(x, z, hours))
-        {
-            var influence = storm.InfluenceAt(x, z, hours);
-            if (influence.Presence <= 0) continue;
-            windX += influence.WindX;
-            windZ += influence.WindZ;
-            presence += influence.Presence;
-            rain = Math.Max(rain, influence.Rain);
-            if (influence.Presence > strongest)
-            {
-                strongest = influence.Presence;
-                dominant = storm;
-            }
-        }
-        return new WindSample(windX, windZ, Math.Min(1, presence), rain, dominant);
+        var lows = Lows.At(x, z, hours);
+        return new WindSample(lows.WindX, lows.WindZ, lows.Presence, lows.Storm, lows.StormCode, lows.Pascals);
     }
 
-    public (double X, double Z) EverydayWind(double x, double z)
-    {
-        var (towardX, towardZ) = Compass.Toward(prevailing.TowardRadians(z));
-        var mean = BackgroundMean(x, z);
-        return (towardX * mean, towardZ * mean);
-    }
-
-    private double BackgroundMean(double x, double z)
-    {
-        var background = config.Background;
-        var seaness = Math.Clamp(basins.At(x, z).ShoreBlocks / background.SeaRampBlocks, 0, 1);
-        return background.LandMeanMps + (background.SeaMeanMps - background.LandMeanMps) * seaness;
-    }
-
-    private (double X, double Z) Background(double x, double z, double hours)
-    {
-        var background = config.Background;
-        var nx = x / background.SpatialScale;
-        var nz = z / background.SpatialScale;
-        var nt = hours / background.TimeScaleHours;
-        var mean = BackgroundMean(x, z);
-        var speed = Math.Max(0, mean * (1 + background.SpreadFraction * (2 * strengthNoise.Noise(nx, nz, nt) - 1)));
-        var veer = (2 * veerNoise.Noise(nx, nz, nt) - 1) * background.VeerDegrees * GameMath.DEG2RAD_DOUBLE;
-        var (towardX, towardZ) = Compass.Toward(prevailing.TowardRadians(z) + veer);
-        return (towardX * speed, towardZ * speed);
-    }
+    public (double X, double Z) EverydayWind(double x, double z, double hours) => Pressure.Background(x, z, hours);
 }
 
-/// <summary>Wind in m/s towards east (X) and south (Z), with the storms' combined presence, their rain and the strongest storm.</summary>
-public readonly record struct WindSample(double X, double Z, double Presence, double Rain, Storm? Storm)
+/// <summary>Wind in m/s towards east (X) and south (Z), with the storms' presence, the strongest storm and its name, and the pressure from the belts.</summary>
+public readonly record struct WindSample(double X, double Z, double Presence, Low? Storm, string? StormCode, double Pascals)
 {
     public double Speed => Math.Sqrt(X * X + Z * Z);
 }

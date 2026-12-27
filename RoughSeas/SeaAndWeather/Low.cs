@@ -21,6 +21,14 @@ public sealed record Low
 
     public bool IsAlive(double hours) => hours >= BornHours && hours <= DiesHours;
 
+    public double WindiestMetres => Math.Max(BroadMetres, 4 * TightMetres);
+
+    public (double X, double Z) CentreAt(double hours)
+    {
+        var state = StateAt(hours);
+        return (state.X, state.Z);
+    }
+
     public LowState StateAt(double hours)
     {
         var at = Math.Clamp((hours - BornHours) / StepHours, 0, Track.Length - 1);

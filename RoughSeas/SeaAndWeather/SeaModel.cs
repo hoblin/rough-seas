@@ -33,7 +33,7 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     {
         var wind = model.Wind(x, z, totalHours);
         var (height, period) = Waves(x, z, totalHours, wind);
-        return new SeaState(wind.X, wind.Z, beaufort.ForceAt(wind.Speed).Force, height, period, wind.Presence, wind.Storm?.Code);
+        return new SeaState(wind.X, wind.Z, beaufort.ForceAt(wind.Speed).Force, height, period, wind.Presence, wind.StormCode);
     }
 
     public SeaSample Sample(double x, double z)
@@ -57,14 +57,15 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
 
     public (double Height, double Period) EverydayWavesAt(double x, double z)
     {
-        var (windX, windZ) = model.EverydayWind(x, z);
+        var (windX, windZ) = model.EverydayWind(x, z, Now);
         var speed = Math.Sqrt(windX * windX + windZ * windZ);
         if (speed <= 0) return (0, 0);
         var reach = water.Upwind(x, z, Compass.Radians(windX, windZ));
         return reach.FetchMetres > 0 ? windSea.Grow(speed, reach.FetchMetres, reach.MeanDepthMetres) : (0, 0);
     }
 
-    public IEnumerable<Storm> StormsWithin(double x, double z, double range) => model.Storms.Active(x, z, Now, range);
+    public IEnumerable<Low> StormsWithin(double x, double z, double range) =>
+        model.Lows.Alive(x, z, Now, range).Where(low => low.IsLow && model.Lows.Name(low, low.StateAt(Now)) != null);
 
     public bool IsSea(double x, double z) => model.IsSea(x, z);
 

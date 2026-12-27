@@ -4,7 +4,10 @@ using RoughSeas.Climate;
 
 namespace RoughSeas.SeaAndWeather;
 
-public readonly record struct Around(double GradientCelsiusPerMetre, double Celsius, double SeaShare, double SeaCelsius);
+public readonly record struct Around(double GradientX, double GradientZ, double Celsius, double SeaShare, double SeaCelsius)
+{
+    public double GradientCelsiusPerMetre => Math.Sqrt(GradientX * GradientX + GradientZ * GradientZ);
+}
 
 public interface ISurroundings
 {
@@ -27,11 +30,11 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
         var span = globe.Blocks(config.GradientSpanKm * 1000);
         var east = Temperature(x + span, z, day) - Temperature(x - span, z, day);
         var south = Temperature(x, z + span, day) - Temperature(x, z - span, day);
-        var gradient = Math.Sqrt(east * east + south * south) / globe.Metres(2 * span);
+        var across = globe.Metres(2 * span);
         var cell = Node(x, z);
         var (latitude, season) = (globe.Latitude(z), yearRel(hours));
         var sea = Math.Max(freezingCelsius, cell.Celsius + seasons.Sea(latitude, season, seasonOverride()));
-        return new Around(gradient, Temperature(x, z, day), cell.SeaShare, sea);
+        return new Around(east / across, south / across, Temperature(x, z, day), cell.SeaShare, sea);
     }
 
     public void Forget()

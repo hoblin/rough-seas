@@ -20,7 +20,8 @@ public static class SeaWeatherCommands
     private const int ForecastLength = 10;
     private const double DefaultPassingSize = 1000;
     private const string AnyType = "any";
-    private static readonly string[] StormTypes = ["squall", "gale", "hurricane", AnyType];
+    private static readonly string[] StormTypes = ["gale", "hurricane", AnyType];
+    private const double PassStepHours = 0.25;
     private static readonly TextCommandResult NoDays = TextCommandResult.Error("Days must be more than 0");
     private const int ForecastBearings = 12;
     private static readonly double[] ForecastReaches = [0.08, 0.15, 0.25, 0.4, 0.6, 0.8];
@@ -76,14 +77,16 @@ public static class SeaWeatherCommands
                     sapi.ChatCommands.Parsers.OptionalDouble("size", DefaultPassingSize),
                     sapi.ChatCommands.Parsers.OptionalInt("limit", ForecastLength),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
-                .HandleWith(args => (double)args[1] > 0
-                    ? TextCommandResult.Success(Passing(sea, sapi, (Vec3d)args[4], TypeCode(args[0]), (double)args[1], (double)args[2], (int)args[3]))
-                    : NoDays)
+                .HandleWith(args =>
+                {
+                    var (pos, code, days, size, limit) = (((Vec3d)args[4]).Clone(), TypeCode(args[0]), (double)args[1], (double)args[2], (int)args[3]);
+                    return days > 0 ? Later(sea, sapi, args, () => Passing(sea, sapi, pos, code, days, size, limit)) : NoDays;
+                })
             .EndSubCommand()
             .BeginSubCommand("stage")
-                .WithDescription("Put a storm of a type over your position at its peak, held until a restart: a gale or hurricane standing still with its sea built, a squall travelling; 'clear' removes the staged ones")
+                .WithDescription("Put a storm over your position at a peak wind in m/s, held until a restart and standing still with its sea built: a gale is a broad low, a hurricane a warm core, radius in km its strongest wind's; 'clear' removes the staged ones")
                 .RequiresPlayer()
-                .WithArgs(sapi.ChatCommands.Parsers.Word("type", ["squall", "gale", "hurricane", "clear"]),
+                .WithArgs(sapi.ChatCommands.Parsers.Word("type", ["gale", "hurricane", "clear"]),
                     sapi.ChatCommands.Parsers.OptionalDouble("peak", double.NaN),
                     sapi.ChatCommands.Parsers.OptionalDouble("radius", double.NaN))
                 .HandleWith(args => TextCommandResult.Success(Stage(sea, sapi, args.Caller.Pos, (string)args[0], (double)args[1], (double)args[2])))
@@ -165,34 +168,39 @@ public static class SeaWeatherCommands
         var now = sea.Clock.Hours;
         var hours = Enumerable.Range(0, (int)Math.Ceiling(span)).Select(hour => now + hour).ToArray();
         var raining = hours.Count(hour => SeaWeatherModel.Rains(weather.RainCloudness(pos.X, pos.Z, hour)));
-        var stormy = hours.Count(hour => SeaWeatherModel.Rains(weather.StormCloudness(pos.X, pos.Z, hour)));
+        var rising = hours.Count(hour => SeaWeatherModel.Rains(weather.AirCloudness(pos.X, pos.Z, hour)));
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
-            + $"Over the next {span:0} hours it rains {(double)raining / hours.Length:P1} of the hours, storms {(double)stormy / hours.Length:P1}; "
+            + $"Over the next {span:0} hours it rains {(double)raining / hours.Length:P1} of the hours, from rising air {(double)rising / hours.Length:P1}; "
             + $"showers alone would rain {sea.Config.Showers.ShareAt(rainfall):P1} of them";
     }
 
     private static string Storms(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
     {
         var now = sea.Clock.Hours;
-        var storms = sea.Model.StormsWithin(pos.X, pos.Z, range)
-            .Select(storm => (storm, centre: storm.CentreAt(now)))
-            .OrderBy(entry => Distance(entry.centre, pos))
-            .Select(entry => Describe(api, entry.storm, entry.centre, pos, now))
+        var lows = sea.Model.Weather.Lows;
+        var found = lows.Alive(pos.X, pos.Z, now, range)
+            .Select(low => (low, state: low.StateAt(now)))
+            .OrderBy(entry => Distance((entry.state.X, entry.state.Z), pos))
+            .Select(entry => Describe(sea, api, entry.low, pos, now))
             .ToArray();
-        return storms.Length == 0
-            ? $"No storms within {range:0} blocks"
-            : string.Join("\n", storms);
+        return found.Length == 0 ? $"No lows or highs within {range:0} blocks" : string.Join("\n", found);
     }
 
-    private static string Describe(ICoreAPI api, Storm storm, (double X, double Z) centre, Vec3d pos, double now)
+    private static string Describe(SeaWeatherSystem sea, ICoreAPI api, Low low, Vec3d pos, double now)
     {
-        var bearing = Compass.FromDegrees(pos.X - centre.X, pos.Z - centre.Z);
-        var heading = (Compass.FromDegrees(storm.VelocityX, storm.VelocityZ) + 180) % 360;
-        var speed = Math.Sqrt(storm.VelocityX * storm.VelocityX + storm.VelocityZ * storm.VelocityZ);
-        return $"{storm.Code}: {Distance(centre, pos):0} blocks away bearing {bearing:0}°, centre {Coordinates(api, centre.X, centre.Z)}, "
-            + $"radius {storm.Radius:0}, strength {storm.Strength(now):P0} of {storm.PeakMps:0} m/s, "
-            + $"heading {heading:0}° at {speed:0} blocks/h, {storm.DiesHours - now:0.0} h left";
+        var weather = sea.Model.Weather;
+        var state = low.StateAt(now);
+        var later = low.StateAt(Math.Min(low.DiesHours, now + 1));
+        var name = weather.Lows.Name(low, state)?.Code;
+        var peak = weather.Lows.PeakMps(low, state, Math.Abs(weather.Globe.Coriolis(state.Z)), weather.SeaShareAt(state.X, state.Z));
+        var depth = (state.BroadPascals + low.TightPascals(state.TightMps, sea.Config.Air.AirDensity)) / 100;
+        var heading = Compass.TowardDegrees(later.X - state.X, later.Z - state.Z);
+        var speed = Math.Sqrt((later.X - state.X) * (later.X - state.X) + (later.Z - state.Z) * (later.Z - state.Z));
+        var kind = low.IsLow ? name ?? "low" : "high";
+        return $"{kind}: {Distance((state.X, state.Z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - state.X, pos.Z - state.Z):0}°, centre {Coordinates(api, state.X, state.Z)}, "
+            + $"{depth:0.0} hPa {(low.IsLow ? "deep" : "high")}, winds to {peak:0} m/s, warm core {state.TightMps:0} m/s, "
+            + $"heading {heading:0}° at {speed:0} blocks/h, born {now - low.BornHours:0} h ago, {low.DiesHours - now:0} h left";
     }
 
     private static string[] LayerNames => WeatherLayer.All.Select(layer => layer.Code).ToArray();
@@ -250,71 +258,114 @@ public static class SeaWeatherCommands
 
     private static IEnumerable<T> Limited<T>(IEnumerable<T> entries, int limit) => limit > 0 ? entries.Take(limit) : entries;
 
+    private static double NameRank(SeaWeatherSystem sea, string? code) =>
+        code == null ? sea.Config.Lows.Names[0].MinMps : sea.Config.Lows.Names.First(name => name.Code == code).MinMps;
+
+    private static (LowState State, double Hours, double Mps) Peak(SeaWeatherSystem sea, Low low)
+    {
+        var weather = sea.Model.Weather;
+        return low.Track.Select((state, step) => (state, hours: low.BornHours + step * low.StepHours,
+                mps: weather.Lows.PeakMps(low, state, Math.Abs(weather.Globe.Coriolis(state.Z)), weather.SeaShareAt(state.X, state.Z))))
+            .MaxBy(entry => entry.mps);
+    }
+
     private static string Forecast(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, string? code, double days, double range, int limit)
     {
         var now = sea.Clock.Hours;
-        var brewed = sea.Model.Weather.Storms.Brewed(code, pos.X, pos.Z, now, now + days * api.World.Calendar.HoursPerDay, range)
-            .OrderByDescending(storm => storm.PeakMps);
-        var storms = Limited(brewed, limit)
-            .Select(storm => (storm, peak: storm.BornHours + storm.LifetimeHours / 2))
-            .Select(entry => (entry.storm, entry.peak, roughest: Roughest(sea.Model, entry.storm, entry.peak)))
+        var least = NameRank(sea, code);
+        var storms = sea.Model.Weather.Lows.Born(pos.X, pos.Z, now, now + days * api.World.Calendar.HoursPerDay, range)
+            .Where(low => low.IsLow)
+            .Select(low => (low, peak: Peak(sea, low)))
+            .Where(entry => entry.peak.Mps >= least)
+            .OrderByDescending(entry => entry.peak.Mps);
+        var lines = Limited(storms, limit)
             .Select(entry =>
             {
-                var (storm, peak, roughest) = entry;
-                var centre = storm.CentreAt(peak);
-                var under = roughest is var (x, z, state)
+                var (low, peak) = entry;
+                var name = sea.Config.Lows.Names.Last(candidate => peak.Mps >= candidate.MinMps).Code;
+                var under = Roughest(sea.Model, low, peak.Hours) is var (x, z, state)
                     ? $"its roughest open sea Beaufort {state.Beaufort}, waves {state.WaveHeight:0.0} m, at {Coordinates(api, x, z)}"
                     : "no open sea under it";
-                return $"{storm.Code} of {storm.PeakMps:0} m/s, radius {storm.Radius:0}: peaks in {peak - now:0} h "
-                    + $"(born in {storm.BornHours - now:0} h, lives {storm.LifetimeHours:0} h) at {Coordinates(api, centre.X, centre.Z)}, "
-                    + $"{Distance(centre, pos):0} blocks away; {under}, water {sea.CurrentAt(centre.X, centre.Z).WaterCelsius:0} °C";
+                return $"{name} of {peak.Mps:0} m/s, warm core {peak.State.TightMps:0} m/s: peaks in {peak.Hours - now:0} h (born in {low.BornHours - now:0} h, lives {low.DiesHours - low.BornHours:0} h) "
+                    + $"at {Coordinates(api, peak.State.X, peak.State.Z)}, {Distance((peak.State.X, peak.State.Z), pos):0} blocks away; {under}, water {sea.CurrentAt(peak.State.X, peak.State.Z).WaterCelsius:0} °C";
             })
             .ToArray();
-        return storms.Length == 0
-            ? $"No {code ?? "storm"} is born within {range:0} blocks in the next {days:0} days"
-            : string.Join("\n", storms);
+        return lines.Length == 0 ? $"No {code ?? "storm"} is born within {range:0} blocks in the next {days:0} days" : string.Join("\n", lines);
     }
 
     private static string Passing(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, string? code, double days, double size, int limit)
     {
         var now = sea.Clock.Hours;
         var hoursPerDay = api.World.Calendar.HoursPerDay;
-        var survey = new StormSurvey(sea.Model.Weather.Storms.Passing(code, pos.X, pos.Z, size / 2, now, now + days * hoursPerDay), now, now + days * hoursPerDay);
+        var least = NameRank(sea, code);
+        var names = sea.Config.Lows.Names.Where(name => name.MinMps >= least).Select(name => name.Code).ToHashSet();
+        var half = size / 2;
+        (double X, double Z)[] corners = [(0, 0), (-half, -half), (half, -half), (-half, half), (half, half)];
+        var weather = sea.Model.Weather;
+        var survey = new StormSurvey(StormSurvey.Over(now, now + days * hoursPerDay, PassStepHours, hours => corners
+            .Select(corner => weather.StormsAt(pos.X + corner.X, pos.Z + corner.Z, hours))
+            .Where(storms => storms.StormCode != null && names.Contains(storms.StormCode))
+            .DefaultIfEmpty()
+            .MaxBy(storms => storms.Presence), stormCode => NameRank(sea, stormCode)), now, now + days * hoursPerDay);
         var types = string.Join(", ", survey.ByType.Select(type => $"{type.Count} {type.Code}"));
         var summary = $"{survey.Passes.Count} {code ?? "storm"}s over the {size:0}-block square at {Coordinates(api, pos.X, pos.Z)}, latitude {Latitude(api, pos.Z):0.0}°, in {days:0} days"
             + (survey.Passes.Count == 0 ? ", " : $" ({types}): one every {days / survey.Passes.Count:0.0} days, ")
             + $"a storm over it {survey.CoveredHours / survey.Hours:P0} of the time, the longest calm {survey.LongestCalmHours / hoursPerDay:0.0} days";
         var passes = Limited(survey.Passes, limit).Select(pass =>
-            $"{pass.Storm.Code} of {pass.Storm.PeakMps:0} m/s, radius {pass.Storm.Radius:0}: over it in {(pass.FromHours - now) / hoursPerDay:0.0} days for {pass.Hours:0.0} h, "
-            + $"at most {pass.Presence:P0} of its strength there");
+            $"{pass.Code}: over it in {(pass.FromHours - now) / hoursPerDay:0.0} days for {pass.Hours:0.0} h, at most {pass.Presence:P0} of a gale's wind there");
         return string.Join("\n", passes.Prepend(summary));
     }
 
-    private static string Stage(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, string code, double peak, double radius)
+    private static string Stage(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, string code, double peak, double radiusKm)
     {
-        var storms = sea.Model.Weather.Storms;
+        var lows = sea.Model.Weather.Lows;
         if (code == "clear")
         {
-            storms.Unstage();
+            lows.Unstage();
             sea.Model.Forget();
             return "Staged storms removed";
         }
 
-        var storm = storms.Stage(code, pos.X, pos.Z, sea.Clock.Hours, double.IsNaN(peak) ? null : peak, double.IsNaN(radius) ? null : radius);
+        var config = sea.Config.Lows;
+        var wanted = double.IsNaN(peak) ? config.Names.First(name => name.Code == code).MinMps + 5 : peak;
+        var now = sea.Clock.Hours;
+        var weather = sea.Model.Weather;
+        var (coriolis, share) = (Math.Abs(weather.Globe.Coriolis(pos.Z)), weather.SeaShareAt(pos.X, pos.Z));
+        var hurricane = code == "hurricane";
+        var broadKm = !hurricane && !double.IsNaN(radiusKm) ? radiusKm : (config.WavelengthKm.Min + config.WavelengthKm.Max) / 2 / (4 * Math.PI);
+        var tightKm = hurricane && !double.IsNaN(radiusKm) ? radiusKm : (config.TightRadiusKm.Min + config.TightRadiusKm.Max) / 2;
+        double Reached(double strength)
+        {
+            var probe = lows.Stage(pos.X, pos.Z, now, hurricane ? 0 : strength, broadKm, hurricane ? strength : 0, tightKm, true);
+            var reached = lows.PeakMps(probe, probe.Track[0], coriolis, share);
+            lows.Unstage(probe);
+            return reached;
+        }
+        double low = 0, high = hurricane ? 150 : 20000;
+        for (var i = 0; i < 40; i++)
+        {
+            var middle = (low + high) / 2;
+            if (Reached(middle) < wanted) low = middle;
+            else high = middle;
+        }
+        var staged = lows.Stage(pos.X, pos.Z, now, hurricane ? 0 : high, broadKm, hurricane ? high : 0, tightKm, true);
         sea.Model.Forget();
-        return $"Staged {Describe(api, storm, storm.CentreAt(sea.Clock.Hours), pos, sea.Clock.Hours)}";
+        return $"Staged {Describe(sea, api, staged, pos, now)}";
     }
 
-    private static (double X, double Z, SeaState State)? Roughest(ISeaModel model, Storm storm, double hours)
+    private static (double X, double Z, SeaState State)? Roughest(ISeaModel model, Low low, double hours)
     {
-        var (centreX, centreZ) = storm.CentreAt(hours);
+        var state = low.StateAt(hours);
+        var reach = Math.Max(low.BroadMetres, low.TightMetres * 4) / BlockMetresOf(model);
         return ForecastReaches
-            .SelectMany(reach => Enumerable.Range(0, ForecastBearings).Select(i => (reach, angle: i * 2 * Math.PI / ForecastBearings)))
-            .Select(probe => (X: centreX + Math.Sin(probe.angle) * probe.reach * storm.Radius, Z: centreZ + Math.Cos(probe.angle) * probe.reach * storm.Radius))
+            .SelectMany(share => Enumerable.Range(0, ForecastBearings).Select(i => (share, angle: i * 2 * Math.PI / ForecastBearings)))
+            .Select(probe => (X: state.X + Math.Sin(probe.angle) * probe.share * 3 * reach, Z: state.Z + Math.Cos(probe.angle) * probe.share * 3 * reach))
             .Where(point => model.IsSea(point.X, point.Z))
             .Select(point => ((double X, double Z, SeaState State)?)(point.X, point.Z, model.At(point.X, point.Z, hours)))
             .MaxBy(probe => probe!.Value.State.WaveHeight);
     }
+
+    private static double BlockMetresOf(ISeaModel model) => model is SeaModel sea ? sea.Weather.Globe.BlockMetres : 200;
 
     private static string Currents(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
     {

@@ -15,7 +15,7 @@ public interface IAirSurface
 public readonly record struct AirSample(double WarmthCelsius, double Humidity);
 
 public class AirMass(AirConfig config, IAirSurface surface, Globe globe, int cellBlocks,
-    Func<double, double, double, (double X, double Z)> wind, Func<double, double, double, double> rising)
+    Func<double, double, double, (double X, double Z)> wind, Func<double, double, double, double> rising, Func<double, double, double, double> risingHere)
 {
     private const int CacheLimit = 16384;
     private const double SecondsPerHour = 3600;
@@ -35,7 +35,7 @@ public class AirMass(AirConfig config, IAirSurface surface, Globe globe, int cel
 
     public double RainMmPerHour(double x, double z, double hours)
     {
-        var up = rising(x, z, hours);
+        var up = risingHere(x, z, hours);
         return up > 0 ? config.AirDensity * up * At(x, z, hours).Humidity * SecondsPerHour : 0;
     }
 

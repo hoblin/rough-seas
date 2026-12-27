@@ -21,7 +21,9 @@ public class HurricaneTornadoes(ExtremeWeatherCompat compat, SeaWeatherSystem se
         compat.Log("a tornado in our hurricane near {0:F0} {1:F0}: {2}", pos.X, pos.Z, compat.Ew.SpawnTornadoNear(pos));
     }
 
-    private bool InHurricane(Vec3d pos) =>
-        sea.Model.StormsWithin(pos.X, pos.Z, 0).Any(storm =>
-            storm.Code == Config.StormCode && storm.InfluenceAt(pos.X, pos.Z, sea.Clock.Hours).Presence >= Config.MinPresence);
+    private bool InHurricane(Vec3d pos)
+    {
+        var storms = sea.Model.StormsAt(pos.X, pos.Z, sea.Clock.Hours);
+        return storms.StormCode == Config.StormCode && storms.Presence >= Config.MinPresence;
+    }
 }

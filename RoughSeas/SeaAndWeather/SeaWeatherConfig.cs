@@ -7,14 +7,11 @@ public class SeaWeatherConfig
     public BeaufortForce[] Beaufort = [];
     public double[] SeaBuildHours = [0];
     public double SeaSampleHours;
-    public PrevailingWind[] PrevailingWinds = [];
-    public BackgroundWindConfig Background = new();
     public ShowersConfig Showers = new();
     public AirConfig Air = new();
     public ThermalConfig Thermal = new();
     public LowsConfig Lows = new();
-    public StormTypeConfig[] Storms = [];
-    public StormShapeConfig Storm = new();
+    public BeltsConfig Belts = new();
     public VanillaConfig Vanilla = new();
     public CurrentsConfig Currents = new();
     public WavesConfig Waves = new();
@@ -33,6 +30,7 @@ public class AirConfig
     public double LandMixingKm;
     public double GustMps;
     public int DivergenceStepBlocks;
+    public int CoarseNodeBlocks;
     public double TraceRainMmPerHour;
     public double HeavyRainMmPerHour;
     public double InPlayDays;
@@ -64,6 +62,7 @@ public class LowsConfig
     public double FastestMps;
     public SurfaceWind Surface = new();
     public StormName[] Names = [];
+    public double WeatherEventPresence;
 }
 
 public class PotentialIntensity
@@ -72,8 +71,9 @@ public class PotentialIntensity
     public double RiseMps;
     public double PerCelsius;
     public double ReferenceCelsius;
+    public double WarmestCelsius;
 
-    public double At(double seaCelsius) => BaseMps + RiseMps * Math.Exp(PerCelsius * (seaCelsius - ReferenceCelsius));
+    public double At(double seaCelsius) => BaseMps + RiseMps * Math.Exp(PerCelsius * (Math.Min(seaCelsius, WarmestCelsius) - ReferenceCelsius));
 }
 
 public class SurfaceWind
@@ -89,6 +89,16 @@ public class StormName
     public string Code = "";
     public double MinMps;
     public string? WeatherEvent;
+}
+
+public class BeltsConfig
+{
+    public int SamplesAlongLatitude;
+    public double RowSearchBlocks;
+    public double TropopauseMetres;
+    public double SurfaceShareOfUpperWind;
+    public double WeakGradientEdgeDegrees;
+    public double SteeringMetres;
 }
 
 public class ThermalConfig
@@ -139,24 +149,6 @@ public class BeaufortForce
     public double MinMps;
 }
 
-public class PrevailingWind
-{
-    public double MaxLatitude;
-    public double NorthFromDegrees;
-    public double SouthFromDegrees;
-}
-
-public class BackgroundWindConfig
-{
-    public double LandMeanMps;
-    public double SeaMeanMps;
-    public double SeaRampBlocks;
-    public double SpreadFraction;
-    public double SpatialScale;
-    public double TimeScaleHours;
-    public double VeerDegrees;
-}
-
 public class ShowersConfig
 {
     public double SpatialScale;
@@ -166,39 +158,6 @@ public class ShowersConfig
     public double WettestRain;
 
     public double ShareAt(double rainfall) => Curve.At(RainShares, rainfall);
-}
-
-public class StormTypeConfig
-{
-    public string Code = "";
-    public double CellKm;
-    public double SlotHours;
-    public double BirthsPerMillionKm2PerDay;
-    public Window? Latitude;
-    public Window? Temperature;
-    public double RainfallExponent;
-    public double[] MonthlyWeight = [];
-    public ValueRange RadiusKm = new();
-    public Spread PeakMps = new();
-    public GradientStrength? StrengthByGradient;
-    public ValueRange LifetimeHours = new();
-    public ValueRange SpeedKmPerHour = new();
-    public bool Cyclonic;
-    public double EyeFraction;
-    public double RimFraction;
-    public double Rain;
-    public double OverLand;
-    public string? WeatherEvent;
-}
-
-public class StormShapeConfig
-{
-    public double GradientSpanKm;
-    public double RiseFraction;
-    public double FallFraction;
-    public double TrackSpreadDegrees;
-    public double InflowDegrees;
-    public double WeatherEventThreshold;
 }
 
 public class VanillaConfig
@@ -219,34 +178,3 @@ public class ValueRange
     public double Lerp(double t) => Min + (Max - Min) * t;
 }
 
-public class GradientStrength
-{
-    public double ReferenceCelsiusPer1000Km;
-    public double Exponent;
-}
-
-public class Spread
-{
-    public double Mean;
-    public double Deviation;
-    public double Min;
-    public double Max;
-
-    public double Draw(double first, double second) =>
-        Math.Clamp(Mean + Deviation * Math.Sqrt(-2 * Math.Log(1 - first)) * Math.Cos(2 * Math.PI * second), Min, Max);
-}
-
-public class Window
-{
-    public double Min;
-    public double Optimum;
-    public double Max;
-
-    public double Weight(double value)
-    {
-        if (value <= Min || value >= Max) return 0;
-        return value < Optimum
-            ? (value - Min) / (Optimum - Min)
-            : (Max - value) / (Max - Optimum);
-    }
-}

@@ -30,12 +30,13 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
         return (wind.X / ratio, wind.Z / ratio);
     }
 
-    public (double X, double Z) Background(double x, double z, double hours)
+    public (double X, double Z) Background(double x, double z, double hours) => Background(x, z, hours, seaShare(x, z));
+
+    public (double X, double Z) Background(double x, double z, double hours, double share)
     {
         var step = globe.Metres(2 * GradientStepBlocks) * airDensity;
         var pushX = -(background(x + GradientStepBlocks, z, hours) - background(x - GradientStepBlocks, z, hours)) / step;
         var pushZ = -(background(x, z + GradientStepBlocks, hours) - background(x, z - GradientStepBlocks, hours)) / step;
-        var share = seaShare(x, z);
         var inflow = Inflow(share);
         var friction = 2 * Globe.RotationPerSecond * Math.Sin(ReferenceDegrees * GameMath.DEG2RAD_DOUBLE) * Math.Tan(inflow);
         var coriolis = globe.Coriolis(z);

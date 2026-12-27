@@ -23,13 +23,15 @@ public class StormEvents(SeaWeatherSystem sea, ICoreServerAPI sapi)
         var stormiest = SeaModel.SamplesOf(sim.regionX, sim.regionZ, sapi.WorldManager.RegionSize)
             .Select(at => (at, storms: model.StormsAt(at.X, at.Z, sea.Clock.Hours)))
             .MaxBy(sample => sample.storms.Presence);
-        var stormEvent = stormiest.storms.Presence >= sea.Config.Storm.WeatherEventThreshold ? stormiest.storms.Storm?.Type.WeatherEvent : null;
+        var stormEvent = stormiest.storms.Presence >= sea.Config.Lows.WeatherEventPresence
+            ? sea.Config.Lows.Names.FirstOrDefault(name => name.Code == stormiest.storms.StormCode)?.WeatherEvent
+            : null;
         if (stormEvent != null && Allows(sim, stormEvent, stormiest.at))
         {
             if (sim.CurWeatherEvent?.config.Code != stormEvent)
             {
                 sea.Log("region {0} {1}: {2} for a {3} at {4:F0}% presence", sim.regionX, sim.regionZ, stormEvent,
-                    stormiest.storms.Storm!.Code, stormiest.storms.Presence * 100);
+                    stormiest.storms.StormCode, stormiest.storms.Presence * 100);
                 sim.SetWeatherEvent(stormEvent, true);
             }
             foreach (var weatherEvent in sim.WeatherEvents) weatherEvent.AllowStop = weatherEvent != sim.CurWeatherEvent;

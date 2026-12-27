@@ -24,6 +24,7 @@ public class Lows
     private readonly ISurroundings around;
     private readonly Func<double, double, double, (double X, double Z)> steering;
     private readonly Func<double, double, double> seaShare;
+    private readonly Func<double, double, double, double> ascent;
     private readonly double airDensity;
     private readonly ConcurrentDictionary<(int X, int Z, long Slot), Low?> born = new(Environment.ProcessorCount, 0);
     private readonly ConcurrentDictionary<(int X, int Z, long Hour), Low[]> nearTile = new(Environment.ProcessorCount, 0);
@@ -31,8 +32,9 @@ public class Lows
     private Low[] staged = [];
 
     public Lows(LowsConfig config, long seed, Globe globe, ISurroundings around, Func<double, double, double, (double X, double Z)> steering,
-        Func<double, double, double> seaShare, double airDensity)
+        Func<double, double, double> seaShare, Func<double, double, double, double> ascent, double airDensity)
     {
+        this.ascent = ascent;
         this.config = config;
         this.seed = seed;
         this.globe = globe;
@@ -130,6 +132,12 @@ public class Lows
         staged = [.. staged, low];
         Forget();
         return low;
+    }
+
+    public void Unstage(Low low)
+    {
+        staged = staged.Where(other => !ReferenceEquals(other, low)).ToArray();
+        Forget();
     }
 
     public void Unstage()
@@ -240,13 +248,13 @@ public class Lows
             var broadWind = shape with { TightPascals = 0 };
             var broadMps = broadWind.GradientWind(broadMetres, coriolis, airDensity);
 
-            var growth = Eady(here.GradientCelsiusPerMetre, kelvin, coriolis, wavelengthMetres);
+            var growth = Eady.GrowthPerSecond(here.GradientCelsiusPerMetre, kelvin, coriolis, wavelengthMetres, config.BuoyancyFrequency, config.TropopauseMetres);
             var saturated = coriolis > 0 ? Gravity * here.GradientCelsiusPerMetre * config.TropopauseMetres / (coriolis * kelvin) : 0;
             var geostrophic = coriolis > 0 ? broad / broadMetres / (airDensity * coriolis) : double.PositiveInfinity;
-            var room = saturated > 0 ? Math.Max(0, 1 - geostrophic / saturated) : 0;
+            var room = saturated > 0 ? Math.Max(0, 1 - geostrophic * geostrophic / (8 * Math.PI * saturated * saturated)) : 0;
             broad *= Math.Exp((growth * room - drag * broadMps / config.TropopauseMetres) * seconds);
 
-            if (isLow && here.SeaShare >= 0.5 && here.SeaCelsius >= config.GenesisCelsius)
+            if (isLow && here.SeaShare >= 0.5 && here.SeaCelsius >= config.GenesisCelsius && (tightMps > 0 || ascent(x, z, hours) > 0))
             {
                 var potential = config.PotentialIntensity.At(here.SeaCelsius);
                 var core = tightMps + broadMps;
@@ -279,11 +287,4 @@ public class Lows
         return speed > config.FastestMps ? (driftX * config.FastestMps / speed, driftZ * config.FastestMps / speed) : (driftX, driftZ);
     }
 
-    private double Eady(double gradient, double kelvin, double coriolis, double wavelength)
-    {
-        if (coriolis <= 0 || gradient <= 0) return 0;
-        var half = 2 * Math.PI / wavelength * config.BuoyancyFrequency * config.TropopauseMetres / coriolis / 2;
-        var unstable = (1 / Math.Tanh(half) - half) * (half - Math.Tanh(half));
-        return unstable > 0 ? Gravity * gradient / (config.BuoyancyFrequency * kelvin) * Math.Sqrt(unstable) : 0;
-    }
 }

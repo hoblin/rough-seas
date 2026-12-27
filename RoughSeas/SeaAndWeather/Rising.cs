@@ -3,13 +3,13 @@ using RoughSeas.Climate;
 
 namespace RoughSeas.SeaAndWeather;
 
-public class Rising(AirConfig config, StaticMap map, Globe globe, Func<double, double, double, (double X, double Z)> boundaryLayerWind)
+public class Rising(AirConfig config, StaticMap map, Globe globe, Func<double, double, double, (double X, double Z)> boundaryLayerWind, int stepBlocks)
 {
     public double MetresPerSecond(double x, double z, double hours) => Converging(x, z, hours) + Lifted(x, z, hours);
 
     public double Converging(double x, double z, double hours)
     {
-        var step = config.DivergenceStepBlocks;
+        var step = stepBlocks;
         var (eastX, _) = boundaryLayerWind(x + step, z, hours);
         var (westX, _) = boundaryLayerWind(x - step, z, hours);
         var (_, southZ) = boundaryLayerWind(x, z + step, hours);

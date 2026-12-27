@@ -14,13 +14,13 @@ public class LowsTests
 
     private sealed class Even(double gradientPer1000Km, double celsius, double seaShare, double seaCelsius) : ISurroundings
     {
-        public Around At(double x, double z, double hours) => new(gradientPer1000Km / 1e6, celsius, seaShare, seaCelsius);
+        public Around At(double x, double z, double hours) => new(gradientPer1000Km / 1e6, 0, celsius, seaShare, seaCelsius);
 
         public void Forget() { }
     }
 
     private static Lows Field(double latitude, ISurroundings around, double eastMps = 0) =>
-        new(Fixtures.Config().Lows, 1234, new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres), around, (_, _, _) => (eastMps, 0), (_, _) => 1, 1.225);
+        new(Fixtures.Config().Lows, 1234, new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres), around, (_, _, _) => (eastMps, 0), (_, _) => 1, (_, _, _) => 0.01, 1.225);
 
     private static Low Live(Lows lows, bool isLow = true) => lows.Live((0, 0, 0), isLow, 0, 0, 0, Wavelength, EyewallMetres, SeedPascals);
 
@@ -30,7 +30,7 @@ public class LowsTests
     public void DeepensOnASharpContrastOfWarmAndColdAir()
     {
         var low = Live(Field(Midlatitude, new Even(gradientPer1000Km: 12, celsius: 5, seaShare: 1, seaCelsius: 8)));
-        Assert.InRange(Deepest(low).BroadPascals, 1200, 4000);
+        Assert.Equal(69, Deepest(low).BroadPascals / 100, 0);
     }
 
     [Fact]
@@ -62,12 +62,18 @@ public class LowsTests
     }
 
     [Fact]
-    public void KeepsAHighsWindGentle()
+    public void RaisesAHighOnTheSameContrast()
     {
-        var lows = Field(Midlatitude, new Even(gradientPer1000Km: 12, celsius: 5, seaShare: 1, seaCelsius: 8));
-        var high = Live(lows, isLow: false);
-        var deepest = Deepest(high);
-        Assert.InRange(lows.PeakMps(high, deepest, 1e-4, 1), 0, 12);
+        var high = Live(Field(Midlatitude, new Even(gradientPer1000Km: 12, celsius: 5, seaShare: 1, seaCelsius: 8)), isLow: false);
+        Assert.Equal(76, Deepest(high).BroadPascals / 100, 0);
+    }
+
+    [Fact]
+    public void BuildsNoWarmCoreUnderSinkingAir()
+    {
+        var lows = new Lows(Fixtures.Config().Lows, 1234, new Globe(z => Tropics - z * 1e-9, Fixtures.BlockMetres),
+            new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29), (_, _, _) => (0, 0), (_, _) => 1, (_, _, _) => -0.01, 1.225);
+        Assert.Equal(0, Live(lows).Track.Max(state => state.TightMps));
     }
 
     [Fact]
