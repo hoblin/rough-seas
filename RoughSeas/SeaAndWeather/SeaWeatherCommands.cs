@@ -139,7 +139,7 @@ public static class SeaWeatherCommands
                 })
             .EndSubCommand()
             .BeginSubCommand("draw")
-                .WithDescription("Draws the weather round a place as a picture, a pixel square for each climate cell, or finer for the showers, some hours from now; radius 0 is the layer's own: " + LayerCodes)
+                .WithDescription("Draws the weather round a place as a picture, a pixel square for each climate cell, or finer for the showers and lightning, some hours from now; radius 0 is the layer's own: " + LayerCodes)
                 .WithArgs(sapi.ChatCommands.Parsers.Word("layer", LayerNames),
                     sapi.ChatCommands.Parsers.OptionalDouble("hours", 0),
                     sapi.ChatCommands.Parsers.OptionalInt("radius", 0),
@@ -251,7 +251,7 @@ public static class SeaWeatherCommands
             var (x, z) = cell.At(now);
             var stage = now < cell.RainHours ? "growing" : now < cell.CutHours ? "mature" : "raining out";
             return $"{storm.Name(config)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
-                + $"cell {Array.IndexOf(storm.Cells, cell) + 1} of {storm.Cells.Length}, {stage}, top {cell.TopMetres / 1000:0.0} km, {cell.RadiusMetres / 1000:0.0} km across its rain, "
+                + $"cell {Array.IndexOf(storm.Cells, cell) + 1} of {storm.Cells.Length}, {stage}, top {cell.TopMetres / 1000:0.0} km, {2 * cell.RadiusMetres / 1000:0.0} km across its rain, "
                 + $"rain {cell.PeakMmPerHour:0} mm/h, gust front {cell.GustFrontMps(now):0.0} m/s at {cell.GustFrontMetres(now) / 1000:0.0} km, {cell.FlashesPerMinute:0.00} strikes a minute, "
                 + $"heading {Compass.TowardDegrees(cell.VelocityX, cell.VelocityZ):0}° at {Math.Sqrt(cell.VelocityX * cell.VelocityX + cell.VelocityZ * cell.VelocityZ):0} blocks/h, "
                 + $"born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";

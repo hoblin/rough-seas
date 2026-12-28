@@ -42,7 +42,7 @@ public sealed record ConvectiveCell(
 
     public bool IsAlive(double hours) => hours >= StartHours && hours < EndHours;
 
-    /// <summary>The share of its rain, lightning and downburst that falls at a distance from its middle, a Gaussian over its own radius.</summary>
+    /// <summary>The share of its rain and lightning that falls at a distance from its middle, a Gaussian over its own radius.</summary>
     public double Footprint(double metres) => Math.Exp(-metres * metres / (RadiusMetres * RadiusMetres));
 
     /// <summary>How much of its rain, and the downburst its rain drives, still falls: all of it while mature, dying away as it rains out (Byers and Braham's dissipating stage).</summary>
@@ -66,6 +66,11 @@ public sealed record ConvectiveCell(
 
     /// <summary>The fastest its outflow blows, as its gust front leaves its rain.</summary>
     public double StrongestGustMps => GustConstant > 0 ? GustConstant / Math.Cbrt(RadiusMetres) : 0;
+
+    /// <summary>The ground strikes it is expected to bring over its life.</summary>
+    public double Strikes => FlashesPerMinute * (CutHours - RainHours) * 60;
+
+    public double FuelArea => Math.PI * FuelMetres * FuelMetres;
 
     /// <summary>How much colder its outflow makes the air at a place: none ahead of its gust front, growing to all of its chill over its own radius behind it.</summary>
     public double Cooling(double metres, double hours) =>
@@ -91,8 +96,8 @@ public sealed record ConvectiveStorm((int X, int Z, long Slot) Key, double BornH
 
     public double WettestMmPerHour => Cells.Max(cell => cell.PeakMmPerHour);
 
-    public bool Thunders => Cells.Any(cell => cell.FlashesPerMinute > 0);
+    public bool Thunders => Cells.Sum(cell => cell.Strikes) >= 1;
 
-    /// <summary>The name a player knows it by, from what it grew into: a thunderstorm if it strikes, a squall if its gust front raises the wind as a squall does (WMO), else a shower.</summary>
+    /// <summary>The name a player knows it by, from what it grew into: a thunderstorm if it is expected to strike, a squall if its gust front raises the wind as a squall does (WMO), else a shower.</summary>
     public string Name(ConvectionConfig config) => Thunders ? "thunderstorm" : StrongestGustMps >= config.SquallRiseMps ? "squall" : "shower";
 }

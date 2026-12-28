@@ -61,10 +61,10 @@ public class AirMassTests
     }
 
     [Fact]
-    public void TakesUpMoistureOverTheSea()
+    public void TakesUpMoistureOverTheSeaAsFastAsItsTopDriesIt()
     {
         var air = Air(new OpenWater(water: 20, usualAir: 20), eastMps: 10);
-        Assert.Equal(0.01448, air.At(0, 0, Now).Humidity, 4);
+        Assert.Equal(0.0115, air.At(0, 0, Now).Humidity, 4);
     }
 
     [Fact]

@@ -54,18 +54,18 @@ A high brings the opposite: light winds and quiet days, the time to make a long 
 
 ## Showers, thunderstorms and squalls
 
-Showers, thunderstorms and squalls are small storms, a few kilometres across, that grow inside the weather the lows and highs bring. Each lives about an hour, though one can set off another beside it, and a chain of them can last for hours. They are the same everywhere for everyone: two players side by side see the same storm.
+Showers, thunderstorms and squalls are small storms, about ten kilometres across, that grow inside the weather the lows and highs bring. Each lives about an hour, though one can set off another beside it, and a chain of them can last for hours. They are the same everywhere for everyone: two players side by side see the same storm.
 
 A small storm grows where warm, moist air near the ground can rise through the air above it:
 
-- **Warm wet land on a summer afternoon** brings the most. The sun heats the ground through the morning, and from noon the storms tower up, thickest over forest and wet ground and rare over dry plains. They die away in the evening.
+- **Warm land on a summer afternoon** brings the most. The sun heats the ground through the morning, and from noon the storms tower up wherever the air near the ground is warm and moist; dry air raises few. They die away in the evening.
 - **Rising air** sets them off at any hour: ahead of a low, where the winds meet and on windward slopes.
 - **Cold air over warm sea** raises showers on the water.
 - **A high** brings none. Its air sinks and holds every storm down, however muggy the day.
 
 A small storm moves with the wind a few kilometres up, so it comes from upwind. Its name comes from what it grew into:
 
-- **A thunderstorm** strikes [lightning](Lightning): its cloud towers high enough to freeze. Over land it strikes about five times as often as over the sea.
+- **A thunderstorm** strikes [lightning](Lightning): its cloud towers high enough to freeze, and strikes at least once. Over land it strikes about five times as often as over the sea.
 - **A squall** is a storm whose gust front raises the wind by 8 m/s or more without lightning.
 - **A shower** only rains.
 
@@ -77,7 +77,7 @@ A thunderstorm brings a squall of its own too. Its rain drags cold air down, and
 
 ### Reading a small storm
 
-- A dark tower stands under clear sky beside it, and it comes on the wind.
+- A dark rain cloud stands with clear sky beside it, and it comes on the wind.
 - First the gust front hits: the wind jumps and swings round toward you from the storm, and the treetops bend.
 - The air turns cold, then the rain pours down, heavier than any low's.
 - After a quarter of an hour the rain eases and the wind settles back.

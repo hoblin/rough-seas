@@ -31,6 +31,8 @@ public class AirConfig
     public double SeaTransfer;
     public double LandMixingKm;
     public double GustMps;
+    public double EntrainmentMps;
+    public double FreeAirMoistureShare;
     public int DivergenceStepBlocks;
     public int CoarseNodeBlocks;
     public double TraceRainMmPerHour;

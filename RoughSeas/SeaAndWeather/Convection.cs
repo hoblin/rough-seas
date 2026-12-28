@@ -41,6 +41,8 @@ public class ConvectionConfig
     public FlashLaw Lightning = new();
     public double SquallRiseMps;
     public double SeedKm;
+    public double CalmShearMps;
+    public double WarmestCelsius;
     public double SlotHours;
     public double LongestLifeHours;
     public double FastestMps;

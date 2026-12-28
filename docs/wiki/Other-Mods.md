@@ -69,7 +69,7 @@ Extreme Weathers caps every wind at 1.05, which is below the 1.3 its own hurrica
 Sandstorms, heat waves and cold snaps still roll as Extreme Weathers decides. They act through levers the game itself has, and Rough Seas answers them as vanilla would:
 
 - A sandstorm dries the world, our storms included: no rain falls under one.
-- A heat wave or a cold snap shifts the temperature our lows read. A cold snap can silence a gale's thunder and [lightning](Lightning), since both need warm air. Showers and thunderstorms grow on the air's own temperature and the day's heating, which neither moves.
+- A heat wave or a cold snap shifts the temperature our lows read. A cold snap can silence a gale's thunder and a thunderstorm's [lightning](Lightning), since both need warm air. The showers and thunderstorms themselves grow on the air's own temperature and the day's warming, which neither moves.
 
 Extreme Weathers' own weather patterns and events (`supercell`, `torrential`, `zephyr` and the rest) join the game's rotation as usual and play [by their own conditions](Weather-Events#they-fire-by-their-own-conditions).
 

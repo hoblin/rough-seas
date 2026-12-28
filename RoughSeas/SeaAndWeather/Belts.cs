@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
+using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
 
@@ -24,6 +25,10 @@ public class Belts(BeltsConfig config, LowsConfig lows, BoundaryLayer layer, Zon
     public double ShearMps(double degrees, double hours) => Row(Day(hours, degrees >= 0).ShearMps, degrees);
 
     public double HadleyDegrees(double degrees, double hours) => Day(hours, degrees >= 0).HadleyDegrees;
+
+    /// <summary>How far a latitude lies inside the Hadley cell, where the free troposphere holds almost no temperature gradient: 1 inside, 0 outside, blended over its edge.</summary>
+    public double Tropics(double degrees, double hours) =>
+        1 - GameMath.SmoothStep(Math.Clamp((Math.Abs(degrees) - HadleyDegrees(degrees, hours)) / config.WeakGradientEdgeDegrees, 0, 1));
 
     public void Forget() => days.Clear();
 

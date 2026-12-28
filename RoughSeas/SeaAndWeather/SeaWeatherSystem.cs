@@ -133,13 +133,18 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         Log("world settings: {0}", string.Join(", ", Mechanic.All.Select(mechanic => $"{mechanic} {(mechanic.On(config) ? "on" : "off")}")));
     }
 
+    private int PolarEquatorBlocks => api.World.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
+
+    /// <summary>The real distance a block across the world stands for: the real pole-to-equator distance over the world's.</summary>
+    public double BlockMetres => Config.Waves.RealPolarEquatorMetres / PolarEquatorBlocks;
+
     private SeaModel CreateModel(ICoreServerAPI sapi)
     {
         var world = sapi.World;
         var calendar = world.Calendar;
         var basins = new OceanBasins(climate.Ocean, climate.Calibration, Config.Currents);
-        var polarEquator = world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
-        var blockMetres = Config.Waves.RealPolarEquatorMetres / polarEquator;
+        var polarEquator = PolarEquatorBlocks;
+        var blockMetres = BlockMetres;
         var worldClimate = climate.WorldClimate;
         var weather = new SeaWeatherModel(
             world.Seed,

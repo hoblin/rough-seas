@@ -33,7 +33,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
         public override (double X, double Z)? Arrow(SeaWeatherModel model, double x, double z, double hours)
         {
-            var wind = model.Wind(x, z, hours);
+            var wind = model.LargeWind(x, z, hours);
             return (wind.X, wind.Z);
         }
 
@@ -49,11 +49,11 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
     private class Wind() : WeatherLayer("wind", "m/s", 0, 35)
     {
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Wind(x, z, hours).Speed;
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.LargeWind(x, z, hours).Speed;
 
         public override (double X, double Z)? Arrow(SeaWeatherModel model, double x, double z, double hours)
         {
-            var wind = model.Wind(x, z, hours);
+            var wind = model.LargeWind(x, z, hours);
             return (wind.X, wind.Z);
         }
 
@@ -62,14 +62,14 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
     private class Warmth() : WeatherLayer("warmth", "°C the wind brings", -20, 20)
     {
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.AirWarmth(x, z, hours);
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Air.At(x, z, hours).WarmthCelsius;
 
         public override SKColor Colour(double value) => ThermalRamp(Math.Clamp((value - Low) / (High - Low), 0, 1));
     }
 
     private class Rain() : WeatherLayer("rain", "mm/h", 0, 10)
     {
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.RainMmPerHour(x, z, hours);
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Air.RainMmPerHour(x, z, hours);
     }
 
     private class Humidity() : WeatherLayer("humidity", "g/kg", 0, 25)
@@ -107,7 +107,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
         public override int RadiusBlocks => 3000;
 
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Flashes(x, z, hours);
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Cells.At(x, z, hours).Flashes;
     }
 }
 

@@ -13,22 +13,24 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
     private const double WaterDensity = 1000;
     private const double MillimetresPerMetre = 1000;
     private const double MetresPerKm = 1000;
-    private const double CalmShearMps = 0.5;
 
     /// <summary>The farthest from its middle a cell's rain, gust front or chill reaches: the fuel area of the tallest cell the column allows, and three of its radii beyond.</summary>
     public double WidestReachMetres { get; } = Widest(config, air, convection.Column);
 
     private static double Widest(ConvectionConfig config, AirConfig air, Column column)
     {
-        const double warmestCelsius = 40;
         var radius = config.Column.TopMetres / config.AspectRatio / 2;
         var surface = air.SurfacePascals;
-        var spread = Math.Sqrt((surface - column.Pascals(surface, warmestCelsius, config.Column.TopMetres))
-                               / (surface - column.Pascals(surface, warmestCelsius, air.BoundaryLayerMetres)));
+        var spread = Math.Sqrt((surface - column.Pascals(surface, config.WarmestCelsius, config.Column.TopMetres))
+                               / (surface - column.Pascals(surface, config.WarmestCelsius, air.BoundaryLayerMetres)));
         return radius * spread + 3 * radius;
     }
 
-    /// <param name="renewal">The seed's draw: it grows only below the share of its slot the weather takes to rebuild what one storm uses up (convective quasi-equilibrium, Arakawa and Schubert 1974).</param>
+    /// <param name="renewal">
+    /// The seed's draw against how many storms its square hosts in its slot: as many as the weather rebuilds, within the
+    /// slot, the instability one storm takes from its own fuel area, for each fuel area the square holds (convective
+    /// quasi-equilibrium, Arakawa and Schubert 1974).
+    /// </param>
     public ConvectiveStorm? Live((int X, int Z, long Slot) key, double x, double z, double bornHours, double calmRadians, double renewal)
     {
         var cells = new List<ConvectiveCell>();
@@ -41,17 +43,19 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
             var set = food.Triggered || (cells.Count > 0 && food.Sounding.Deep && lifted >= food.Sounding.LfcMetres);
             if (!set) break;
             var cell = Cell(food, x, z, hours);
-            if (cells.Count == 0 && renewal >= food.RebuildKelvinPerHour * config.SlotHours / cell.StabilisesKelvin) break;
+            if (cells.Count == 0 && renewal >= food.RebuildKelvinPerHour * config.SlotHours / cell.StabilisesKelvin * SeedArea / cell.FuelArea) break;
             cells.Add(cell);
             lifted = cell.GustDepthMetres;
             var shear = Math.Sqrt(food.ShearX * food.ShearX + food.ShearZ * food.ShearZ);
-            var (towardX, towardZ) = shear > CalmShearMps ? (food.ShearX / shear, food.ShearZ / shear) : (Math.Cos(calmRadians), Math.Sin(calmRadians));
+            var (towardX, towardZ) = shear > config.CalmShearMps ? (food.ShearX / shear, food.ShearZ / shear) : (Math.Cos(calmRadians), Math.Sin(calmRadians));
             var (cutX, cutZ) = cell.At(cell.CutHours);
             var jump = globe.Blocks(cell.FuelMetres);
             (x, z, hours) = (cutX + towardX * jump, cutZ + towardZ * jump, cell.CutHours);
         }
         return cells.Count > 0 ? new ConvectiveStorm(key, bornHours, [.. cells]) : null;
     }
+
+    private double SeedArea => config.SeedKm * config.SeedKm * 1e6;
 
     public ConvectiveCell Cell(Food food, double x, double z, double hours)
     {
