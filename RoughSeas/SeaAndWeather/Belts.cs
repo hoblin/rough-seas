@@ -62,7 +62,7 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
         var strongest = Array.IndexOf(eddies, eddies.Max());
         var westerlies = eddies.Select((eddy, row) => eddies[strongest] > 0 ? config.SurfaceShareOfUpperWind * thermalWinds[row] * eddy / eddies[strongest] : 0).ToArray();
         var trades = Enumerable.Range(0, Rows).Select(row => Trade(row * RowDegrees, hadley)).ToArray();
-        var tradeStrength = Balance(westerlies, trades);
+        var tradeStrength = Balance(westerlies, trades, AlongIsobars);
         var free = westerlies.Zip(trades, (w, t) => w - tradeStrength * t).ToArray();
 
         var pascals = new double[Rows];
@@ -81,7 +81,7 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
             weights += weight;
         }
         var shear = Shear(thermalWinds, free, hadley);
-        return (new Belt(pascals, free.Select(wind => wind * lows.Surface.SeaRatio).ToArray(), shear, hadley), weighed / weights);
+        return (new Belt(pascals, free.Select((wind, row) => wind * AlongIsobars(row * RowDegrees)).ToArray(), shear, hadley), weighed / weights);
     }
 
     private double[] Shear(double[] thermalWinds, double[] free, double hadley)
@@ -108,7 +108,9 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
     private static double Trade(double degrees, double hadley) =>
         degrees < hadley ? Math.Sin(degrees * Math.PI / 180) * Math.Sin(Math.PI * degrees / hadley) : 0;
 
-    private static double Balance(double[] westerlies, double[] trades)
+    private double AlongIsobars(double degrees) => lows.Surface.AlongIsobars(1, 2 * Globe.RotationPerSecond * Math.Sin(degrees * Math.PI / 180));
+
+    private static double Balance(double[] westerlies, double[] trades, Func<double, double> surfaceShare)
     {
         double Torque(double strength)
         {
@@ -116,7 +118,7 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
             for (var step = 0; step <= TorqueSteps; step++)
             {
                 var degrees = 90.0 * step / TorqueSteps;
-                var wind = Row(westerlies, degrees) - strength * Row(trades, degrees);
+                var wind = surfaceShare(degrees) * (Row(westerlies, degrees) - strength * Row(trades, degrees));
                 var cos = Math.Cos(degrees * Math.PI / 180);
                 sum += Math.Abs(wind) * wind * cos * cos * (step is 0 or TorqueSteps ? 0.5 : 1);
             }

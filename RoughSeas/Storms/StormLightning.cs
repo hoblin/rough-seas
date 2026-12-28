@@ -42,7 +42,7 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
             if (pos == null || rolledNear.Any(rolled => rolled.HorizontalSquareDistanceTo(pos) < Config.RangeBlocks * Config.RangeBlocks)) continue;
 
             rolledNear.Add(pos);
-            var presence = sea.Map.StormPresence(pos.X, pos.Z);
+            var presence = sea.At(pos.X, pos.Z).StormPresence;
             if (presence < Config.MinPresence || !WarmEnough(pos.AsBlockPos)) continue;
 
             for (var strikes = Poisson(Config.StrikesPerMinute * seconds / 60 * presence, rand); strikes > 0; strikes--)
@@ -71,7 +71,7 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
             var distance = Math.Sqrt(rand.NextDouble()) * Config.RangeBlocks;
             var spotX = x + Math.Cos(angle) * distance;
             var spotZ = z + Math.Sin(angle) * distance;
-            if (sea.Map.StormPresence(spotX, spotZ) < Config.MinPresence) continue;
+            if (sea.At(spotX, spotZ).StormPresence < Config.MinPresence) continue;
 
             var ground = Math.Max(sapi.World.SeaLevel, sapi.World.BlockAccessor.GetRainMapHeightAt((int)spotX, (int)spotZ));
             return new Vec3d(spotX, ground, spotZ);

@@ -11,7 +11,6 @@ public readonly record struct PressureWind(double Pascals, double X, double Z, d
 public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<double, double, double, double> background, Func<double, double, double> seaShare,
     double airDensity)
 {
-    private const double ReferenceDegrees = 45;
     private const int NodeBlocks = 512;
     private readonly Lattice nodes = new(NodeBlocks, 1, true, (x, z, hours) =>
     {
@@ -105,7 +104,7 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
     private (double X, double Z) Balanced(double pushX, double pushZ, double z, double share)
     {
         var inflow = Inflow(share);
-        var friction = 2 * Globe.RotationPerSecond * Math.Sin(ReferenceDegrees * GameMath.DEG2RAD_DOUBLE) * Math.Tan(inflow);
+        var friction = config.Surface.FrictionPerSecond(share);
         var coriolis = globe.Coriolis(z);
         var scale = Ratio(share) / Math.Cos(inflow) / (friction * friction + coriolis * coriolis);
         return (scale * (friction * pushX - coriolis * pushZ), scale * (friction * pushZ + coriolis * pushX));
@@ -114,7 +113,7 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
     private (double X, double Z) Ekman(double windX, double windZ, double z, double share)
     {
         var drag = share * config.SeaDrag + (1 - share) * config.LandDrag;
-        var friction = 2 * Globe.RotationPerSecond * Math.Sin(ReferenceDegrees * GameMath.DEG2RAD_DOUBLE) * Math.Tan(Inflow(share));
+        var friction = config.Surface.FrictionPerSecond(share);
         var coriolis = globe.Coriolis(z);
         var turning = Math.Abs(coriolis) >= friction ? coriolis : (coriolis >= 0 ? friction : -friction);
         var scale = drag * Math.Sqrt(windX * windX + windZ * windZ) / turning;

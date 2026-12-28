@@ -141,6 +141,16 @@ public class SurfaceWind
     public double Ratio(double seaShare) => seaShare * SeaRatio + (1 - seaShare) * LandRatio;
 
     public double InflowRadians(double seaShare) => (seaShare * SeaInflowDegrees + (1 - seaShare) * LandInflowDegrees) * Math.PI / 180;
+
+    /// <summary>The ground's friction as a rate, from the inflow angle measured at 45°: f₄₅ tan α (Guldberg and Mohn).</summary>
+    public double FrictionPerSecond(double seaShare) => 2 * Globe.RotationPerSecond * Math.Sin(Math.PI / 4) * Math.Tan(InflowRadians(seaShare));
+
+    /// <summary>The share of the free wind that blows along the isobars at the surface where the turning is <paramref name="coriolis"/>.</summary>
+    public double AlongIsobars(double seaShare, double coriolis)
+    {
+        var friction = FrictionPerSecond(seaShare);
+        return Ratio(seaShare) / Math.Cos(InflowRadians(seaShare)) * coriolis * coriolis / (coriolis * coriolis + friction * friction);
+    }
 }
 
 public class StormName

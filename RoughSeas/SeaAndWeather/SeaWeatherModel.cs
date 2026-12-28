@@ -63,7 +63,7 @@ public class SeaWeatherModel
         coarse = new Lattice(config.Air.CoarseNodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
         {
             var wind = Pressure.At(x, z, hours);
-            return [wind.X, wind.Z, coarseRising.Converging(x, z, hours)];
+            return [wind.X, wind.Z, coarseRising.MetresPerSecond(x, z, hours) + Upglide!.MetresPerSecond(x, z, hours)];
         });
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
