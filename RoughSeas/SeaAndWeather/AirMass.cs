@@ -14,7 +14,7 @@ public interface IAirSurface
 
 public readonly record struct AirSample(double WarmthCelsius, double Humidity);
 
-public class AirMass(AirConfig config, IAirSurface surface, Globe globe, int cellBlocks,
+public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Globe globe, int cellBlocks,
     Func<double, double, double, (double X, double Z)> wind, Func<double, double, double, double> rising, Func<double, double, double, double> risingHere)
 {
     private const int CacheLimit = 16384;
@@ -72,7 +72,7 @@ public class AirMass(AirConfig config, IAirSurface surface, Globe globe, int cel
         var seconds = step * SecondsPerHour;
         var blocks = globe.Blocks(seconds);
         var (x, z, hours) = ((cellX + 0.5) * cellBlocks, (cellZ + 0.5) * cellBlocks, slot * step);
-        var usualHere = surface.UsualCelsius(x, z, hours);
+        var usualHere = here.UsualCelsius(x, z, hours);
         double air = 0, humidity = 0, airLeft = 1, humidityLeft = 1;
         for (var i = 0; i < config.MemoryHours / step && Math.Max(airLeft, humidityLeft) > config.ForgottenShare; i++)
         {

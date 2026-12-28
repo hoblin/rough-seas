@@ -23,7 +23,7 @@ public class HurricaneTornadoes(ExtremeWeatherCompat compat, SeaWeatherSystem se
 
     private bool InHurricane(Vec3d pos)
     {
-        var storms = sea.Model.StormsAt(pos.X, pos.Z, sea.Clock.Hours);
-        return storms.StormCode == Config.StormCode && storms.Presence >= Config.MinPresence;
+        var storms = sea.Map.At(pos.X, pos.Z);
+        return storms.StormCode == Config.StormCode && storms.StormPresence >= Config.MinPresence;
     }
 }

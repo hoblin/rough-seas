@@ -171,7 +171,6 @@
     "map": {
         "cellBlocks": 32,
         "updateSeconds": 5,
-        "staleSeconds": 60,
-        "tickBudgetMilliseconds": 8
+        "staleSeconds": 60
     }
 }

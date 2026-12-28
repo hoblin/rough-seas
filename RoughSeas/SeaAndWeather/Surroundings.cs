@@ -21,10 +21,22 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
 {
     private const int CacheLimit = 65536;
 
-    private readonly ConcurrentDictionary<(int X, int Z), ClimateCell> cells = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z), (double Celsius, double SeaShare)> cells = new(Environment.ProcessorCount, 0);
     private readonly ConcurrentDictionary<(int X, int Z, long Day), double> temperatures = new(Environment.ProcessorCount, 0);
+    private Lattice? lattice;
 
     public Around At(double x, double z, double hours)
+    {
+        lattice ??= new Lattice(config.NodeBlocks, hoursPerDay, false, (atX, atZ, atHours) =>
+        {
+            var read = Read(atX, atZ, atHours);
+            return [read.GradientX, read.GradientZ, read.Celsius, read.SeaShare, read.SeaCelsius];
+        });
+        var values = lattice.At(x, z, hours);
+        return new Around(values[0], values[1], values[2], values[3], values[4]);
+    }
+
+    private Around Read(double x, double z, double hours)
     {
         var day = (long)Math.Floor(hours / hoursPerDay);
         var span = globe.Blocks(config.GradientSpanKm * 1000);
@@ -41,6 +53,7 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
     {
         cells.Clear();
         temperatures.Clear();
+        lattice?.Forget();
     }
 
     private double Temperature(double x, double z, long day)
@@ -67,16 +80,17 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
         return seasonalCelsius(x, z, day * hoursPerDay);
     }
 
-    private ClimateCell Node(double x, double z)
+    private (double Celsius, double SeaShare) Node(double x, double z)
     {
         var key = ((int)Math.Floor(x / config.NodeBlocks), (int)Math.Floor(z / config.NodeBlocks));
         return cells.GetOrAdd(key, static (node, around) => around.ReadCell(node.X, node.Z), this);
     }
 
-    private ClimateCell ReadCell(int nodeX, int nodeZ)
+    private (double Celsius, double SeaShare) ReadCell(int nodeX, int nodeZ)
     {
         var (x, z) = Middle(nodeX, nodeZ);
-        return map.CellAt(x, z);
+        var (cellX, cellZ) = map.CellOf(x, z);
+        return map.Sea(cellX, cellZ);
     }
 
     private (double X, double Z) Middle(int nodeX, int nodeZ)

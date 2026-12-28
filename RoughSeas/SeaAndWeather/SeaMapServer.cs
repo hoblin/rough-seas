@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
+using System.Threading.Tasks;
+using RoughSeas.Logging;
 using Vintagestory.API.Server;
 using Vintagestory.API.Util;
 
@@ -14,12 +15,14 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
     internal static readonly (double X, double Z)[] CellSamples = [(0.5, 0.5), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)];
 
     private readonly Dictionary<(int X, int Z), DateTime> sent = [];
+    private Task<SeaMapSnapshot>? building;
     private IServerNetworkChannel channel = null!;
 
     private SeaMapConfig Config => sea.Config.Map;
 
     /// <summary>The map as the clients near it hold it, from the snapshots sent them.</summary>
-    public SeaMap Sent { get; } = new(sea.Config, sea.Clock, () => sapi.WorldManager.RegionSize, () => sapi.World.ElapsedMilliseconds / 1000.0);
+    public SeaMap Sent { get; } = new(sea.Config, sea.Clock, () => sapi.WorldManager.RegionSize, () => sapi.World.ElapsedMilliseconds / 1000.0,
+        () => sapi.World.Calendar?.HoursPerDay ?? 24);
 
     private SeaModel Model => sea.Model;
 
@@ -51,6 +54,11 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
     private SeaSample Cell(double x, double z)
     {
         var centre = Model.Sample(x + 0.5 * Config.CellBlocks, z + 0.5 * Config.CellBlocks);
+        if (centre.EverydayWaveHeight <= 0)
+        {
+            var (everydayHeight, everydayPeriod) = Model.EverydayWavesIn(x, z, Config.CellBlocks);
+            centre = centre with { EverydayWaveHeight = everydayHeight, EverydayWavePeriod = everydayPeriod };
+        }
         if (centre.WaveHeight > 0) return centre;
         var (height, period) = CellSamples.Skip(1)
             .Select(at => Model.WavesAt(x + at.X * Config.CellBlocks, z + at.Z * Config.CellBlocks))
@@ -65,21 +73,34 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
         var wanted = players.SelectMany(player => Around(player)).ToHashSet();
         foreach (var gone in sent.Keys.Where(region => !wanted.Contains(region)).ToArray()) sent.Remove(gone);
 
-        var due = DateTime.UtcNow - TimeSpan.FromSeconds(Config.UpdateSeconds);
-        var budget = Stopwatch.StartNew();
-        foreach (var region in wanted.Where(region => !sent.TryGetValue(region, out var at) || at < due).OrderBy(region => sent.GetValueOrDefault(region)))
+        if (building is { IsCompleted: true } done)
         {
-            if (budget.ElapsedMilliseconds > Config.TickBudgetMilliseconds) break;
-            var mapRegion = sapi.WorldManager.GetMapRegion(region.X, region.Z);
-            if (mapRegion == null) continue;
-            var snapshot = Snapshot(region.X, region.Z);
-            var data = SerializerUtil.Serialize(snapshot);
-            var near = players.Where(player => Around(player).Contains(region)).ToArray();
-            if (near.Length > 0) channel.SendPacket(snapshot, data, near);
-            Sent.Receive(snapshot);
-            mapRegion.SetModdata(SeaMapSnapshot.ModdataKey, data);
-            sent[region] = DateTime.UtcNow;
+            building = null;
+            if (done.IsFaulted) sea.Logs().Error(done.Exception!);
+            else Deliver(done.Result, players);
         }
+        if (building != null) return;
+
+        var due = DateTime.UtcNow - TimeSpan.FromSeconds(Config.UpdateSeconds);
+        var next = wanted.Where(region => !sent.TryGetValue(region, out var at) || at < due)
+            .Where(region => sapi.WorldManager.GetMapRegion(region.X, region.Z) != null)
+            .OrderBy(region => sent.GetValueOrDefault(region))
+            .Cast<(int X, int Z)?>()
+            .FirstOrDefault();
+        if (next is not { } region) return;
+        sent[region] = DateTime.UtcNow;
+        building = Task.Run(() => Snapshot(region.X, region.Z));
+    }
+
+    private void Deliver(SeaMapSnapshot snapshot, IServerPlayer[] players)
+    {
+        var region = (snapshot.RegionX, snapshot.RegionZ);
+        var data = SerializerUtil.Serialize(snapshot);
+        var near = players.Where(player => Around(player).Contains(region)).ToArray();
+        if (near.Length > 0) channel.SendPacket(snapshot, data, near);
+        Sent.Receive(snapshot);
+        sapi.WorldManager.GetMapRegion(snapshot.RegionX, snapshot.RegionZ)?.SetModdata(SeaMapSnapshot.ModdataKey, data);
+        sent[region] = DateTime.UtcNow;
     }
 
     private IEnumerable<(int X, int Z)> Around(IServerPlayer player)

@@ -86,7 +86,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     /// <summary>The model, on the server; a client reads the map the server sends instead.</summary>
     public SeaModel Model => model?.Value ?? throw new InvalidOperationException("The sea model runs on the server alone");
 
-    public ISeaSource Source => map ?? (ISeaSource)Model;
+    public ISeaSource Source => Map;
 
     /// <summary>The sea map as clients hold it, which they draw the sea from: on a client the one it reads, on the server the one it sends.</summary>
     public SeaMap Map => (SeaMap?)map ?? server?.Sent ?? throw new InvalidOperationException("The sea map exists once a side has started");
@@ -106,12 +106,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
 
     public SeaState At(double x, double z) => Source.At(x, z);
 
-    public double? AirWarmthAt(double x, double z, double totalDays)
-    {
-        if (api.World?.Calendar is not { } calendar || Math.Abs(totalDays - calendar.TotalDays) > Config.Air.InPlayDays) return null;
-        if (model != null) return model.Value.Weather.AirWarmth(x, z, totalDays * calendar.HoursPerDay);
-        return map != null && map.Covers(x, z) ? map.Sample(x, z).AirWarmth : null;
-    }
+    public double? AirWarmthAt(double x, double z, double totalDays) => Map.AirWarmth(x, z, totalDays);
 
     public double WindSpeedAt(double x, double z)
     {

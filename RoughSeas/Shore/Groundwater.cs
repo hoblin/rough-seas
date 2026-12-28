@@ -302,17 +302,14 @@ public sealed class Groundwater
 
     private IReadOnlyList<Sea> Offshore(int x, int z)
     {
-        var cell = sea.Config.Map.CellBlocks;
         var now = sea.Map.Sample(x + 0.5, z + 0.5);
-        var (height, period) = sea.Model.EverydayWavesIn(Math.Floor((double)x / cell) * cell, Math.Floor((double)z / cell) * cell, cell);
-        return [new Sea(now.WaveHeight, now.WavePeriod), new Sea(height, period)];
+        return [new Sea(now.WaveHeight, now.WavePeriod), new Sea(now.EverydayWaveHeight, now.EverydayWavePeriod)];
     }
 
     private IReadOnlyList<Sea> Inland(int x, int z)
     {
-        var (height, period) = sea.Model.WavesAt(x + 0.5, z + 0.5);
-        var (everydayHeight, everydayPeriod) = sea.Model.EverydayWavesAt(x + 0.5, z + 0.5);
-        return [new Sea(height, period), new Sea(everydayHeight, everydayPeriod)];
+        var now = sea.Map.Sample(x + 0.5, z + 0.5);
+        return [new Sea(now.WaveHeight, now.WavePeriod), new Sea(now.EverydayWaveHeight, now.EverydayWavePeriod)];
     }
 
     private void Write(Func<bool> spare)

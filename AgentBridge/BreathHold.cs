@@ -1,3 +1,5 @@
+using System.Linq;
+using Vintagestory.API.Common;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 
@@ -17,7 +19,7 @@ public sealed class BreathHold
         sapi.Event.RegisterGameTickListener(_ =>
         {
             if (Breathing) return;
-            foreach (var player in sapi.World.AllOnlinePlayers)
+            foreach (var player in sapi.World.AllOnlinePlayers.OfType<IServerPlayer>().Where(player => player.ConnectionState == EnumClientState.Playing))
             {
                 if (player.Entity?.GetBehavior<EntityBehaviorBreathe>() is { } lungs) lungs.Oxygen = lungs.MaxOxygen;
             }

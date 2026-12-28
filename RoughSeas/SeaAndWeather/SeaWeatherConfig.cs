@@ -128,7 +128,6 @@ public class SeaMapConfig
     public int CellBlocks;
     public double UpdateSeconds;
     public double StaleSeconds;
-    public double TickBudgetMilliseconds;
 }
 
 public class CurrentsConfig

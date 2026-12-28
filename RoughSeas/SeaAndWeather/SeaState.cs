@@ -35,7 +35,10 @@ public readonly record struct SeaSample(
     double CurrentZ,
     double WaterCelsius,
     double Depth = 0,
-    double AirWarmth = 0)
+    double AirWarmth = 0,
+    double StormRank = 0,
+    double EverydayWaveHeight = 0,
+    double EverydayWavePeriod = 0)
 {
     public double WindSpeed => Math.Sqrt(WindX * WindX + WindZ * WindZ);
 }

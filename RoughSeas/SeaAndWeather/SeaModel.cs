@@ -42,8 +42,9 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
         var wind = model.Wind(x, z, hours);
         var (height, period) = Waves(x, z, hours, wind);
         var current = model.Current(x, z, hours);
+        var everyday = EverydayWavesAt(x, z);
         return new SeaSample(wind.X, wind.Z, wind.Presence, model.RainCloudness(x, z, hours), height, period, current.X, current.Z, current.WaterCelsius, water.DepthHere(x, z),
-            model.AirWarmth(x, z, hours));
+            model.AirWarmth(x, z, hours), Array.FindIndex(sea.Config.Lows.Names, name => name.Code == wind.StormCode) + 1, everyday.Height, everyday.Period);
     }
 
     public SeaCurrent CurrentAt(double x, double z) => model.Current(x, z, Now);
@@ -119,7 +120,10 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     public float? RainCloudness(double x, double z, double totalDays)
     {
         using var _ = sea.Budget.Measure();
-        return (float)model.RainCloudness(x, z, totalDays * sapi.World.Calendar.HoursPerDay);
+        var hours = totalDays * sapi.World.Calendar.HoursPerDay;
+        return Math.Abs(hours - Now) <= sea.Config.Air.InPlayDays * sapi.World.Calendar.HoursPerDay
+            ? (float)model.RainCloudness(x, z, hours)
+            : (float)model.ShowerCloudness(x, z, hours);
     }
 
     /// <summary>

@@ -18,7 +18,10 @@ public class SeaWeatherModel
     private readonly OceanCurrents currents;
     private readonly Showers showers;
     private readonly Surroundings surroundings;
-    private readonly CoarseField coarse;
+    private readonly Lattice coarse;
+    private readonly CoarseSurface coarseSurface;
+    private readonly Lattice steering;
+    private readonly Lattice ascent;
     private readonly double[] lags;
     private readonly Func<double, double, double, double> waterCelsius;
     private readonly double hoursPerYear;
@@ -43,18 +46,27 @@ public class SeaWeatherModel
         Thermal = new ThermalPressure(config.Thermal, climateMap.Static, climateMap.Seasons, Globe, () => climateMap.SeasonOverride);
         surroundings = new Surroundings(config.Lows, climateMap.Static, climateMap.Seasons, Globe, hoursPerDay, freezingCelsius, seasonalCelsius,
             () => climateMap.SeasonOverride, YearRel);
-        Lows = new Lows(config.Lows, seed, Globe, surroundings, Steering, SeaShareAt, BackgroundRising, air);
+        steering = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
+        {
+            var (steerX, steerZ) = Steering(x, z, hours);
+            return [steerX, steerZ];
+        });
+        ascent = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) => [BackgroundRising(x, z, hours)]);
+        Lows = new Lows(config.Lows, seed, Globe, surroundings, (x, z, hours) => { var at = steering.At(x, z, hours); return (at[0], at[1]); },
+            SeaShareAt, (x, z, hours) => ascent.At(x, z, hours)[0], air);
         Pressure = new PressureField(config.Lows, Globe, Lows, BackgroundPascals, SeaShareAt, air);
         Rising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.DivergenceStepBlocks);
         var coarseRising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.CoarseNodeBlocks / 2);
-        coarse = new CoarseField(config.Air.CoarseNodeBlocks, config.Air.StepHours, (x, z, hours) =>
+        coarse = new Lattice(config.Air.CoarseNodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
         {
             var wind = Pressure.At(x, z, hours);
-            return new CoarseAir(wind.X, wind.Z, coarseRising.MetresPerSecond(x, z, hours));
+            return [wind.X, wind.Z, coarseRising.Converging(x, z, hours)];
         });
-        Air = new AirMass(config.Air, new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius), Globe, climateMap.Static.CellBlocks,
-            (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind.WindX, wind.WindZ); },
-            (x, z, hours) => coarse.At(x, z, hours).Rising, Rising.MetresPerSecond);
+        var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius);
+        coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
+        Air = new AirMass(config.Air, coarseSurface, surface, Globe, climateMap.Static.CellBlocks,
+            (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind[0], wind[1]); },
+            (x, z, hours) => coarse.At(x, z, hours)[2], Rising.MetresPerSecond);
     }
 
     public Globe Globe { get; }
@@ -87,7 +99,7 @@ public class SeaWeatherModel
     {
         var here = surroundings.At(x, z, hours);
         var share = here.SeaShare;
-        var (windX, windZ) = Pressure.Background(x, z, hours, share);
+        var (windX, windZ) = Pressure.CoarseBackground(x, z, hours, share, config.Lows.NodeBlocks / 2.0);
         var ratio = share * config.Lows.Surface.SeaRatio + (1 - share) * config.Lows.Surface.LandRatio;
         var (steerX, steerZ) = (windX / ratio, windZ / ratio);
         var degrees = Math.Abs(Globe.Degrees(z));
@@ -106,7 +118,7 @@ public class SeaWeatherModel
         {
             var share = surroundings.At(atX, atZ, hours).SeaShare;
             var ratio = share * config.Lows.Surface.SeaRatio + (1 - share) * config.Lows.Surface.LandRatio;
-            var (windX, windZ) = Pressure.Background(atX, atZ, hours, share);
+            var (windX, windZ) = Pressure.CoarseBackground(atX, atZ, hours, share, step);
             return (windX / ratio, windZ / ratio);
         }
         var divergence = (Flow(x + step, z).X - Flow(x - step, z).X + Flow(x, z + step).Z - Flow(x, z - step).Z) / Globe.Metres(2 * step);
@@ -130,7 +142,11 @@ public class SeaWeatherModel
         Belts.Forget();
         Thermal.Forget();
         Lows.Forget();
+        Pressure.Forget();
         coarse.Forget();
+        coarseSurface.Forget();
+        steering.Forget();
+        ascent.Forget();
         Air.Forget();
     }
 
@@ -165,7 +181,9 @@ public class SeaWeatherModel
     /// The rain here, on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain
     /// falls above 0.5, its rainfall the excess.
     /// </summary>
-    public double RainCloudness(double x, double z, double hours) => Math.Max(showers.CloudnessAt(x, z, hours), AirCloudness(x, z, hours));
+    public double RainCloudness(double x, double z, double hours) => Math.Max(ShowerCloudness(x, z, hours), AirCloudness(x, z, hours));
+
+    public double ShowerCloudness(double x, double z, double hours) => showers.CloudnessAt(x, z, hours);
 
     public static bool Rains(double cloudness) => cloudness > 0.5;
 
