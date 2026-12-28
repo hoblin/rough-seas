@@ -89,7 +89,7 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
     {
         var (x, z) = Middle(nodeX, nodeZ);
         var (cellX, cellZ) = map.CellOf(x, z);
-        return map.Sea(cellX, cellZ);
+        return map.CelsiusAndSeaShare(cellX, cellZ);
     }
 
     private (double X, double Z) Middle(int nodeX, int nodeZ)

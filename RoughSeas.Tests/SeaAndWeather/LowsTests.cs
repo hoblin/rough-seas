@@ -11,7 +11,7 @@ public class LowsTests
     private const double EyewallMetres = 40 * Kilo;
     private const double SeedPascals = 200;
     private const double Day = 24;
-    private static readonly double SeaRatio = Fixtures.Config().Lows.Surface.SeaRatio;
+    private static readonly double EyewallRatio = Fixtures.Config().Lows.WarmCore.EyewallRatio;
 
     private sealed class Even(double gradientPer1000Km, double celsius, double seaShare, double seaCelsius) : ISurroundings
     {
@@ -27,8 +27,9 @@ public class LowsTests
         public void Forget() { }
     }
 
-    private static Lows Field(double latitude, ISurroundings around, double eastMps = 0) =>
-        new(Fixtures.Config().Lows, 1234, new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres), around, (_, _, _) => (eastMps, 0), (_, _) => 1, (_, _, _) => 0.01, 1.225);
+    private static Lows Field(double latitude, ISurroundings around, double eastMps = 0, double ascentMps = 0.01, double shearMps = 0) =>
+        new(Fixtures.Config().Lows, 1234, new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres), around, (_, _, _) => (eastMps, 0), (_, _) => 1,
+            (_, _, _) => ascentMps, (_, _, _) => shearMps, 1.225);
 
     private static PressureSystem Live(Lows lows, bool isLow = true) => isLow
         ? lows.Live(lows.Seed<Low>((0, 0, 0), 0, Wavelength, EyewallMetres), 0, 0, Wavelength, SeedPascals)
@@ -78,15 +79,29 @@ public class LowsTests
     public void GrowsAWarmCoreToTheSeasPotentialIntensity()
     {
         var low = Live(Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29)));
-        Assert.Equal(74.6, low.Track.Max(state => state.TightMps) * SeaRatio, 1);
+        Assert.Equal(74.7, low.Track.Max(state => state.TightMps) * EyewallRatio, 1);
     }
 
     [Fact]
     public void IntensifiesAWarmCoreNoFasterThanTheFastestOnRecord()
     {
-        var low = Live(Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29)));
-        var fastest = low.Track.Zip(low.Track.Skip(1), (from, to) => (to.TightMps - from.TightMps) * SeaRatio / low.StepHours).Max();
+        var low = Live(Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29), shearMps: 5));
+        var fastest = low.Track.Zip(low.Track.Skip(1), (from, to) => (to.TightMps - from.TightMps) * EyewallRatio / low.StepHours).Max();
         Assert.InRange(fastest, 0.5, 2);
+    }
+
+    [Fact]
+    public void TearsAWarmCoreApartInStrongShear()
+    {
+        var low = Live(Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29), shearMps: 20));
+        Assert.True(low.Track.Max(state => state.TightMps) * EyewallRatio < Fixtures.Config().Lows.Names[^1].MinMps);
+    }
+
+    [Fact]
+    public void DeepensACoreAsMeasuredStormsOfItsWindAre()
+    {
+        var (pascals, _) = Fixtures.Config().Lows.Holland.Of(75 / EyewallRatio, 1.225);
+        Assert.Equal(114, pascals / 100, 0);
     }
 
     [Fact]
@@ -113,8 +128,7 @@ public class LowsTests
     [Fact]
     public void BuildsNoWarmCoreUnderSinkingAir()
     {
-        var lows = new Lows(Fixtures.Config().Lows, 1234, new Globe(z => Tropics - z * 1e-9, Fixtures.BlockMetres),
-            new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29), (_, _, _) => (0, 0), (_, _) => 1, (_, _, _) => -0.01, 1.225);
+        var lows = Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29), ascentMps: -0.01);
         Assert.Equal(0, Live(lows).Track.Max(state => state.TightMps));
     }
 

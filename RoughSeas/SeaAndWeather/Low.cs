@@ -10,14 +10,12 @@ public readonly record struct LowState(double X, double Z, double BroadPascals, 
 /// </summary>
 public abstract record PressureSystem
 {
-    private const double E = Math.E;
-
     public (int X, int Z, long Slot) Key { get; init; }
     public double BornHours { get; init; }
     public double StepHours { get; init; }
     public double BroadMetres { get; init; }
     public double TightMetres { get; init; }
-    public double Peakedness { get; init; }
+    public HollandProfile Holland { get; init; } = new();
     public LowState[] Track { get; init; } = [];
 
     /// <summary>+1 where the pressure falls to the centre and the wind turns with the planet's spin, −1 where it rises and turns against it.</summary>
@@ -54,10 +52,13 @@ public abstract record PressureSystem
 
     public VortexShape ShapeAt(double hours, double airDensity) => Shape(StateAt(hours), airDensity);
 
-    public VortexShape Shape(LowState state, double airDensity) =>
-        new(state.BroadPascals, BroadMetres, TightPascals(state.TightMps, airDensity), TightMetres, Peakedness, Sense);
+    public VortexShape Shape(LowState state, double airDensity)
+    {
+        var (tight, b) = Holland.Of(state.TightMps, airDensity);
+        return new(state.BroadPascals, BroadMetres, tight, TightMetres, b, Sense);
+    }
 
-    public double TightPascals(double mps, double airDensity) => airDensity * E * mps * mps / Peakedness;
+    public double TightPascals(double mps, double airDensity) => Holland.Of(mps, airDensity).Pascals;
 
     public virtual bool Equals(PressureSystem? other) => other != null && EqualityContract == other.EqualityContract && Key == other.Key && BornHours == other.BornHours;
 

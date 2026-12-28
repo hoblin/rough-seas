@@ -61,7 +61,7 @@ public class SeaWeatherModel
         }, config.Air.CoarseNodeBlocks / 2);
         ascent = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) => [BackgroundRising(x, z, hours)]);
         Lows = new Lows(config.Lows, seed, Globe, surroundings, (x, z, hours) => { var at = steering.At(x, z, hours); return (at[0], at[1]); },
-            SeaShareAt, (x, z, hours) => ascent.At(x, z, hours)[0], air);
+            SeaShareAt, (x, z, hours) => ascent.At(x, z, hours)[0], (_, z, hours) => Belts.ShearMps(Globe.Degrees(z), hours), air);
         Pressure = new PressureField(config.Lows, Globe, Lows, BackgroundPascals, SeaShareAt, air);
         Rising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.DivergenceStepBlocks);
         var coarseRising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.CoarseNodeBlocks / 2);
@@ -72,10 +72,14 @@ public class SeaWeatherModel
         });
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
+        Upglide = new Upglide(Globe, config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Pressure.BoundaryLayer,
+            (x, z, hours) => surroundings.At(x, z, hours).Celsius + Air!.At(x, z, hours).WarmthCelsius, config.Air.CoarseNodeBlocks);
         Air = new AirMass(config.Air, coarseSurface, surface, Globe, climateMap.Static.CellBlocks,
             (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind[0], wind[1]); },
-            (x, z, hours) => coarse.At(x, z, hours)[2], Rising.MetresPerSecond);
+            (x, z, hours) => coarse.At(x, z, hours)[2], RisingHere);
     }
+
+    public double RisingHere(double x, double z, double hours) => Rising.MetresPerSecond(x, z, hours) + Upglide.MetresPerSecond(x, z, hours);
 
     public Globe Globe { get; }
 
@@ -90,6 +94,8 @@ public class SeaWeatherModel
     public PressureField Pressure { get; }
 
     public Rising Rising { get; }
+
+    public Upglide Upglide { get; }
 
     public AirMass Air { get; }
 
@@ -107,9 +113,7 @@ public class SeaWeatherModel
     {
         var here = surroundings.At(x, z, hours);
         var share = here.SeaShare;
-        var (windX, windZ) = Pressure.CoarseBackground(x, z, hours, share, config.Lows.NodeBlocks / 2.0);
-        var ratio = config.Lows.Surface.Ratio(share);
-        var (steerX, steerZ) = (windX / ratio, windZ / ratio);
+        var (steerX, steerZ) = Pressure.CoarseFree(x, z, hours, share, config.Lows.NodeBlocks / 2.0);
         var degrees = Math.Abs(Globe.Degrees(z));
         var hadley = Belts.HadleyDegrees(Globe.Degrees(z), hours);
         var outside = GameMath.SmoothStep(Math.Clamp((degrees - hadley) / config.Belts.WeakGradientEdgeDegrees, 0, 1));

@@ -4,14 +4,14 @@ using System.Linq;
 
 namespace RoughSeas.SeaAndWeather;
 
-public readonly record struct Belt(double[] Pascals, double[] SurfaceMps, double HadleyDegrees);
+public readonly record struct Belt(double[] Pascals, double[] SurfaceMps, double[] ShearMps, double HadleyDegrees);
 
 public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, double hoursPerDay, double airDensity)
 {
     private const double Gravity = 9.81;
     private const double Kelvin = 273.15;
-    private const double RowDegrees = 5;
-    private const int Rows = 19;
+    private const double RowDegrees = ZonalClimate.RowDegrees;
+    private const int Rows = ZonalClimate.Rows;
     private const int TorqueSteps = 60;
 
     private readonly ConcurrentDictionary<long, (Belt North, Belt South)> days = new(Environment.ProcessorCount, 0);
@@ -19,6 +19,9 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
     public double Pascals(double degrees, double hours) => Row(Day(hours, degrees >= 0).Pascals, degrees);
 
     public double SurfaceMps(double degrees, double hours) => Row(Day(hours, degrees >= 0).SurfaceMps, degrees);
+
+    /// <summary>The deep shear, 850 to 250 hPa: the thermal wind outside the Hadley cell, its upper branch over the trades inside.</summary>
+    public double ShearMps(double degrees, double hours) => Row(Day(hours, degrees >= 0).ShearMps, degrees);
 
     public double HadleyDegrees(double degrees, double hours) => Day(hours, degrees >= 0).HadleyDegrees;
 
@@ -77,7 +80,29 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
             weighed += weight * pascals[row];
             weights += weight;
         }
-        return (new Belt(pascals, free.Select(wind => wind * lows.Surface.SeaRatio).ToArray(), hadley), weighed / weights);
+        var shear = Shear(thermalWinds, free, hadley);
+        return (new Belt(pascals, free.Select(wind => wind * lows.Surface.SeaRatio).ToArray(), shear, hadley), weighed / weights);
+    }
+
+    private double[] Shear(double[] thermalWinds, double[] free, double hadley)
+    {
+        var deep = lows.WarmCore.ShearSpanMetres / config.TropopauseMetres;
+        var jet = Row(thermalWinds, hadley) * deep;
+        var edge = Conserving(hadley);
+        return Enumerable.Range(0, Rows).Select(row =>
+        {
+            var degrees = row * RowDegrees;
+            var outside = Math.Clamp((degrees - hadley) / config.WeakGradientEdgeDegrees, 0, 1);
+            var smooth = outside * outside * (3 - 2 * outside);
+            var upper = edge > 0 ? jet * Conserving(Math.Min(degrees, hadley)) / edge : 0;
+            return smooth * Math.Abs(thermalWinds[row] * deep) + (1 - smooth) * Math.Abs(upper - free[row]);
+        }).ToArray();
+    }
+
+    private static double Conserving(double degrees)
+    {
+        var radians = degrees * Math.PI / 180;
+        return Math.Sin(radians) * Math.Sin(radians) / Math.Cos(radians);
     }
 
     private static double Trade(double degrees, double hadley) =>

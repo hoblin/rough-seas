@@ -19,7 +19,7 @@ public class PressureFieldTests
         var config = JsonConvert.DeserializeObject<LowsConfig>(JsonConvert.SerializeObject(Fixtures.Config().Lows))!;
         config.SeedsPerMillionKm2PerDay = 0;
         var globe = new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres);
-        var lows = new Lows(config, 1234, globe, new Calm(), (_, _, _) => (0, 0), (_, _) => seaShare, (_, _, _) => 0, 1.225);
+        var lows = new Lows(config, 1234, globe, new Calm(), (_, _, _) => (0, 0), (_, _) => seaShare, (_, _, _) => 0, (_, _, _) => 0, 1.225);
         return new PressureField(config, globe, lows, (_, z, _) => -PascalsPerBlockNorth * z, (_, _) => seaShare, 1.225);
     }
 

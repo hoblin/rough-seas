@@ -51,10 +51,27 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
 
     public (double X, double Z) CoarseBackground(double x, double z, double hours, double share, double stepBlocks)
     {
-        var step = globe.Metres(2 * stepBlocks) * airDensity;
-        var pushX = -(background(x + stepBlocks, z, hours) - background(x - stepBlocks, z, hours)) / step;
-        var pushZ = -(background(x, z + stepBlocks, hours) - background(x, z - stepBlocks, hours)) / step;
+        var (pushX, pushZ) = CoarsePush(x, z, hours, stepBlocks);
         return Balanced(pushX, pushZ, z, share);
+    }
+
+    /// <summary>The background wind above the friction layer: the balanced wind less its part across the isobars, as fast as it would blow free of the ground.</summary>
+    public (double X, double Z) CoarseFree(double x, double z, double hours, double share, double stepBlocks)
+    {
+        var (pushX, pushZ) = CoarsePush(x, z, hours, stepBlocks);
+        var push = Math.Sqrt(pushX * pushX + pushZ * pushZ);
+        if (push <= 0) return (0, 0);
+        var (windX, windZ) = Balanced(pushX, pushZ, z, share);
+        var across = (windX * pushX + windZ * pushZ) / push;
+        var scale = 1 / (Ratio(share) * Math.Cos(Inflow(share)));
+        return ((windX - across * pushX / push) * scale, (windZ - across * pushZ / push) * scale);
+    }
+
+    private (double X, double Z) CoarsePush(double x, double z, double hours, double stepBlocks)
+    {
+        var step = globe.Metres(2 * stepBlocks) * airDensity;
+        return (-(background(x + stepBlocks, z, hours) - background(x - stepBlocks, z, hours)) / step,
+            -(background(x, z + stepBlocks, hours) - background(x, z - stepBlocks, hours)) / step);
     }
 
     private (double Pascals, double PushX, double PushZ) Smooth(double x, double z, double hours)

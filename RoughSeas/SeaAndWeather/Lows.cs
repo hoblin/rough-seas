@@ -17,6 +17,7 @@ public class Lows
     private const double Gravity = 9.81;
     private const double Kelvin = 273.15;
     private const double SecondsPerHour = 3600;
+    private const double FadedMps = 1;
 
     private readonly LowsConfig config;
     private readonly long seed;
@@ -25,6 +26,7 @@ public class Lows
     private readonly Func<double, double, double, (double X, double Z)> steering;
     private readonly Func<double, double, double> seaShare;
     private readonly Func<double, double, double, double> ascent;
+    private readonly Func<double, double, double, double> shear;
     private readonly double airDensity;
     private readonly ConcurrentDictionary<(int X, int Z, long Slot), Lazy<PressureSystem?>> born = new(Environment.ProcessorCount, 0);
     private readonly ConcurrentDictionary<(int X, int Z, long Hour), PressureSystem[]> nearTile = new(Environment.ProcessorCount, 0);
@@ -32,9 +34,10 @@ public class Lows
     private PressureSystem[] staged = [];
 
     public Lows(LowsConfig config, long seed, Globe globe, ISurroundings around, Func<double, double, double, (double X, double Z)> steering,
-        Func<double, double, double> seaShare, Func<double, double, double, double> ascent, double airDensity)
+        Func<double, double, double> seaShare, Func<double, double, double, double> ascent, Func<double, double, double, double> shear, double airDensity)
     {
         this.ascent = ascent;
+        this.shear = shear;
         this.config = config;
         this.seed = seed;
         this.globe = globe;
@@ -52,7 +55,6 @@ public class Lows
         var coriolis = globe.Coriolis(z);
         var share = seaShare(x, z);
         var surface = config.Surface;
-        var ratio = surface.Ratio(share);
         var inflow = surface.InflowRadians(share);
         foreach (var system in Near(x, z, hours))
         {
@@ -63,7 +65,8 @@ public class Lows
             var metres = Math.Sqrt(dx * dx + dz * dz);
             if (metres >= shape.ReachMetres) continue;
             pascals += shape.Pascals(metres);
-            var speed = ratio * shape.GradientWind(metres, coriolis, airDensity);
+            var gradient = shape.GradientWind(metres, coriolis, airDensity);
+            var speed = SurfaceRatio(shape, metres, coriolis, gradient, share) * gradient;
             if (metres > 1e-6 && speed > 0)
             {
                 var (radialX, radialZ) = (dx / metres, dz / metres);
@@ -90,13 +93,22 @@ public class Lows
     public double PeakMps(PressureSystem system, LowState state, double coriolis, double share)
     {
         var shape = system.Shape(state, airDensity);
-        var ratio = config.Surface.Ratio(share);
         var peak = 0.0;
         foreach (var metres in new[] { system.TightMetres, system.BroadMetres * 0.5, system.BroadMetres, system.BroadMetres * 2 })
         {
-            peak = Math.Max(peak, shape.GradientWind(metres, coriolis, airDensity));
+            var gradient = shape.GradientWind(metres, coriolis, airDensity);
+            peak = Math.Max(peak, SurfaceRatio(shape, metres, coriolis, gradient, share) * gradient);
         }
-        return ratio * peak;
+        return peak;
+    }
+
+    private double SurfaceRatio(VortexShape shape, double metres, double coriolis, double gradient, double share)
+    {
+        var ratio = config.Surface.Ratio(share);
+        if (shape.TightPascals <= 0 || gradient <= 0) return ratio;
+        var broad = (shape with { TightPascals = 0 }).GradientWind(metres, coriolis, airDensity);
+        var core = Math.Clamp(1 - broad / gradient, 0, 1);
+        return ratio + share * core * (config.WarmCore.EyewallRatio - config.Surface.SeaRatio);
     }
 
     public IEnumerable<PressureSystem> Alive(double x, double z, double hours, double range) =>
@@ -123,7 +135,7 @@ public class Lows
                 Key = (int.MinValue, staged.Length, 0), BornHours = hours - steps / 2 * config.StepHours, StepHours = config.StepHours,
                 BroadMetres = (warmCore ? BroadMetres((config.WavelengthKm.Min + config.WavelengthKm.Max) / 2 * 1000) : radiusKm * 1000),
                 TightMetres = (warmCore ? radiusKm : (config.TightRadiusKm.Min + config.TightRadiusKm.Max) / 2) * 1000,
-                Peakedness = config.Peakedness, Track = []
+                Holland = config.Holland, Track = []
             };
             var peaked = state with { PeakMps = PeakMps(low, state, coriolis, share) };
             return low with { Track = Enumerable.Repeat(peaked, steps + 1).ToArray() };
@@ -230,7 +242,7 @@ public class Lows
 
     public T Seed<T>((int X, int Z, long Slot) key, double bornHours, double wavelengthMetres, double tightMetres) where T : PressureSystem, new() => new()
     {
-        Key = key, BornHours = bornHours, StepHours = config.StepHours, BroadMetres = BroadMetres(wavelengthMetres), TightMetres = tightMetres, Peakedness = config.Peakedness
+        Key = key, BornHours = bornHours, StepHours = config.StepHours, BroadMetres = BroadMetres(wavelengthMetres), TightMetres = tightMetres, Holland = config.Holland
     };
 
     public T Live<T>(T proto, double x, double z, double wavelengthMetres, double depth) where T : PressureSystem
@@ -239,7 +251,7 @@ public class Lows
         var steps = (int)Math.Ceiling(config.LongestLifeHours / config.StepHours);
         var seconds = config.StepHours * SecondsPerHour;
         var track = new List<LowState> { new(x, z, depth, 0, 0) };
-        var (broad, tightMps, hours, matured) = (depth, 0.0, proto.BornHours, false);
+        var (broad, tightMps, moisture, hours, matured) = (depth, 0.0, 0.0, proto.BornHours, false);
         for (var step = 0; step < steps && broad + proto.TightPascals(tightMps, airDensity) >= config.FillsBelowPascals; step++)
         {
             var here = around.At(x, z, hours);
@@ -259,7 +271,7 @@ public class Lows
             var room = proto.Room(contrastRoom, broad, coriolis, airDensity);
             matured |= room <= config.SaturatedRoom;
             broad *= Math.Exp(((matured ? -growth : growth * room) - drag * broadMps) * seconds);
-            tightMps = proto.HoldsAWarmCore ? WarmCore(tightMps, here, x, z, hours, seconds, drag) : 0;
+            if (proto.HoldsAWarmCore) (tightMps, moisture) = WarmCore(tightMps, moisture, here, x, z, hours, seconds);
 
             var (driftX, driftZ) = Drift(x, z, hours, proto.Sense);
             x += globe.Blocks(driftX * seconds);
@@ -275,25 +287,36 @@ public class Lows
             {
                 var index = track.Count - 1 - step;
                 var share = (double)step / lettingGo;
-                track[index] = track[index] with { BroadPascals = track[index].BroadPascals * share, TightMps = track[index].TightMps * share };
+                var faded = track[index] with { BroadPascals = track[index].BroadPascals * share, TightMps = track[index].TightMps * share };
+                track[index] = faded with { PeakMps = PeakMps(proto, faded, Math.Abs(globe.Coriolis(faded.Z)), seaShare(faded.X, faded.Z)) };
             }
         }
         return proto with { Track = [.. track] };
     }
 
-    private double WarmCore(double mps, Around here, double x, double z, double hours, double seconds, double drag)
+    private (double Mps, double Moisture) WarmCore(double gradientMps, double moisture, Around here, double x, double z, double hours, double seconds)
     {
-        var overSea = here.SeaShare >= config.SeaShareForWarmCore;
-        var fuelled = overSea && here.SeaCelsius >= config.GenesisCelsius;
-        var forming = mps <= 0 && fuelled && Math.Abs(globe.Degrees(z)) >= config.GenesisLatitudeDegrees && ascent(x, z, hours) > 0;
-        if (!fuelled || (mps <= 0 && !forming)) return mps / (1 + drag * mps * seconds);
-        var potential = config.PotentialIntensity.At(here.SeaCelsius) / config.Surface.SeaRatio;
-        var rate = config.EnthalpyTransfer / (2 * config.TropopauseMetres) * potential * seconds;
-        if (mps < potential) return potential * Math.Tanh(rate + Atanh(mps / potential));
-        return mps > potential ? potential / Math.Tanh(rate + Atanh(potential / mps)) : potential;
+        var law = config.WarmCore;
+        var fuelled = here.SeaShare >= config.SeaShareForWarmCore && here.SeaCelsius >= config.GenesisCelsius;
+        if (gradientMps <= 0)
+        {
+            if (!fuelled || Math.Abs(globe.Degrees(z)) < config.GenesisLatitudeDegrees || ascent(x, z, hours) <= 0) return (0, 0);
+            moisture = law.SeedMoisture;
+        }
+        var potential = fuelled ? config.PotentialIntensity.At(here.SeaCelsius) : 0;
+        var sheared = shear(x, z, hours);
+        var mps = gradientMps * law.EyewallRatio;
+        for (var done = 0.0; done < seconds; done += law.SubstepSeconds)
+        {
+            var dt = Math.Min(law.SubstepSeconds, seconds - done);
+            var cubed = moisture * moisture * moisture;
+            var gain = law.Rate * (law.Beta * potential * potential * cubed - (1 - law.Gamma * cubed) * mps * mps);
+            var moistening = law.Rate * ((1 - moisture) * mps - law.Ventilation * sheared * moisture);
+            mps = Math.Max(0, mps + gain * dt);
+            moisture = Math.Clamp(moisture + moistening * dt, 0, 1);
+        }
+        return mps < FadedMps ? (0, 0) : (mps / law.EyewallRatio, moisture);
     }
-
-    private static double Atanh(double share) => 0.5 * Math.Log((1 + share) / (1 - share));
 
     private (double X, double Z) Drift(double x, double z, double hours, double sense)
     {

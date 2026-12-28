@@ -56,6 +56,6 @@ public class ThermalPressure(ThermalConfig config, StaticMap map, Seasons season
     {
         var cellX = (int)Math.Floor((nodeX + 0.5) * config.NodeBlocks / map.CellBlocks);
         var cellZ = (int)Math.Floor((nodeZ + 0.5) * config.NodeBlocks / map.CellBlocks);
-        return map.Sea(cellX, cellZ);
+        return map.CelsiusAndSeaShare(cellX, cellZ);
     }
 }

@@ -25,6 +25,7 @@ public class AirConfig
     public double MemoryHours;
     public double ForgottenShare;
     public double AirDensity;
+    public double RadiativeCoolingKelvinPerDay;
     public double SurfacePascals;
     public double BoundaryLayerMetres;
     public double SeaTransfer;
@@ -50,14 +51,14 @@ public class LowsConfig
     public double FillsBelowPascals;
     public double SaturatedRoom;
     public double LetGoHours;
-    public double Peakedness;
+    public HollandProfile Holland = new();
     public double BuoyancyFrequency;
     public double TropopauseMetres;
     public double GradientSpanKm;
     public int NodeBlocks;
     public double SeaDrag;
     public double LandDrag;
-    public double EnthalpyTransfer;
+    public WarmCoreLaw WarmCore = new();
     public double SeaShareForWarmCore;
     public double GenesisLatitudeDegrees;
     public double GenesisCelsius;
@@ -89,6 +90,45 @@ public class PotentialIntensity
     public double WarmestCelsius;
 
     public double At(double seaCelsius) => BaseMps + RiseMps * Math.Exp(PerCelsius * (Math.Min(seaCelsius, WarmestCelsius) - ReferenceCelsius));
+}
+
+public class WarmCoreLaw
+{
+    public double DragCoefficient;
+    public double BoundaryLayerMetres;
+    public double Efficiency;
+    public double Kappa;
+    public double Ventilation;
+    public double SeedMoisture;
+    public double SubstepSeconds;
+    public double EyewallRatio;
+    public double ShearSpanMetres;
+
+    public double Rate => DragCoefficient / (2 * BoundaryLayerMetres);
+
+    public double Beta => 1 - Efficiency - Kappa;
+
+    public double Gamma => Efficiency + Kappa;
+}
+
+public class HollandProfile
+{
+    public double EnvironmentHPa;
+    public double TwoAtHPa;
+    public double HPaPerUnit;
+    public double LeastB;
+    public double MostB;
+
+    /// <summary>The core's pressure fall and Holland's B for its gradient wind: V² = B Δp / (ρ e), B rising with the fall as Harper and Holland's fit has it.</summary>
+    public (double Pascals, double B) Of(double gradientMps, double airDensity)
+    {
+        if (gradientMps <= 0) return (0, LeastB);
+        var held = airDensity * Math.E * gradientMps * gradientMps / 100;
+        var atNoFall = 2 - (EnvironmentHPa - TwoAtHPa) / HPaPerUnit;
+        var fall = HPaPerUnit / 2 * (-atNoFall + Math.Sqrt(atNoFall * atNoFall + 4 * held / HPaPerUnit));
+        var b = Math.Clamp(atNoFall + fall / HPaPerUnit, LeastB, MostB);
+        return (held / b * 100, b);
+    }
 }
 
 public class SurfaceWind

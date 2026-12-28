@@ -8,8 +8,8 @@ public class ZonalClimate
 {
     private const double Gravity = 9.81;
     private const double Kelvin = 273.15;
-    private const double RowDegrees = 5;
-    private const int Rows = 19;
+    public const double RowDegrees = 5;
+    public const int Rows = 19;
 
     private readonly BeltsConfig config;
     private readonly Globe globe;

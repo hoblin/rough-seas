@@ -227,12 +227,13 @@ public static class SeaWeatherCommands
     private static string Series(SeaWeatherSystem sea, Vec3d pos, double fromHours, double hours, double stepHours)
     {
         var weather = sea.Model.Weather;
-        var lines = new List<string> { "hour: hPa, wind from° m/s, rain mm/h, air's warmth °C, storm" };
+        var lines = new List<string> { "hour: hPa, wind from° m/s, rain mm/h (rising cm/s: converging, slope, upglide), air's warmth °C, storm" };
         for (var at = fromHours; at <= fromHours + hours; at += stepHours)
         {
             var wind = weather.Wind(pos.X, pos.Z, at);
             lines.Add($"{at - fromHours,5:0}: {weather.Pascals(pos.X, pos.Z, at) / 100,6:0.0}, {Compass.FromDegrees(wind.X, wind.Z),3:0}° {wind.Speed,4:0.0}, "
-                + $"{weather.RainMmPerHour(pos.X, pos.Z, at),4:0.0}, {weather.AirWarmth(pos.X, pos.Z, at),5:0.0}, {wind.StormCode ?? "-"}");
+                + $"{weather.RainMmPerHour(pos.X, pos.Z, at),4:0.0} ({weather.Rising.Converging(pos.X, pos.Z, at) * 100,5:0.0} {weather.Rising.Lifted(pos.X, pos.Z, at) * 100,5:0.0} "
+                + $"{weather.Upglide.MetresPerSecond(pos.X, pos.Z, at) * 100,5:0.0}), {weather.AirWarmth(pos.X, pos.Z, at),5:0.0}, {wind.StormCode ?? "-"}");
         }
         return string.Join("\n", lines);
     }
