@@ -2,7 +2,7 @@ using RoughSeas.SeaAndWeather;
 
 namespace RoughSeas.Tests.SeaAndWeather;
 
-public class LowsTests
+public class LowLifeTests
 {
     private const double Kilo = 1000;
     private const double Midlatitude = 0.5;
@@ -27,11 +27,11 @@ public class LowsTests
         public void Forget() { }
     }
 
-    private static Lows Field(double latitude, ISurroundings around, double eastMps = 0, double ascentMps = 0.01, double shearMps = 0) =>
-        new(Fixtures.Config().Lows, 1234, new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres), around, (_, _, _) => (eastMps, 0), (_, _) => 1,
-            (_, _, _) => ascentMps, (_, _, _) => shearMps, 1.225);
+    private static LowLife Field(double latitude, ISurroundings around, double eastMps = 0, double ascentMps = 0.01, double shearMps = 0) =>
+        new(Fixtures.Config().Lows, new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres), around, (_, _, _) => (eastMps, 0),
+            (_, _, _) => ascentMps, (_, _, _) => shearMps, new SystemWind(Fixtures.Config().Lows, 1.225), 1.225);
 
-    private static PressureSystem Live(Lows lows, bool isLow = true) => isLow
+    private static PressureSystem Live(LowLife lows, bool isLow = true) => isLow
         ? lows.Live(lows.Seed<Low>((0, 0, 0), 0, Wavelength, EyewallMetres), 0, 0, Wavelength, SeedPascals)
         : lows.Live(lows.Seed<High>((0, 0, 0), 0, Wavelength, EyewallMetres), 0, 0, Wavelength, SeedPascals);
 

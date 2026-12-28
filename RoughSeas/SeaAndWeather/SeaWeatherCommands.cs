@@ -352,7 +352,7 @@ public static class SeaWeatherCommands
         var now = sea.Clock.Hours;
         var hurricane = code == config.Names[^1].Code;
         var radius = !double.IsNaN(radiusKm) ? radiusKm
-            : hurricane ? (config.TightRadiusKm.Min + config.TightRadiusKm.Max) / 2 : Lows.BroadMetres((config.WavelengthKm.Min + config.WavelengthKm.Max) / 2 * 1000) / 1000;
+            : hurricane ? (config.TightRadiusKm.Min + config.TightRadiusKm.Max) / 2 : LowLife.BroadMetres((config.WavelengthKm.Min + config.WavelengthKm.Max) / 2 * 1000) / 1000;
         var staged = lows.Stage(pos.X, pos.Z, now, wanted, radius, hurricane);
         sea.ForgetWeather();
         return $"Staged {Describe(sea, api, staged, pos, now)}";
