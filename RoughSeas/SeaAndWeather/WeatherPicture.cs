@@ -17,8 +17,10 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
     protected static SKColor ThermalRamp(double share) => Ramp(share, PictureScale.Thermal);
 
-    private class Pressure() : WeatherLayer("pressure", "hPa at sea level, the wind over it", 970, 1040)
+    private class Pressure() : WeatherLayer("pressure", "hPa at sea level, isobars every 4, the wind over it", 970, 1040)
     {
+        public override double IsolineStep => 4;
+
         public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Pascals(x, z, hours) / 100;
 
         public override SKColor Colour(double value) => ThermalRamp(1 - Math.Clamp((value - Low) / (High - Low), 0, 1));

@@ -18,6 +18,8 @@ public abstract class PictureScale(string code, string unit, double low, double 
 
     public virtual SKColor Colour(double value) => Ramp(Math.Clamp((value - low) / (high - low), 0, 1), Cool);
 
+    public virtual double IsolineStep => 0;
+
     protected static SKColor Ramp(double share, SKColor[] stops)
     {
         var at = share * (stops.Length - 1);
@@ -100,6 +102,7 @@ public class MapPicture(StaticMap map)
             paint.Color = Coast(cells, side, i) ? SKColors.Black : scale.Colour(values[i]);
             canvas.DrawRect(i % side * PixelsPerCell, i / side * PixelsPerCell, PixelsPerCell, PixelsPerCell, paint);
         }
+        if (scale.IsolineStep > 0) Isolines(canvas, values, side, scale.IsolineStep);
         if (arrow != null) Arrows(canvas, cells, side, arrow, arrowEveryCells, arrowFullScale);
         paint.Color = SKColors.White;
         canvas.DrawRect(radius * PixelsPerCell + 1, radius * PixelsPerCell + 1, PixelsPerCell - 2, PixelsPerCell - 2, paint);
@@ -129,6 +132,18 @@ public class MapPicture(StaticMap map)
             const float head = 4;
             canvas.DrawLine(toX, toZ, (float)(toX - head * (headX + 0.5 * headZ)), (float)(toZ - head * (headZ - 0.5 * headX)), line);
             canvas.DrawLine(toX, toZ, (float)(toX - head * (headX - 0.5 * headZ)), (float)(toZ - head * (headZ + 0.5 * headX)), line);
+        }
+    }
+
+    private static void Isolines(SKCanvas canvas, double[] values, int side, double step)
+    {
+        using var paint = new SKPaint { Color = new SKColor(40, 40, 40) };
+        for (var i = 0; i < values.Length; i++)
+        {
+            var (x, z) = (i % side, i / side);
+            var band = Math.Floor(values[i] / step);
+            if (x + 1 < side && Math.Floor(values[i + 1] / step) != band) canvas.DrawRect((x + 1) * PixelsPerCell - 1, z * PixelsPerCell, 1, PixelsPerCell, paint);
+            if (z + 1 < side && Math.Floor(values[i + side] / step) != band) canvas.DrawRect(x * PixelsPerCell, (z + 1) * PixelsPerCell - 1, PixelsPerCell, 1, paint);
         }
     }
 

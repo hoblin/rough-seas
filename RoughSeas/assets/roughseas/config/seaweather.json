@@ -70,6 +70,8 @@
         "stepHours": 3,
         "longestLifeHours": 168,
         "fillsBelowPascals": 50,
+        "saturatedRoom": 0.01,
+        "letGoHours": 24,
         "peakedness": 1.5,
         "buoyancyFrequency": 0.01,
         "tropopauseMetres": 10000,
@@ -95,6 +97,7 @@
             "tightRadiusKm": "A warm core's strongest wind rings 20 to 60 km out, round a median near 40 to 50 km (Kimball and Mulekar 2004, J. Climate 17; Willoughby et al. 2006, MWR 134)",
             "seedPascals": "Not from data: a disturbance is a few hPa deep when a tracker first finds it, the depth depending on the tracker's threshold",
             "longestLifeHours": "A depression lives 2 to 5 days (ERA5); a week bounds nearly all, and a low is followed no further",
+            "letGoHours": "Not physics: the bound of how far a low is followed. A low or high still alive after a week, as a blocking high can be, is let go over its last day, so its pressure fades rather than vanishes",
             "peakedness": "Holland's B of a warm core's pressure, 1 to 2.5 (Holland 1980, MWR 108), its wind cyclostrophic at the core: V² = B Δp / (ρ e)",
             "buoyancyFrequency": "The troposphere's stability, N = 0.01 s⁻¹ (Holton and Hakim)",
             "saturation": "A low grows until its wind holds the energy the half-wave it grows in can release: its kinetic energy, π/4 ρ V₀² L² for its geostrophic wind V₀ at the centre, against ½ ρ U² (λ/2)² for the thermal wind U of the contrast over the troposphere (Eady's available potential energy, at the Rossby radius's mixing length)",
@@ -110,6 +113,7 @@
             "betaDriftMps": "A vortex drifts across the steering wind at 1 to 3 m/s, a low toward the pole and west, a high toward the equator and west, by the change of the Coriolis force across it (Holland 1983, JAS 40; Chan and Williams 1987, JAS 44)",
             "fastestMps": "Depressions move at 15 to 55 km/h (Lodise et al. 2022, Fig. 5): none faster than 15 m/s, which bounds how far one is looked for",
             "fillsBelowPascals": "A low shallower than half a hectopascal is too weak to find and is let go",
+            "saturatedRoom": "Once a wave holds all but a hundredth of the energy its half-wave can release, it gives it back to the flow at the rate it grew by, as a baroclinic life cycle decays barotropically after its peak (Simmons and Hoskins 1978, JAS 35; Thorncroft, Hoskins and McIntyre 1993, QJRMS 119): a depression peaks near the middle of its life, 2.1 days from genesis on a median life of 3.4 to 4.5 (ERA5, WCD 7, 2026; WCD 2, 2021)",
             "surface": "The wind at 10 m blows about 0.7 of the free wind over the sea, 10 to 20° across the isobars toward the low (lecture notes after Roll 1965, Physics of the Marine Atmosphere); over land two thirds and 30 to 35° (Aerographer's Mate, tpub; Penn State METEO 3)",
             "names": "Beaufort's own names for a wind of 17.2 m/s and of 32.7 m/s: a gale and a hurricane; the event each brings is the one vanilla's storms bring"
         }

@@ -27,6 +27,8 @@ public static class SeaWeatherCommands
     private static readonly double[] ForecastReaches = [0.08, 0.15, 0.25, 0.4, 0.6, 0.8];
     private const int DefaultPictureRadius = 20000;
     private const double DefaultFilmDays = 108;
+    private const double DefaultSeriesDays = 10;
+    private const double DefaultSeriesStepHours = 3;
     private const double DefaultFilmStepHours = 6;
     private const double DefaultCurrentRange = 4000;
     private const double MaxCurrentRange = 8000;
@@ -100,6 +102,17 @@ public static class SeaWeatherCommands
                     var (pos, days) = (((Vec3d)args[1]).Clone(), (double)args[0]);
                     var world = sapi.World.BlockAccessor.GetClimateAt(new BlockPos((int)pos.X, sapi.World.SeaLevel + LiftlessBlocks, (int)pos.Z, Dimensions.NormalWorld), EnumGetClimateMode.WorldGenValues);
                     return days > 0 ? Later(sea, sapi, args, () => Rain(sea, pos, days * sapi.World.Calendar.HoursPerDay, world)) : NoDays;
+                })
+            .EndSubCommand()
+            .BeginSubCommand("series")
+                .WithDescription("The weather at a place every few hours over the coming days: pressure, wind, rain, the air's warmth and the storm over it")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultSeriesDays),
+                    sapi.ChatCommands.Parsers.OptionalDouble("step", DefaultSeriesStepHours),
+                    sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var (days, step, pos) = ((double)args[0], (double)args[1], ((Vec3d)args[2]).Clone());
+                    return days > 0 && step > 0 ? Later(sea, sapi, args, () => Series(sea, pos, sea.Clock.Hours, days * sapi.World.Calendar.HoursPerDay, step)) : NoDays;
                 })
             .EndSubCommand()
             .BeginSubCommand("draw")
@@ -211,6 +224,19 @@ public static class SeaWeatherCommands
 
     private static string PictureFolder => Path.Combine(GamePaths.DataPath, "RoughSeas", "weather");
 
+    private static string Series(SeaWeatherSystem sea, Vec3d pos, double fromHours, double hours, double stepHours)
+    {
+        var weather = sea.Model.Weather;
+        var lines = new List<string> { "hour: hPa, wind from° m/s, rain mm/h, air's warmth °C, storm" };
+        for (var at = fromHours; at <= fromHours + hours; at += stepHours)
+        {
+            var wind = weather.Wind(pos.X, pos.Z, at);
+            lines.Add($"{at - fromHours,5:0}: {weather.Pascals(pos.X, pos.Z, at) / 100,6:0.0}, {Compass.FromDegrees(wind.X, wind.Z),3:0}° {wind.Speed,4:0.0}, "
+                + $"{weather.RainMmPerHour(pos.X, pos.Z, at),4:0.0}, {weather.AirWarmth(pos.X, pos.Z, at),5:0.0}, {wind.StormCode ?? "-"}");
+        }
+        return string.Join("\n", lines);
+    }
+
     private static string Draw(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double hours)
     {
         var picture = new WeatherPicture(sea.Model.Weather, sea.Climate.Map.Static);
@@ -276,7 +302,7 @@ public static class SeaWeatherCommands
         var storms = sea.Model.Weather.Lows.Born(pos.X, pos.Z, now, now + days * api.World.Calendar.HoursPerDay, range)
             .Where(low => low.IsLow)
             .Select(low => (low, peak: Peak(sea, low)))
-            .Where(entry => entry.peak.Mps >= least)
+            .Where(entry => entry.peak.Mps >= least && (code == null || sea.Config.Lows.Names.Last(name => entry.peak.Mps >= name.MinMps).Code == code))
             .OrderByDescending(entry => entry.peak.Mps);
         var lines = Limited(storms, limit)
             .Select(entry =>
@@ -287,7 +313,7 @@ public static class SeaWeatherCommands
                     ? $"its roughest open sea Beaufort {state.Beaufort}, waves {state.WaveHeight:0.0} m, at {Coordinates(api, x, z)}"
                     : "no open sea under it";
                 return $"{name} of {peak.Mps:0} m/s, warm core {peak.State.TightMps:0} m/s: peaks in {peak.Hours - now:0} h (born in {low.BornHours - now:0} h, lives {low.DiesHours - low.BornHours:0} h) "
-                    + $"at {Coordinates(api, peak.State.X, peak.State.Z)}, {Distance((peak.State.X, peak.State.Z), pos):0} blocks away; {under}, water {sea.CurrentAt(peak.State.X, peak.State.Z).WaterCelsius:0} °C";
+                    + $"at {Coordinates(api, peak.State.X, peak.State.Z)}, {Distance((peak.State.X, peak.State.Z), pos):0} blocks away; {under}, water {sea.Model.CurrentAt(peak.State.X, peak.State.Z).WaterCelsius:0} °C";
             })
             .ToArray();
         return lines.Length == 0 ? $"No {code ?? "storm"} is born within {range:0} blocks in the next {days:0} days" : string.Join("\n", lines);
@@ -297,8 +323,7 @@ public static class SeaWeatherCommands
     {
         var now = sea.Clock.Hours;
         var hoursPerDay = api.World.Calendar.HoursPerDay;
-        var least = NameRank(sea, code);
-        var names = sea.Config.Lows.Names.Where(name => name.MinMps >= least).Select(name => name.Code).ToHashSet();
+        var names = sea.Config.Lows.Names.Where(name => code == null || name.Code == code).Select(name => name.Code).ToHashSet();
         var half = size / 2;
         (double X, double Z)[] corners = [(0, 0), (-half, -half), (half, -half), (-half, half), (half, half)];
         var weather = sea.Model.Weather;
@@ -375,7 +400,7 @@ public static class SeaWeatherCommands
         var samples = offsets
             .SelectMany(dx => offsets.Select(dz => (X: pos.X + dx, Z: pos.Z + dz)))
             .Where(at => Distance(at, pos) <= range)
-            .Select(at => (at.X, at.Z, Current: sea.CurrentAt(at.X, at.Z)))
+            .Select(at => (at.X, at.Z, Current: sea.Model.CurrentAt(at.X, at.Z)))
             .ToArray();
         var warm = samples.MaxBy(sample => sample.Current.WarmthCelsius);
         var cold = samples.MinBy(sample => sample.Current.WarmthCelsius);

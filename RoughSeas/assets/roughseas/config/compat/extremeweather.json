@@ -12,7 +12,7 @@
     },
     "sources": {
         "settings": "Our storms bring the hurricane, the downpour and the snow, so EW's own rolls of them are off. A tornado's storm clouds force EW's hurricane sky on every loaded region; our hurricane keeps its own sky",
-        "minPresence": "Balance: the hurricane's core, within about a fifth of its radius of the eye, where its wind blows at storm force and beyond",
+        "minPresence": "Where the hurricane's own wind blows at nine tenths of a gale's or more, its outer rainbands included: most of a hurricane's tornadoes form in those bands, a hundred kilometres and more from the eye (Edwards 2012, Tropical cyclone tornadoes: a review, Electronic J. Severe Storms Meteor. 7)",
         "checkSeconds": "EW's own cadence: TornadoSystem rolls TornadoChance every 300 s while its hurricane blows"
     }
 }

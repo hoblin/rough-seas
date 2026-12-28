@@ -1,20 +1,22 @@
-The sea has weather of its own. Wind has a direction and a strength, it changes over hours, and the waves follow it. Every vessel feels the waves; trees, clouds, rain and the roll of a boat all follow the wind, so a look around tells you what the sea is doing.
+The sea has weather of its own. Wind has a direction and a strength, it changes over hours as lows and highs pass, and the waves follow it. Every vessel feels the waves; trees, clouds, rain and the roll of a boat all follow the wind, so a look around tells you what the sea is doing.
 
 ## Wind
 
-Out of a storm, the wind follows what weather stations measure on Earth: about 4 m/s over land, a gentle breeze, and about 7 m/s over the open sea, a moderate one. Off a coast it freshens over the first thousand blocks of water. Around those averages it wanders from about a third of them to nearly twice. Only the eye of a storm is calm. It changes slowly: a spell of wind lasts the better part of a day and stretches for thousands of blocks, so the wind where you stand is the wind for the whole crossing, unless a [storm](Storms) comes.
+The wind blows from high pressure to low, turned aside by the world's spin: to the right north of the equator, to the left south of it. One field of pressure lies over the whole world, and every wind you meet comes from it:
 
-Its direction follows the prevailing winds of the real world, set by latitude, and veers up to 60° either side of them:
+- **The belts.** They follow from the world's own climate, from how much colder the poles are than the equator. Near the equator lies the Hadley cell, about 20° to 25° wide in a world of the game's own climate, and inside it the trade winds blow from the east. Near its edge lie belts of high pressure, where the wind is light and the air dry. Poleward of it the westerlies blow, driven by the depressions that cross there. The game's world cools evenly all the way to its poles, so its westerlies reach the poles: there are no polar easterlies.
+- **The land.** A wide land builds high pressure over itself in winter, when it is colder than the sea, and low pressure in summer, when it is warmer. A small island is too small to build either.
+- **Lows and highs.** Depressions and highs drift across the world for days, and each turns the wind around itself ([Storms](Storms)). Between them the wind backs, veers, freshens and drops.
 
-| Latitude | Prevailing wind, north | Prevailing wind, south | On Earth |
-| --- | --- | --- | --- |
-| 0° to 30° | from the north-east | from the south-east | the trade winds |
-| 30° to 60° | from the south-west | from the north-west | the westerlies |
-| 60° to 90° | from the north-east | from the south-east | the polar easterlies |
+Over land the wind blows weaker than over the sea, and crosses the isobars toward the low at a steeper angle, since the ground drags on it harder.
 
-![The prevailing winds north of the equator: the trade winds from the north-east up to 30°, the westerlies from the south-west to 60°, the polar easterlies from the north-east to the pole](images/diagrams/prevailing-winds.svg)
+| Midsummer | Midwinter |
+| --- | --- |
+| ![Sea-level pressure over 8000 km around the spawn of a world in midsummer: low pressure in red to the north, high pressure in blue to the south, isobars every 4 hPa, coasts in black, and white arrows showing the wind, which blows from the west across the middle](images/weather/pressure-summer.png) | ![The same area in midwinter: the pressure falls more steeply from south to north, deep lows lie in the north, westerly winds blow across the north, and the trade winds blow from the east across the south](images/weather/pressure-winter.png) |
 
-Storms travel with the prevailing wind, so the sky upwind is where weather comes from.
+The maps show the pressure at sea level, from 970 hPa in red to 1040 in blue, north at the top. Winter's colder poles steepen the fall of pressure from the equator to the pole, so its westerlies blow harder and its lows run deeper.
+
+The lows and highs travel with the wind about 3 km up, which in the westerlies blows from the west, so the sky to the west is where your weather comes from there.
 
 Trees sway with the wind's strength. Their sway does not show its direction, because the game's foliage only bends one way; read the direction from the clouds, or from the coordinates readout: with the game's coordinates shown, a second line gives the wind where you stand, such as `WSW 6 Bft · 11 m/s`, where it blows from, its [force](#the-beaufort-scale) and its speed, in your own language.
 The wind pushes every vessel downwind, a light one with high sides the most: left alone, it drifts with the wind as well as the [current](Currents), and under way it is pushed a little sideways. A sail on the [outrigger](Outrigger-Canoe#sailing-it) or the [sailboat](Sailboat#sailing-it) drives you by it ([how](The-Science-of-the-Hull#under-sail)).
@@ -47,7 +49,7 @@ A wind raises waves by blowing across water, and how high they grow depends on t
 
 - **The fetch.** The fetch is the stretch of open water the wind has blown across before it reaches you, measured straight upwind to the shore. A pond barely ripples in a gale that raises a heavy sea in open water.
 - **The depth.** Shallow water holds the waves down and shortens them, so the same wind raises less in a shallow bay than offshore.
-- **The time.** Waves take hours to build, and days to build fully. The sea answers to the wind of the last half hour to three days, whichever raises it highest. A squall that has just arrived raises a short, choppy sea, and a gale that has blown all day a long, high one.
+- **The time.** Waves take hours to build, and days to build fully. The sea answers to the wind of the last half hour to three days, whichever raises it highest. A wind that has just risen raises a short, choppy sea, and a gale that has blown all day a long, high one.
 
 ![The fetch is the open water upwind of you, measured straight to the shore; over the shallows the waves stay low, over deep water they grow with the fetch](images/diagrams/fetch.svg)
 

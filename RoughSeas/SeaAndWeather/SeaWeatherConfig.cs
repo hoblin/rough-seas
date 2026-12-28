@@ -47,6 +47,8 @@ public class LowsConfig
     public double StepHours;
     public double LongestLifeHours;
     public double FillsBelowPascals;
+    public double SaturatedRoom;
+    public double LetGoHours;
     public double Peakedness;
     public double BuoyancyFrequency;
     public double TropopauseMetres;

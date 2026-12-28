@@ -231,7 +231,7 @@ public class Lows
         var steps = (int)Math.Ceiling(config.LongestLifeHours / config.StepHours);
         var seconds = config.StepHours * SecondsPerHour;
         var track = new List<LowState> { new(x, z, depth, 0) };
-        var (broad, tightMps, hours) = (depth, 0.0, bornHours);
+        var (broad, tightMps, hours, matured) = (depth, 0.0, bornHours, false);
         var proto = new Low
         {
             Key = key, IsLow = isLow, BornHours = bornHours, StepHours = config.StepHours, BroadMetres = broadMetres, TightMetres = tightMetres,
@@ -252,7 +252,8 @@ public class Lows
             var saturated = coriolis > 0 ? Gravity * here.GradientCelsiusPerMetre * config.TropopauseMetres / (coriolis * kelvin) : 0;
             var geostrophic = coriolis > 0 ? broad / broadMetres / (airDensity * coriolis) : double.PositiveInfinity;
             var room = saturated > 0 ? Math.Max(0, 1 - geostrophic * geostrophic / (8 * Math.PI * saturated * saturated)) : 0;
-            broad *= Math.Exp((growth * room - drag * broadMps / config.TropopauseMetres) * seconds);
+            matured |= room <= config.SaturatedRoom;
+            broad *= Math.Exp(((matured ? -growth : growth * room) - drag * broadMps / config.TropopauseMetres) * seconds);
 
             if (isLow && here.SeaShare >= 0.5 && here.SeaCelsius >= config.GenesisCelsius && (tightMps > 0 || ascent(x, z, hours) > 0))
             {
@@ -271,6 +272,16 @@ public class Lows
             z += globe.Blocks(driftZ * seconds);
             hours += config.StepHours;
             track.Add(new LowState(x, z, broad, tightMps));
+        }
+        var lettingGo = (int)Math.Ceiling(config.LetGoHours / config.StepHours);
+        if (track.Count > steps)
+        {
+            for (var step = 0; step < lettingGo && step < track.Count; step++)
+            {
+                var index = track.Count - 1 - step;
+                var share = (double)step / lettingGo;
+                track[index] = track[index] with { BroadPascals = track[index].BroadPascals * share, TightMps = track[index].TightMps * share };
+            }
         }
         return proto with { Track = [.. track] };
     }

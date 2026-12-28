@@ -13,7 +13,7 @@ If a game update changes the roll so that our patch no longer fits, we leave the
 
 ## Storms hold their thunder
 
-A storm's thunder shouldn't wait on a lucky roll. Every two seconds we look for the stormiest of five points in each region. Where a storm is strong there and its own event can play by that event's conditions (`heavythunder` for a squall or a hurricane, `lightthunder` for a gale), we set that event and hold it. The hold ends when the storm weakens or moves on, or when the event's conditions stop holding there; the event then plays out its time, and the region rolls as usual again.
+A storm's thunder shouldn't wait on a lucky roll. Every two seconds we look for the stormiest of five points in each region. Where a storm's wind there reaches about a third of a gale's and its own event can play by that event's conditions (`lightthunder` for a gale, `heavythunder` for a hurricane), we set that event and hold it. The hold ends when the storm weakens or moves on, or when the event's conditions stop holding there; the event then plays out its time, and the region rolls as usual again.
 
 While we hold a region's event, an event your mod sets there with `SetWeatherEvent` is replaced within two seconds. Set it where no storm is, or after the storm.
 

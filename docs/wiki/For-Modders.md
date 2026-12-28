@@ -26,6 +26,16 @@ Where a page touches physics, it says what the mod does and links [The science b
 
 If you build on these pages, or need something they don't give, tell us on the [issue tracker](https://github.com/hoblin/rough-seas/issues).
 
+### Weather from pressure
+
+The wind, the storms and the rain follow from one field of pressure over the world, and the air carries its warmth and moisture with the wind ([Wind and waves](Wind-and-Waves#wind), [Storms](Storms), [the science](The-Science-of-the-Weather)).
+
+- `config/seaweather.json` lost `prevailingWinds`, `background`, `storms` and `storm`, and gained `air` (the air's path, warmth, moisture and rain), `lows` (lows and highs, their growth, warm cores, drag, surface wind and storm names), `belts` (the Hadley cell, the trades and the westerlies) and `thermal` (the land's highs and lows). A patch to the old blocks patches nothing.
+- Storm types are gone: a storm is a low named by its wind, in `lows.names` (`gale` from 17.2 m/s with `lightthunder`, `hurricane` from 32.7 with `heavythunder`). `SeaState.StormCode` is one of those or null, never `squall`, and `StormPresence` is the strongest storm's wind against a gale's. `Storm` and `StormField` are gone; `ISeaModel.StormsWithin` gives `Low`s.
+- `ISeaWeather.At` and `CurrentAt` read the sea map on the server as on a client ([Where it comes from](Reading-the-Sea#where-it-comes-from)): cheap, the same on both sides, a few seconds behind, and zeros away from the players. `StormCode` now comes on a client too, and `SeaCurrent.WarmthCelsius` is null on both sides.
+- A second postfix on `ModTemperature.updateTemperature`, at `Priority.Low`, adds the wind's warmth or cold to the temperature in play, on both sides, for dates within a day of now ([Reading the weather](Reading-the-Weather#read-it-as-you-would-in-vanilla)). The rain of dates further off is vanilla's.
+- On the server, `/seas stage gale|hurricane [PEAK] [RADIUS]` takes the peak wind in m/s and the radius of the strongest wind in km; `/seas forecast` and `/seas passing` take `gale`, `hurricane` or `any`; `/seas storms` lists the lows and highs with their depth; `/seas series [DAYS] [STEP]` gives the weather at a place every few hours; `/seas draw LAYER` and `/seas film LAYER` draw `pressure`, `thermal`, `wind`, `warmth`, `rain` or `humidity` as pictures in the data folder's `RoughSeas/weather`.
+
 ### The seasons of the sea and the land
 
 The temperature in play is ours: each place's yearly mean from worldgen, and a season that swings wide on land and narrow and late on the sea, a coast between them by its share of sea ([Reading the weather](Reading-the-Weather#read-it-as-you-would-in-vanilla)).

@@ -100,7 +100,7 @@ public class SeaWeatherModelTests
     {
         var model = Fixtures.Model(seed: 42);
         var z = ZAt(45);
-        var gale = model.Lows.Stage(X, z, 1000, broadPascals: 5000, broadKm: 300, tightMps: 0, tightKm: 40, isLow: true);
+        var gale = model.Lows.Stage(X, z, 1000, broadPascals: 7000, broadKm: 300, tightMps: 0, tightKm: 40, isLow: true);
         var wind = model.Wind(X + model.Globe.Blocks(gale.BroadMetres), z, 1000);
 
         Assert.Equal("gale", wind.StormCode);
