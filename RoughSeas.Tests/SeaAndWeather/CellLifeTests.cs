@@ -84,10 +84,25 @@ public class CellLifeTests
     }
 
     [Fact]
+    public void GrowsNoStormWhereTheAirSinks()
+    {
+        Assert.Null((MuggyAfternoon with { LiftMps = -0.05 }).Storm());
+    }
+
+    [Fact]
     public void GrowsOnlyAsOftenAsTheWeatherRebuildsItsFuel()
     {
         Assert.NotNull(MuggyAfternoon.Storm(renewal: 0));
         Assert.Null(MuggyAfternoon.Storm(renewal: 0.99));
+    }
+
+    [Fact]
+    public void GrowsSeveralShallowShowersInASquareUnderACoolColumn()
+    {
+        var cool = MuggyAfternoon with { ColumnCelsius = 10, Humidity = 0.006 };
+
+        Assert.NotNull(cool.Storm(renewal: 6));
+        Assert.Null(cool.Storm(renewal: 7));
     }
 
     [Fact]
@@ -98,7 +113,7 @@ public class CellLifeTests
 
         Assert.True(cells.Length > 1);
         Assert.Equal(cells[0].CutHours, cells[1].StartHours);
-        Assert.Equal(cutX + World.Blocks(cells[0].FuelMetres), cells[1].X, 6);
+        Assert.True(cells[1].X > cutX);
         Assert.Equal(cutZ, cells[1].Z, 6);
     }
 

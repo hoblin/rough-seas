@@ -24,6 +24,7 @@ public readonly record struct SeaState(
     public double WindFromDegrees => Compass.FromDegrees(WindX, WindZ);
 }
 
+/// <param name="Flashes">Ground strikes from showers and thunderstorms, a square kilometre an hour.</param>
 public readonly record struct SeaSample(
     double WindX,
     double WindZ,

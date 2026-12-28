@@ -34,7 +34,7 @@ public class SeaWeatherModelTests
         Assert.All(Samples, sample =>
         {
             Assert.Equal(Model.Wind(sample.X, sample.Z, sample.Hours), other.Wind(sample.X, sample.Z, sample.Hours));
-            Assert.Equal(Model.RainCloudness(sample.X, sample.Z, sample.Hours), other.RainCloudness(sample.X, sample.Z, sample.Hours));
+            Assert.Equal(Model.RainMmPerHour(sample.X, sample.Z, sample.Hours), other.RainMmPerHour(sample.X, sample.Z, sample.Hours));
         });
     }
 

@@ -77,7 +77,7 @@ public class SeaWeatherModel
             airAt: Air.At,
             usualCelsius: surface.UsualCelsius,
             seaShare: SeaShareAt,
-            waterCelsius: (x, z, hours) => Math.Max(freezingCelsius, climateMap.SeaSurfaceCelsius(x, z, hours / hoursPerDay)),
+            waterCelsius: (x, z, hours) => Current(x, z, hours).WaterCelsius,
             daytimeCelsius: (x, z, hours) => daytime.At(x, z, hours)[0],
             tropics: (_, z, hours) => Belts.Tropics(Globe.Degrees(z), hours),
             lift: RisingHere,
@@ -151,12 +151,10 @@ public class SeaWeatherModel
     public double BackgroundRising(double x, double z, double hours) => backgroundRising.Converging(x, z, hours);
 
     /// <summary>The air's temperature less the place's usual one: what the wind has brought, less the chill of a storm's outflow.</summary>
-    public double AirWarmth(double x, double z, double hours, ConvectionHere? cells = null) =>
-        Air.At(x, z, hours).WarmthCelsius - (cells ?? Cells.At(x, z, hours)).CoolingKelvin;
+    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - Cells.At(x, z, hours).CoolingKelvin;
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
-    public double RainMmPerHour(double x, double z, double hours, ConvectionHere? cells = null) =>
-        Air.RainMmPerHour(x, z, hours) + (cells ?? Cells.At(x, z, hours)).RainMmPerHour;
+    public double RainMmPerHour(double x, double z, double hours) => Air.RainMmPerHour(x, z, hours) + Cells.At(x, z, hours).RainMmPerHour;
 
     public void Forget()
     {
@@ -202,8 +200,6 @@ public class SeaWeatherModel
         return means.ToArray();
     }
 
-    public double RainCloudness(double x, double z, double hours, ConvectionHere? cells = null) => config.Air.Cloudness(RainMmPerHour(x, z, hours, cells));
-
     public static bool Rains(double cloudness) => cloudness > 0.5;
 
     public bool IsSea(double x, double z) => basins.IsSea(x, z);
@@ -212,10 +208,10 @@ public class SeaWeatherModel
         currents.At(Globe.Degrees(z), Globe.PolewardZ(z), basins.At(x, z), waterCelsius(x, z, hours));
 
     /// <summary>The wind at 10 m: the pressure field's and the gust fronts' of showers and thunderstorms.</summary>
-    public WindSample Wind(double x, double z, double hours, ConvectionHere? cells = null)
+    public WindSample Wind(double x, double z, double hours)
     {
         var wind = LargeWind(x, z, hours);
-        var gusts = cells ?? Cells.At(x, z, hours);
+        var gusts = Cells.At(x, z, hours);
         return wind with { X = wind.X + gusts.GustX, Z = wind.Z + gusts.GustZ };
     }
 

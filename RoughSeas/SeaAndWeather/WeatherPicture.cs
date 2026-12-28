@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using RoughSeas.Climate;
 using SkiaSharp;
 
@@ -20,6 +21,11 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
     public virtual (double X, double Z)? Arrow(SeaWeatherModel model, double x, double z, double hours) => null;
 
     public virtual double ArrowFullScale => 1;
+
+    /// <summary>What it draws over its grid: the things the weather is made of, where they are.</summary>
+    public virtual void Overlay(SeaWeatherModel model, double hours, MapView view)
+    {
+    }
 
     protected static SKColor ThermalRamp(double share) => Ramp(share, PictureScale.Thermal);
 
@@ -86,9 +92,61 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
     /// <summary>The showers' and thunderstorms' own rain, and their gust fronts' wind, on a grid fine enough to show each.</summary>
     private class Showers() : WeatherLayer("showers", "mm/h of showers and thunderstorms, their gust fronts' wind", 0, 50)
     {
-        public override int? StepBlocks => 16;
+        private const double TrailHours = 3;
 
-        public override int RadiusBlocks => 3000;
+        public override int? StepBlocks => 4;
+
+        public override int RadiusBlocks => 1000;
+
+        /// <summary>
+        /// Each storm where it is: the ground its cells' rain crossed over the last hours as a pale swath, the edge of each living cell's rain
+        /// in its kind's colour, its gust front as a white ring, a mark while it strikes, and its name and stage.
+        /// </summary>
+        public override void Overlay(SeaWeatherModel model, double hours, MapView view)
+        {
+            var reach = view.RadiusBlocks * Math.Sqrt(2);
+            var trails = model.Cells.Reaching(view.CentreX - reach, view.CentreZ - reach, view.CentreX + reach, view.CentreZ + reach, hours - TrailHours, hours);
+            using var swath = new SKPaint { Color = new SKColor(255, 255, 255, 40), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round };
+            foreach (var cell in trails.Where(cell => cell.RainHours <= hours))
+            {
+                var (fromX, fromZ) = cell.At(cell.RainHours);
+                var (toX, toZ) = cell.At(Math.Min(hours, cell.EndHours));
+                swath.StrokeWidth = (float)(2 * model.Globe.Blocks(cell.RadiusMetres)) * view.PixelsPerBlock;
+                view.Canvas.DrawLine(view.Pixel(fromX, fromZ), view.Pixel(toX, toZ), swath);
+            }
+
+            using var edge = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+            using var front = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f, PathEffect = SKPathEffect.CreateDash([6, 4], 0) };
+            using var strike = new SKPaint { Color = new SKColor(255, 255, 160), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+            using var font = new SKFont(SKTypeface.Default, 12);
+            using var label = new SKPaint { Color = SKColors.White, IsAntialias = true };
+            foreach (var storm in model.Cells.Alive(view.CentreX, view.CentreZ, hours, reach))
+            {
+                var name = model.Cells.Name(storm);
+                edge.Color = name switch { "thunderstorm" => new SKColor(255, 210, 0), "squall" => new SKColor(255, 120, 40), _ => new SKColor(120, 200, 255) };
+                foreach (var cell in storm.Cells.Where(cell => cell.IsAlive(hours)))
+                {
+                    var (x, z) = cell.At(hours);
+                    var middle = view.Pixel(x, z);
+                    var radius = (float)model.Globe.Blocks(cell.RadiusMetres) * view.PixelsPerBlock;
+                    view.Canvas.DrawCircle(middle, radius, edge);
+                    if (cell.GustFrontMetres(hours) is > 0 and var gust) view.Canvas.DrawCircle(middle, (float)model.Globe.Blocks(gust) * view.PixelsPerBlock, front);
+                    if (cell.Flashes(0, hours) > 0) Bolt(view.Canvas, middle, strike);
+                    var stage = hours < cell.RainHours ? "growing" : hours < cell.CutHours ? "mature" : "raining out";
+                    view.Canvas.DrawText($"{name}, {stage}", middle.X + radius + 3, middle.Y + 4, SKTextAlign.Left, font, label);
+                }
+            }
+        }
+
+        private static void Bolt(SKCanvas canvas, SKPoint at, SKPaint paint)
+        {
+            using var path = new SKPath();
+            path.MoveTo(at.X + 3, at.Y - 9);
+            path.LineTo(at.X - 3, at.Y + 1);
+            path.LineTo(at.X + 3, at.Y - 1);
+            path.LineTo(at.X - 3, at.Y + 9);
+            canvas.DrawPath(path, paint);
+        }
 
         public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Cells.At(x, z, hours).RainMmPerHour;
 
@@ -116,7 +174,8 @@ public class WeatherPicture(SeaWeatherModel model, StaticMap map)
     public string Draw(WeatherLayer layer, double centreX, double centreZ, int radiusBlocks, double hours, string when, string path)
     {
         return new MapPicture(map).Draw(layer, centreX, centreZ, radiusBlocks, (x, z) => layer.Value(model, x, z, hours), when, path,
-            (x, z) => layer.Arrow(model, x, z, hours) ?? (0, 0), arrowFullScale: layer.ArrowFullScale, stepBlocks: layer.StepBlocks);
+            (x, z) => layer.Arrow(model, x, z, hours) ?? (0, 0), arrowFullScale: layer.ArrowFullScale, stepBlocks: layer.StepBlocks,
+            overlay: view => layer.Overlay(model, hours, view));
     }
 
     public static string Frame(string folder, WeatherLayer layer, int index) => Path.Combine(folder, $"{layer.Code}-{index:0000}.png");

@@ -72,6 +72,19 @@ public class SeaMapTests
     }
 
     [Fact]
+    public void BlowsAndChillsBehindAGustFrontItsSnapshotCarries()
+    {
+        hours = 0.1;
+        map.Receive(Snapshot(Thunderstorm with { GustConstant = 170.99759466766969, ColdKelvin = 6 }));
+
+        var behind = map.Sample(X + 10, Z);
+
+        Assert.Equal(8, behind.WindX, 6);
+        Assert.Equal(2, behind.WindZ, 6);
+        Assert.Equal(-3.6, behind.AirWarmth, 6);
+    }
+
+    [Fact]
     public void RainsNothingFromAThunderstormThatHasRainedOut()
     {
         hours = 2;

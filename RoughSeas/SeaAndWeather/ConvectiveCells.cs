@@ -48,7 +48,7 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
     private const int BornLimit = 400000;
     private const double SecondsPerHour = 3600;
 
-    private readonly ConcurrentDictionary<(int X, int Z, long Slot), Lazy<ConvectiveStorm?>> born = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z, long Slot), Lazy<ConvectiveStorm[]>> born = new(Environment.ProcessorCount, 0);
     private readonly ConcurrentDictionary<(int X, int Z, long Hour), ConvectiveCell[]> nearTile = new(Environment.ProcessorCount, 0);
     private int seeded;
     private int seedLimit = BornLimit;
@@ -82,6 +82,8 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
             .Where(storm => storm.Cells.Any(cell => cell.IsAlive(hours) && Distance(cell, x, z, hours) <= range))
             .Distinct()
             .OrderBy(storm => storm.Cells.Where(cell => cell.IsAlive(hours)).Min(cell => Distance(cell, x, z, hours)));
+
+    public string Name(ConvectiveStorm storm) => storm.Name(config);
 
     public void Forget()
     {
@@ -120,12 +122,12 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
             for (var cellX = (int)Math.Floor((x - travel) / cell); cellX <= (int)Math.Floor((x + travel) / cell); cellX++)
             for (var cellZ = (int)Math.Floor((z - travel) / cell); cellZ <= (int)Math.Floor((z + travel) / cell); cellZ++)
             {
-                var storm = born.GetOrAdd((cellX, cellZ, slot), static (key, cells) =>
+                var storms = born.GetOrAdd((cellX, cellZ, slot), static (key, cells) =>
                 {
                     Interlocked.Increment(ref cells.seeded);
-                    return new Lazy<ConvectiveStorm?>(() => cells.Brew(key.X, key.Z, key.Slot));
+                    return new Lazy<ConvectiveStorm[]>(() => cells.Brew(key.X, key.Z, key.Slot));
                 }, this).Value;
-                if (storm != null) yield return storm;
+                foreach (var storm in storms) yield return storm;
             }
         }
     }
@@ -158,15 +160,22 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
         }
     }
 
-    private ConvectiveStorm? Brew(int cellX, int cellZ, long slot)
+    /// <summary>The storms a square grows in a slot, each at its own place and moment, for as long as each next one finds the weather rebuilding enough for it.</summary>
+    private ConvectiveStorm[] Brew(int cellX, int cellZ, long slot)
     {
         var rand = new LCGRandom(seed + 15485863);
         rand.InitPositionSeed(cellX, (int)slot, cellZ);
         var cell = globe.Blocks(config.SeedKm * 1000);
-        var x = (cellX + rand.NextDouble()) * cell;
-        var z = (cellZ + rand.NextDouble()) * cell;
-        var bornHours = (slot + rand.NextDouble()) * config.SlotHours;
-        var calm = rand.NextDouble() * GameMath.TWOPI;
-        return life.Live((cellX, cellZ, slot), x, z, bornHours, calm, rand.NextDouble());
+        var storms = new List<ConvectiveStorm>();
+        while (true)
+        {
+            var x = (cellX + rand.NextDouble()) * cell;
+            var z = (cellZ + rand.NextDouble()) * cell;
+            var bornHours = (slot + rand.NextDouble()) * config.SlotHours;
+            var calm = rand.NextDouble() * GameMath.TWOPI;
+            var index = storms.Count;
+            if (life.Live((cellX, cellZ, slot, index), x, z, bornHours, calm, index + rand.NextDouble()) is not { } storm) return [.. storms];
+            storms.Add(storm);
+        }
     }
 }

@@ -14,7 +14,7 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
     private const double MillimetresPerMetre = 1000;
     private const double MetresPerKm = 1000;
 
-    /// <summary>The farthest from its middle a cell's rain, gust front or chill reaches: the fuel area of the tallest cell the column allows, and three of its radii beyond.</summary>
+    /// <summary>The farthest from its middle a cell's rain, gust front or chill reaches: the fuel radius of the tallest cell the column allows, and its footprint beyond.</summary>
     public double WidestReachMetres { get; } = Widest(config, air, convection.Column);
 
     private static double Widest(ConvectionConfig config, AirConfig air, Column column)
@@ -23,15 +23,15 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var surface = air.SurfacePascals;
         var spread = Math.Sqrt((surface - column.Pascals(surface, config.WarmestCelsius, config.Column.TopMetres))
                                / (surface - column.Pascals(surface, config.WarmestCelsius, air.BoundaryLayerMetres)));
-        return radius * spread + 3 * radius;
+        return radius * spread + ConvectiveCell.FootprintRadii * radius;
     }
 
     /// <param name="renewal">
     /// The seed's draw against how many storms its square hosts in its slot: as many as the weather rebuilds, within the
     /// slot, the instability one storm takes from its own fuel area, for each fuel area the square holds (convective
-    /// quasi-equilibrium, Arakawa and Schubert 1974).
+    /// quasi-equilibrium, Arakawa and Schubert 1974). The square's n-th storm draws from n to n + 1.
     /// </param>
-    public ConvectiveStorm? Live((int X, int Z, long Slot) key, double x, double z, double bornHours, double calmRadians, double renewal)
+    public ConvectiveStorm? Live((int X, int Z, long Slot, int Index) key, double x, double z, double bornHours, double calmRadians, double renewal)
     {
         var cells = new List<ConvectiveCell>();
         var (seedX, seedZ) = (x, z);

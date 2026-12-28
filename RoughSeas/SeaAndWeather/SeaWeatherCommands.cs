@@ -204,13 +204,26 @@ public static class SeaWeatherCommands
         var (celsius, rainfall) = weather.Climate.At(pos.X, pos.Z);
         var now = sea.Clock.Hours;
         var hours = Enumerable.Range(0, (int)Math.Ceiling(span / stepHours)).Select(step => now + step * stepHours).ToArray();
-        double Share(System.Func<double, double> rain) => (double)hours.Count(hour => SeaWeatherModel.Rains(sea.Config.Air.Cloudness(rain(hour)))) / hours.Length;
-        var all = Share(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
-        var large = Share(hour => weather.Air.RainMmPerHour(pos.X, pos.Z, hour));
-        var cells = Share(hour => weather.Cells.At(pos.X, pos.Z, hour).RainMmPerHour);
+        bool[] Raining(System.Func<double, double> rain) => hours.Select(hour => SeaWeatherModel.Rains(sea.Config.Air.Cloudness(rain(hour)))).ToArray();
+        double Share(bool[] raining) => (double)raining.Count(wet => wet) / raining.Length;
+        string Spells(bool[] raining)
+        {
+            var spells = new List<double>();
+            var run = 0;
+            foreach (var wet in raining.Append(false))
+            {
+                if (wet) run++;
+                else if (run > 0) (spells, run) = (spells.Append(run * stepHours).ToList(), 0);
+            }
+            return spells.Count == 0 ? "no spells" : $"{spells.Count} spells, the longest {spells.Max():0.0} h, {spells.Count(hoursLong => hoursLong >= 12)} of 12 h or more";
+        }
+        var all = Raining(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
+        var large = Raining(hour => weather.Air.RainMmPerHour(pos.X, pos.Z, hour));
+        var cells = Raining(hour => weather.Cells.At(pos.X, pos.Z, hour).RainMmPerHour);
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
-            + $"Over the next {span:0} hours it rains {all:P1} of the time: the large weather {large:P1}, showers and thunderstorms {cells:P1}";
+            + $"Over the next {span:0} hours it rains {Share(all):P1} of the time ({Spells(all)}): the large weather {Share(large):P1} ({Spells(large)}), "
+            + $"showers and thunderstorms {Share(cells):P1} ({Spells(cells)})";
     }
 
     private static string Storms(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
@@ -310,7 +323,8 @@ public static class SeaWeatherCommands
         {
             var at = fromHours + frame * stepHours;
             var day = at / hoursPerDay;
-            picture.Draw(layer, pos.X, pos.Z, radius, at, $"day {day:0.00}, month {sea.Model.Weather.YearRel(at) * 12 + 1:0.0}", WeatherPicture.Frame(folder, layer, frame));
+            var clock = TimeSpan.FromHours((day - Math.Floor(day)) * 24);
+            picture.Draw(layer, pos.X, pos.Z, radius, at, $"day {Math.Floor(day):0} {clock:hh\\:mm}, month {sea.Model.Weather.YearRel(at) * 12 + 1:0.0}", WeatherPicture.Frame(folder, layer, frame));
             if (frame % 20 == 0) sea.Log("film {0}: frame {1} of {2}, {3:0} s", layer.Code, frame + 1, frames, (DateTime.UtcNow - started).TotalSeconds);
         }
         return $"{frames} frames in {folder}";

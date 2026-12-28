@@ -38,20 +38,16 @@ public class ConvectiveCellsTests
     }
 
     [Fact]
-    public void RainsAtAPlaceWhatEveryStormRoundItRains()
+    public void AddsTheRainAndGustsOfStormsSideBySideAndFeelsTheColdestChill()
     {
-        var cells = Settled.Cells();
-        var (x, z) = UnderARainingCell(cells);
-        var expected = cells.Alive(x, z, Hours, Range)
-            .SelectMany(storm => storm.Cells)
-            .Where(cell => cell.IsAlive(Hours))
-            .Sum(cell =>
-            {
-                var (cellX, cellZ) = cell.At(Hours);
-                return cell.RainMmPerHour(World.Metres(Math.Sqrt((x - cellX) * (x - cellX) + (z - cellZ) * (z - cellZ))), Hours);
-            });
+        ConvectiveCell overhead = new(0, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 80, 170.99759466766969, 0, 6, 0, 10000, 0);
+        var beside = overhead with { X = 10, PeakMmPerHour = 40, ColdKelvin = 4 };
 
-        Assert.True(expected > 0);
-        Assert.Equal(expected, cells.At(x, z, Hours).RainMmPerHour, 6);
+        var here = ConvectionHere.Of([overhead, beside], 0, 0, 1, 200);
+
+        Assert.Equal(114.0858, here.RainMmPerHour, 4);
+        Assert.Equal(-4, here.GustX, 6);
+        Assert.Equal(0, here.GustZ, 6);
+        Assert.Equal(6, here.CoolingKelvin, 6);
     }
 }

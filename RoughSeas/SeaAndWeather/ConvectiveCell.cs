@@ -38,6 +38,9 @@ public sealed record ConvectiveCell(
 {
     private const double SecondsPerHour = 3600;
 
+    /// <summary>How many of its radii out its rain and lightning are still counted.</summary>
+    public const double FootprintRadii = 3;
+
     public (double X, double Z) At(double hours) => (X + VelocityX * (hours - StartHours), Z + VelocityZ * (hours - StartHours));
 
     public bool IsAlive(double hours) => hours >= StartHours && hours < EndHours;
@@ -62,10 +65,10 @@ public sealed record ConvectiveCell(
         return FrontMetres(hours);
     }
 
-    private double FrontMetres(double hours)
-    {
-        return Math.Pow(Math.Pow(RadiusMetres, 4.0 / 3) + 4.0 / 3 * GustConstant * (hours - RainHours) * SecondsPerHour, 0.75);
-    }
+    private double FrontMetres(double hours) => FrontMetres(RadiusMetres, GustConstant, hours - RainHours);
+
+    private static double FrontMetres(double radiusMetres, double gustConstant, double sinceRainHours) =>
+        Math.Pow(Math.Pow(radiusMetres, 4.0 / 3) + 4.0 / 3 * gustConstant * sinceRainHours * SecondsPerHour, 0.75);
 
     public double GustFrontMps(double hours) => GustFrontMetres(hours) is > 0 and var front ? GustConstant / Math.Cbrt(front) : 0;
 
@@ -78,7 +81,7 @@ public sealed record ConvectiveCell(
     public double FuelArea => Math.PI * FuelMetres * FuelMetres;
 
     /// <summary>The farthest from its middle its rain, gust front or chill reaches over its life.</summary>
-    public double ReachMetres => Math.Max(3 * RadiusMetres, GustConstant > 0 ? FrontMetres(EndHours) : 0);
+    public double ReachMetres { get; } = Math.Max(FootprintRadii * RadiusMetres, GustConstant > 0 ? FrontMetres(RadiusMetres, GustConstant, EndHours - RainHours) : 0);
 
     /// <summary>How much colder its outflow makes the air at a place: none ahead of its gust front, growing to all of its chill over its own radius behind it.</summary>
     public double Cooling(double metres, double hours) =>
@@ -96,7 +99,7 @@ public sealed record ConvectiveCell(
 }
 
 /// <summary>A shower or a thunderstorm: a cell, and the daughters its gust fronts set off, as long as they find food.</summary>
-public sealed record ConvectiveStorm((int X, int Z, long Slot) Key, double BornHours, ConvectiveCell[] Cells)
+public sealed record ConvectiveStorm((int X, int Z, long Slot, int Index) Key, double BornHours, ConvectiveCell[] Cells)
 {
     public double DiesHours => Cells.Max(cell => cell.EndHours);
 

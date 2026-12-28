@@ -23,7 +23,7 @@ internal sealed record ConvectionPlace(double ColumnCelsius = 23, double Humidit
 
     public CellLife Life() => new(Config, Fixtures.Config().Air, World, Convection());
 
-    public ConvectiveStorm? Storm(double renewal = 0) => Life().Live((0, 0, 0), 0, 0, 0, 0, renewal);
+    public ConvectiveStorm? Storm(double renewal = 0) => Life().Live((0, 0, 0, 0), 0, 0, 0, 0, renewal);
 
     public ConvectiveCell Cell() => Life().Cell(Convection().At(0, 0, 0), 0, 0, 0);
 
