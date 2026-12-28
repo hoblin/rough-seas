@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 
 namespace RoughSeas.SeaAndWeather;
 
@@ -80,26 +81,29 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
         var blocks = globe.Blocks(seconds);
         var (x, z, hours) = ((cellX + 0.5) * cellBlocks, (cellZ + 0.5) * cellBlocks, slot * step);
         var usualHere = here.UsualCelsius(x, z, hours);
-        double air = 0, humidity = 0, airLeft = 1, humidityLeft = 1;
-        for (var i = 0; i < config.MemoryHours / step && Math.Max(airLeft, humidityLeft) > config.ForgottenShare; i++)
+        var path = new List<(Surface Under, double Taken, double Up)>();
+        var left = 1.0;
+        for (var i = 0; i < config.MemoryHours / step && left > config.ForgottenShare; i++)
         {
             var (firstX, firstZ) = wind(x, z, hours);
             var (midX, midZ, midHours) = (x - firstX * blocks / 2, z - firstZ * blocks / 2, hours - step / 2);
             var (windX, windZ) = wind(midX, midZ, midHours);
             var under = surface.At(midX, midZ, midHours);
             var taken = 1 - Math.Exp(-Mixing(under) * Math.Sqrt(windX * windX + windZ * windZ + config.GustMps * config.GustMps) * seconds);
-            var up = rising(midX, midZ, midHours);
-            var kept = up > 0 ? Math.Exp(-up * seconds / config.BoundaryLayerMetres) : 1;
-            air += airLeft * taken * under.Celsius;
-            airLeft *= 1 - taken;
-            humidity += humidityLeft * taken * kept * Available(under) * Saturation(under.Celsius);
-            humidityLeft *= (1 - taken) * kept;
+            path.Add((under, taken, rising(midX, midZ, midHours)));
+            left *= 1 - taken;
             (x, z, hours) = (x - windX * blocks, z - windZ * blocks, hours - step);
         }
-        var usualThere = surface.UsualCelsius(x, z, hours);
+        var air = surface.UsualCelsius(x, z, hours);
         var start = surface.At(x, z, hours);
-        air += airLeft * usualThere;
-        humidity += humidityLeft * Math.Min(Saturation(usualThere), Available(start) * Saturation(start.Celsius));
+        var humidity = Math.Min(Saturation(air), Available(start) * Saturation(start.Celsius));
+        for (var i = path.Count - 1; i >= 0; i--)
+        {
+            var (under, taken, up) = path[i];
+            air += taken * (under.Celsius - air);
+            humidity += taken * (Available(under) * Saturation(under.Celsius) - humidity);
+            if (up > 0) humidity *= Math.Exp(-up * seconds / config.BoundaryLayerMetres);
+        }
         return new AirSample(air - usualHere, Math.Min(humidity, Saturation(air)));
     }
 

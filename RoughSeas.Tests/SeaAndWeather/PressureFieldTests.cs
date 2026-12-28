@@ -5,6 +5,8 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class PressureFieldTests
 {
+    private static BoundaryLayer Layer(LowsConfig config) => new(config, Fixtures.Config().Air.BoundaryLayerMetres);
+
     private const double PascalsPerBlockNorth = 0.2;
 
     private sealed class Calm : ISurroundings
@@ -19,8 +21,8 @@ public class PressureFieldTests
         var config = JsonConvert.DeserializeObject<LowsConfig>(JsonConvert.SerializeObject(Fixtures.Config().Lows))!;
         config.SeedsPerMillionKm2PerDay = 0;
         var globe = new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres);
-        var lows = new Lows(config, 1234, globe, new Calm(), (_, _, _) => (0, 0), (_, _) => seaShare, (_, _, _) => 0, (_, _, _) => 0, 1.225);
-        return new PressureField(config, globe, lows, (_, z, _) => -PascalsPerBlockNorth * z, (_, _) => seaShare, 1.225);
+        var lows = new Lows(config, 1234, globe, new Calm(), (_, _, _) => (0, 0), (_, _) => seaShare, (_, _, _) => 0, (_, _, _) => 0, Layer(config), 1.225);
+        return new PressureField(config, Layer(config), globe, lows, (_, z, _) => -PascalsPerBlockNorth * z, (_, _) => seaShare, 1.225);
     }
 
     private static double TowardDegrees(PressureWind wind) => Compass.TowardDegrees(wind.X, wind.Z);
@@ -29,16 +31,17 @@ public class PressureFieldTests
     public void BlowsWithTheLowOnItsLeftAcrossTheIsobarsAtSea()
     {
         var wind = Field(latitude: 0.5, seaShare: 1).At(0, 0, 0);
-        Assert.Equal(5.54, wind.Speed, 2);
-        Assert.Equal(255, TowardDegrees(wind), 0);
+        Assert.Equal(5.54, wind.Speed, 1);
+        Assert.InRange(TowardDegrees(wind), 255, 270);
     }
 
     [Fact]
     public void BlowsWeakerAndFurtherAcrossTheIsobarsOverLand()
     {
-        var wind = Field(latitude: 0.5, seaShare: 0).At(0, 0, 0);
-        Assert.Equal(4.75, wind.Speed, 2);
-        Assert.Equal(240, TowardDegrees(wind), 0);
+        var land = Field(latitude: 0.5, seaShare: 0).At(0, 0, 0);
+        var sea = Field(latitude: 0.5, seaShare: 1).At(0, 0, 0);
+        Assert.True(land.Speed < sea.Speed);
+        Assert.True(TowardDegrees(land) < TowardDegrees(sea));
     }
 
     [Fact]

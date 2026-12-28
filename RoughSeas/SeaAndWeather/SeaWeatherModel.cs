@@ -43,7 +43,8 @@ public class SeaWeatherModel
         currents = new OceanCurrents(config.Currents, freezingCelsius);
         showers = new Showers(seed, config.Showers, climate);
         Zonal = new ZonalClimate(config.Belts, Globe, seasonalCelsius, hoursPerDay, mapSizeX, centreZ, polarEquatorBlocks);
-        Belts = new Belts(config.Belts, config.Lows, Zonal, hoursPerDay, air);
+        Layer = new BoundaryLayer(config.Lows, config.Air.BoundaryLayerMetres);
+        Belts = new Belts(config.Belts, config.Lows, Layer, Zonal, hoursPerDay, air);
         Thermal = new ThermalPressure(config.Thermal, climateMap, Globe);
         surroundings = new Surroundings(config.Lows, climateMap, Globe, hoursPerDay, freezingCelsius, seasonalCelsius);
         steering = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
@@ -56,8 +57,8 @@ public class SeaWeatherModel
             config.Air.CoarseNodeBlocks / 2);
         ascent = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) => [BackgroundRising(x, z, hours)]);
         Lows = new Lows(config.Lows, seed, Globe, surroundings, (x, z, hours) => { var at = steering.At(x, z, hours); return (at[0], at[1]); },
-            SeaShareAt, (x, z, hours) => ascent.At(x, z, hours)[0], (_, z, hours) => Belts.ShearMps(Globe.Degrees(z), hours), air);
-        Pressure = new PressureField(config.Lows, Globe, Lows, BackgroundPascals, SeaShareAt, air);
+            SeaShareAt, (x, z, hours) => ascent.At(x, z, hours)[0], (_, z, hours) => Belts.ShearMps(Globe.Degrees(z), hours), Layer, air);
+        Pressure = new PressureField(config.Lows, Layer, Globe, Lows, BackgroundPascals, SeaShareAt, air);
         Rising = new Rising(climateMap.Static, Globe, Pressure.BoundaryLayer, Pressure.Transport, config.Air.DivergenceStepBlocks);
         var coarseRising = new Rising(climateMap.Static, Globe, Pressure.BoundaryLayer, Pressure.Transport, config.Air.CoarseNodeBlocks / 2);
         coarse = new Lattice(config.Air.CoarseNodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
@@ -77,6 +78,8 @@ public class SeaWeatherModel
     public double RisingHere(double x, double z, double hours) => Rising.MetresPerSecond(x, z, hours) + Upglide.MetresPerSecond(x, z, hours);
 
     public Globe Globe { get; }
+
+    public BoundaryLayer Layer { get; }
 
     public ZonalClimate Zonal { get; }
 

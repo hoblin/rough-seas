@@ -24,6 +24,7 @@ public class Lows
     private readonly ISurroundings around;
     private readonly Func<double, double, double> seaShare;
     private readonly LowLife life;
+    private readonly BoundaryLayer layer;
     private readonly SystemWind wind;
     private readonly double airDensity;
     private readonly ConcurrentDictionary<(int X, int Z, long Slot), Lazy<PressureSystem?>> born = new(Environment.ProcessorCount, 0);
@@ -33,8 +34,9 @@ public class Lows
     private int brewed;
 
     public Lows(LowsConfig config, long seed, Globe globe, ISurroundings around, Func<double, double, double, (double X, double Z)> steering,
-        Func<double, double, double> seaShare, Func<double, double, double, double> ascent, Func<double, double, double, double> shear, double airDensity)
+        Func<double, double, double> seaShare, Func<double, double, double, double> ascent, Func<double, double, double, double> shear, BoundaryLayer layer, double airDensity)
     {
+        this.layer = layer;
         this.config = config;
         this.seed = seed;
         this.globe = globe;
@@ -52,8 +54,6 @@ public class Lows
         string? code = null;
         var coriolis = globe.Coriolis(z);
         var share = seaShare(x, z);
-        var surface = config.Surface;
-        var inflow = surface.InflowRadians(share);
         foreach (var system in Near(x, z, hours))
         {
             if (!system.IsAlive(hours)) continue;
@@ -67,6 +67,7 @@ public class Lows
             var speed = wind.SurfaceRatio(shape, metres, coriolis, gradient, share) * gradient;
             if (metres > 1e-6 && speed > 0)
             {
+                var inflow = layer.InflowRadians(share, gradient, coriolis);
                 var (radialX, radialZ) = (dx / metres, dz / metres);
                 var spin = system.Sense * (coriolis >= 0 ? 1 : -1);
                 var (tangentX, tangentZ) = (radialZ * spin, -radialX * spin);

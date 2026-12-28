@@ -6,7 +6,7 @@ namespace RoughSeas.SeaAndWeather;
 
 public readonly record struct Belt(double[] Pascals, double[] SurfaceMps, double[] ShearMps, double HadleyDegrees);
 
-public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, double hoursPerDay, double airDensity)
+public class Belts(BeltsConfig config, LowsConfig lows, BoundaryLayer layer, ZonalClimate zonal, double hoursPerDay, double airDensity)
 {
     private const double Gravity = 9.81;
     private const double Kelvin = 273.15;
@@ -37,13 +37,14 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
     private (Belt North, Belt South) Build(long day)
     {
         var hours = day * hoursPerDay;
-        var (north, northMean) = Hemisphere(true, hours);
-        var (south, southMean) = Hemisphere(false, hours);
+        var rising = Math.Abs(ThermalEquatorDegrees(hours));
+        var (north, northMean) = Hemisphere(true, hours, rising);
+        var (south, southMean) = Hemisphere(false, hours, rising);
         var mean = (northMean + southMean) / 2;
         return (north with { Pascals = north.Pascals.Select(p => p - mean).ToArray() }, south with { Pascals = south.Pascals.Select(p => p - mean).ToArray() });
     }
 
-    private (Belt Belt, double MeanPascals) Hemisphere(bool north, double hours)
+    private (Belt Belt, double MeanPascals) Hemisphere(bool north, double hours, double risingDegrees)
     {
         var profile = zonal.Profile(north, hours);
         var hadley = zonal.HadleyDegrees(north, hours);
@@ -80,37 +81,48 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
             weighed += weight * pascals[row];
             weights += weight;
         }
-        var shear = Shear(thermalWinds, free, hadley);
-        return (new Belt(pascals, free.Select((wind, row) => wind * AlongIsobars(row * RowDegrees)).ToArray(), shear, hadley), weighed / weights);
+        var shear = Shear(thermalWinds, free, hadley, risingDegrees);
+        return (new Belt(pascals, free.Select((wind, row) => wind * AlongIsobars(row * RowDegrees, wind)).ToArray(), shear, hadley), weighed / weights);
     }
 
-    private double[] Shear(double[] thermalWinds, double[] free, double hadley)
+    private double[] Shear(double[] thermalWinds, double[] free, double hadley, double risingDegrees)
     {
         var deep = lows.WarmCore.ShearSpanMetres / config.TropopauseMetres;
         var jet = Row(thermalWinds, hadley) * deep;
-        var edge = Conserving(hadley);
+        var edge = Conserving(hadley, risingDegrees);
         return Enumerable.Range(0, Rows).Select(row =>
         {
             var degrees = row * RowDegrees;
             var outside = Math.Clamp((degrees - hadley) / config.WeakGradientEdgeDegrees, 0, 1);
             var smooth = outside * outside * (3 - 2 * outside);
-            var upper = edge > 0 ? jet * Conserving(Math.Min(degrees, hadley)) / edge : 0;
+            var upper = edge > 0 ? jet * Conserving(Math.Min(degrees, hadley), risingDegrees) / edge : 0;
             return smooth * Math.Abs(thermalWinds[row] * deep) + (1 - smooth) * Math.Abs(upper - free[row]);
         }).ToArray();
     }
 
-    private static double Conserving(double degrees)
+    private static double Conserving(double degrees, double risingDegrees)
     {
-        var radians = degrees * Math.PI / 180;
-        return Math.Sin(radians) * Math.Sin(radians) / Math.Cos(radians);
+        var (here, rising) = (Math.Cos(degrees * Math.PI / 180), Math.Cos(risingDegrees * Math.PI / 180));
+        return (rising * rising - here * here) / here;
+    }
+
+    private double ThermalEquatorDegrees(double hours)
+    {
+        var (north, south) = (zonal.Profile(true, hours), zonal.Profile(false, hours));
+        var signed = Enumerable.Range(1 - Rows, 2 * Rows - 1).Select(row => (Degrees: row * RowDegrees, Celsius: row >= 0 ? north[row] : south[-row])).ToArray();
+        var warmest = Array.IndexOf(signed, signed.MaxBy(entry => entry.Celsius));
+        if (warmest <= 0 || warmest >= signed.Length - 1) return signed[warmest].Degrees;
+        var (before, at, after) = (signed[warmest - 1].Celsius, signed[warmest].Celsius, signed[warmest + 1].Celsius);
+        var bend = before - 2 * at + after;
+        return signed[warmest].Degrees + (bend < 0 ? 0.5 * (before - after) / bend * RowDegrees : 0);
     }
 
     private static double Trade(double degrees, double hadley) =>
         degrees < hadley ? Math.Sin(degrees * Math.PI / 180) * Math.Sin(Math.PI * degrees / hadley) : 0;
 
-    private double AlongIsobars(double degrees) => lows.Surface.AlongIsobars(1, 2 * Globe.RotationPerSecond * Math.Sin(degrees * Math.PI / 180));
+    private double AlongIsobars(double degrees, double freeMps) => layer.AlongIsobars(1, Math.Abs(freeMps), 2 * Globe.RotationPerSecond * Math.Sin(degrees * Math.PI / 180));
 
-    private static double Balance(double[] westerlies, double[] trades, Func<double, double> surfaceShare)
+    private static double Balance(double[] westerlies, double[] trades, Func<double, double, double> surfaceShare)
     {
         double Torque(double strength)
         {
@@ -118,7 +130,8 @@ public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, doub
             for (var step = 0; step <= TorqueSteps; step++)
             {
                 var degrees = 90.0 * step / TorqueSteps;
-                var wind = surfaceShare(degrees) * (Row(westerlies, degrees) - strength * Row(trades, degrees));
+                var free = Row(westerlies, degrees) - strength * Row(trades, degrees);
+                var wind = surfaceShare(degrees, free) * free;
                 var cos = Math.Cos(degrees * Math.PI / 180);
                 sum += Math.Abs(wind) * wind * cos * cos * (step is 0 or TorqueSteps ? 0.5 : 1);
             }

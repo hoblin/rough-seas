@@ -89,7 +89,7 @@
         "potentialIntensity": { "baseMps": 28.2, "riseMps": 55.8, "perCelsius": 0.1813, "referenceCelsius": 30, "warmestCelsius": 30 },
         "betaDriftMps": 2,
         "fastestMps": 15,
-        "surface": { "seaRatio": 0.7, "seaInflowDegrees": 15, "landRatio": 0.6, "landInflowDegrees": 30 },
+        "surface": { "seaRatio": 0.7, "landRatio": 0.6 },
         "weatherEventPresence": 0.35,
         "names": [
             { "code": "gale", "minMps": 17.2, "weatherEvent": "lightthunder" },
@@ -120,7 +120,7 @@
             "betaDriftMps": "A vortex drifts across the steering wind at 1 to 3 m/s, a low toward the pole and west, a high toward the equator and west, by the change of the Coriolis force across it (Holland 1983, JAS 40; Chan and Williams 1987, JAS 44)",
             "fastestMps": "Depressions move at 15 to 55 km/h (Lodise et al. 2022, Fig. 5): none faster than 15 m/s, which bounds how far one is looked for",
             "fillsBelowPascals": "A low shallower than half a hectopascal is too weak to find and is let go",
-            "surface": "The wind at 10 m blows about 0.7 of the free wind over the sea, 10 to 20° across the isobars toward the low (lecture notes after Roll 1965, Physics of the Marine Atmosphere); over land two thirds and 30 to 35° (Aerographer's Mate, tpub; Penn State METEO 3)",
+            "surface": "The wind at 10 m blows about 0.7 of the free wind over the sea (lecture notes after Roll 1965, Physics of the Marine Atmosphere); over land two thirds (Aerographer's Mate, tpub; Penn State METEO 3). How far it turns across the isobars follows from the friction layer's slab, f k×V + r V = −∇p/ρ, r = C_D (u₁₀/V)² |V| / h (Holton and Hakim), with the drags here and the air's boundary layer; the notes' 10 to 20° at sea and 30 to 35° over land are the 10 m wind's own, where the slab's mean turns about 3° and 12°",
             "names": "Beaufort's own names for a wind of 17.2 m/s and of 32.7 m/s: a gale and a hurricane; the event each brings is the one vanilla's storms bring"
         }
     },

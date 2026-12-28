@@ -8,8 +8,8 @@ public readonly record struct PressureWind(double Pascals, double X, double Z, d
     public double Speed => Math.Sqrt(X * X + Z * Z);
 }
 
-public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<double, double, double, double> background, Func<double, double, double> seaShare,
-    double airDensity)
+public class PressureField(LowsConfig config, BoundaryLayer layer, Globe globe, Lows lows, Func<double, double, double, double> background,
+    Func<double, double, double> seaShare, double airDensity)
 {
     private const int NodeBlocks = 512;
     private readonly Lattice nodes = new(NodeBlocks, 1, true, (x, z, hours) =>
@@ -82,10 +82,9 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
         var (pushX, pushZ) = CoarsePush(x, z, hours, stepBlocks);
         var push = Math.Sqrt(pushX * pushX + pushZ * pushZ);
         if (push <= 0) return (0, 0);
-        var (windX, windZ) = Balanced(pushX, pushZ, z, share);
+        var (windX, windZ) = layer.Slab(pushX, pushZ, globe.Coriolis(z), share);
         var across = (windX * pushX + windZ * pushZ) / push;
-        var scale = 1 / (Ratio(share) * Math.Cos(Inflow(share)));
-        return ((windX - across * pushX / push) * scale, (windZ - across * pushZ / push) * scale);
+        return (windX - across * pushX / push, windZ - across * pushZ / push);
     }
 
     private (double X, double Z) CoarsePush(double x, double z, double hours, double stepBlocks)
@@ -103,24 +102,22 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
 
     private (double X, double Z) Balanced(double pushX, double pushZ, double z, double share)
     {
-        var inflow = Inflow(share);
-        var friction = config.Surface.FrictionPerSecond(share);
-        var coriolis = globe.Coriolis(z);
-        var scale = Ratio(share) / Math.Cos(inflow) / (friction * friction + coriolis * coriolis);
-        return (scale * (friction * pushX - coriolis * pushZ), scale * (friction * pushZ + coriolis * pushX));
+        var (windX, windZ) = layer.Slab(pushX, pushZ, globe.Coriolis(z), share);
+        var ratio = Ratio(share);
+        return (windX * ratio, windZ * ratio);
     }
 
     private (double X, double Z) Ekman(double windX, double windZ, double z, double share)
     {
         var drag = share * config.SeaDrag + (1 - share) * config.LandDrag;
-        var friction = config.Surface.FrictionPerSecond(share);
+        var speed = Math.Sqrt(windX * windX + windZ * windZ);
+        if (speed <= 0) return (0, 0);
+        var friction = layer.FrictionPerSecond(share, speed / Ratio(share));
         var coriolis = globe.Coriolis(z);
         var turning = Math.Abs(coriolis) >= friction ? coriolis : (coriolis >= 0 ? friction : -friction);
-        var scale = drag * Math.Sqrt(windX * windX + windZ * windZ) / turning;
+        var scale = drag * speed / turning;
         return (scale * windZ, -scale * windX);
     }
 
     private double Ratio(double share) => config.Surface.Ratio(share);
-
-    private double Inflow(double share) => config.Surface.InflowRadians(share);
 }
