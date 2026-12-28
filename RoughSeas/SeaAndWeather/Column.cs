@@ -4,8 +4,8 @@ namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
 /// The column a parcel rises through. Outside the tropics it cools at the standard lapse rate up to the tropopause and
-/// holds its temperature above; inside the Hadley cell convection holds the free troposphere on the moist adiabat of the
-/// air that convects there, the sea's, up to the tropical tropopause (Emanuel, Neelin and Bretherton 1994), the same over
+/// holds its temperature above; inside the Hadley cell convection holds the free troposphere on the reversible adiabat of
+/// the air that convects there, the sea's, up to the tropical tropopause (Emanuel, Neelin and Bretherton 1994), the same over
 /// every place, since the tropics' upper air keeps no contrast; across the cell's edge the two blend by its
 /// share of the tropics.
 /// </summary>
@@ -101,17 +101,41 @@ public class Column(SoundingConfig config)
     {
         var step = config.StepMetres;
         var profile = new double[(int)(config.TopMetres / step) + 1];
-        var lcl = CondensationMetres(tropical.Celsius, tropical.Humidity, surfacePascals, tropical.Celsius);
-        var adiabat = tropical.Celsius;
         for (var i = 0; i < profile.Length; i++)
         {
             var metres = i * step;
             var standard = columnCelsius - Lapse * Math.Min(metres, config.TropopauseMetres);
-            profile[i] = (1 - tropics) * standard + tropics * adiabat;
-            if (metres >= config.TropicalTropopauseMetres) continue;
-            adiabat = metres + step <= lcl
-                ? adiabat - Moisture.DryLapse * step
-                : MoistStep(metres < lcl ? tropical.Celsius - Moisture.DryLapse * lcl : adiabat, Math.Max(metres, lcl), metres + step - Math.Max(metres, lcl), surfacePascals, tropical.Celsius);
+            profile[i] = standard;
+        }
+        if (tropics <= 0) return profile;
+        var warm = Tropical(surfacePascals, tropical);
+        for (var i = 0; i < profile.Length; i++) profile[i] += tropics * (warm[i] - profile[i]);
+        return profile;
+    }
+
+    /// <summary>
+    /// The temperature of air as heavy as the convecting air rising with all its water, which the tropics' column is nearly
+    /// neutral to (Xu and Emanuel 1989): that air's reversible adiabat, less the weight of the cloud water it carries.
+    /// </summary>
+    private double[] Tropical(double surfacePascals, SurfaceAir convecting)
+    {
+        var step = config.StepMetres;
+        var profile = new double[(int)(config.TopMetres / step) + 1];
+        var lcl = CondensationMetres(convecting.Celsius, convecting.Humidity, surfacePascals, convecting.Celsius);
+        var total = convecting.Humidity / (1 - convecting.Humidity);
+        var kelvin = Moisture.Kelvin + convecting.Celsius - Moisture.DryLapse * lcl;
+        var entropy = Moisture.SaturatedEntropy(kelvin, total, Pascals(surfacePascals, convecting.Celsius, lcl));
+        for (var i = 0; i < profile.Length; i++)
+        {
+            var metres = Math.Min(i * step, config.TropicalTropopauseMetres);
+            if (metres <= lcl)
+            {
+                profile[i] = convecting.Celsius - Moisture.DryLapse * metres;
+                continue;
+            }
+            var pascals = Pascals(surfacePascals, convecting.Celsius, metres);
+            kelvin = Moisture.ReversibleKelvin(entropy, total, pascals, kelvin);
+            profile[i] = kelvin / (1 + total - Moisture.SaturatedRatio(kelvin, pascals)) - Moisture.Kelvin;
         }
         return profile;
     }

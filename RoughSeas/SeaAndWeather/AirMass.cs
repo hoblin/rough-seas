@@ -17,8 +17,15 @@ public interface IAirSurface
 /// <param name="Humidity">Specific humidity, kg of vapour a kg of air.</param>
 public readonly record struct AirSample(double WarmthCelsius, double Humidity);
 
+/// <summary>
+/// The air mixed through the lowest kilometre, traced back along the wind: it takes the warmth and moisture of what it
+/// crosses and rains its moisture out where it climbs a slope. Where winds meet it loses none, since the air that comes in
+/// brings as much as the air that rises takes.
+/// </summary>
+/// <param name="climbing">How fast the ground lifts the air on its way, m/s.</param>
+/// <param name="risingHere">All that lifts the air at a place, m/s, which its rain falls by.</param>
 public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Globe globe, int cellBlocks,
-    Func<double, double, double, (double X, double Z)> wind, Func<double, double> surfaceRatio, Func<double, double, double, double> rising,
+    Func<double, double, double, (double X, double Z)> wind, Func<double, double> surfaceRatio, Func<double, double, double, double> climbing,
     Func<double, double, double, double> risingHere)
 {
     private const int CacheLimit = 16384;
@@ -87,7 +94,7 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
             var under = surface.At(midX, midZ, midHours);
             var tenMetre = surfaceRatio(under.SeaShare) * Math.Sqrt(windX * windX + windZ * windZ);
             var taken = 1 - Math.Exp(-Mixing(under) * Math.Sqrt(tenMetre * tenMetre + config.GustMps * config.GustMps) * seconds);
-            path.Add((under, taken, rising(midX, midZ, midHours)));
+            path.Add((under, taken, climbing(midX, midZ, midHours)));
             left *= 1 - taken;
             (x, z, hours) = (x - windX * blocks, z - windZ * blocks, hours - step);
         }

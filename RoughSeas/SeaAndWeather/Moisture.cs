@@ -15,6 +15,8 @@ public static class Moisture
     private const double BoltonSlope = 17.67;
     private const double BoltonCelsius = 243.5;
     private const double VapourToDryAir = 0.622;
+    private const double WaterHeat = 4190.0;
+    private const double VapourHeat = 1870.0;
 
     /// <summary>The dry adiabatic lapse rate, g / c_p, K/m.</summary>
     public const double DryLapse = Gravity / SpecificHeat;
@@ -24,6 +26,39 @@ public static class Moisture
     {
         var vapour = BoltonPascals * Math.Exp(BoltonSlope * celsius / (celsius + BoltonCelsius));
         return VapourToDryAir * vapour / (pascals - (1 - VapourToDryAir) * vapour);
+    }
+
+    /// <summary>
+    /// The temperature a saturated parcel that keeps all its water has at a pressure, K, by its entropy (c_p + r_t c_l) ln T −
+    /// R ln p_d + L r / T, which reversible ascent conserves (AMS Glossary, equivalent potential temperature; Emanuel 1994),
+    /// found from a guess near it.
+    /// </summary>
+    /// <param name="total">Its vapour and cloud water together, kg a kg of dry air.</param>
+    public static double ReversibleKelvin(double entropy, double total, double pascals, double guessKelvin)
+    {
+        var kelvin = guessKelvin;
+        for (var i = 0; i < 3; i++)
+        {
+            var ratio = SaturatedRatio(kelvin, pascals);
+            var slope = (SpecificHeat + total * WaterHeat + LatentHeat * LatentHeat * ratio * VapourToDryAir / (DryGasConstant * kelvin * kelvin)) / kelvin;
+            kelvin -= (SaturatedEntropy(kelvin, total, pascals) - entropy) / slope;
+        }
+        return kelvin;
+    }
+
+    public static double SaturatedEntropy(double kelvin, double total, double pascals)
+    {
+        var ratio = SaturatedRatio(kelvin, pascals);
+        var dryPascals = pascals * VapourToDryAir / (VapourToDryAir + ratio);
+        var latent = LatentHeat - (WaterHeat - VapourHeat) * (kelvin - Kelvin);
+        return (SpecificHeat + total * WaterHeat) * Math.Log(kelvin) - DryGasConstant * Math.Log(dryPascals) + latent * ratio / kelvin;
+    }
+
+    /// <summary>The vapour saturated air holds, kg a kg of dry air.</summary>
+    public static double SaturatedRatio(double kelvin, double pascals)
+    {
+        var humidity = Saturation(kelvin - Kelvin, pascals);
+        return humidity / (1 - humidity);
     }
 
     /// <summary>

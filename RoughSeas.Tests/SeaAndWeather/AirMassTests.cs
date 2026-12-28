@@ -67,6 +67,14 @@ public class AirMassTests
         Assert.Equal(0.0115, air.At(0, 0, Now).Humidity, 4);
     }
 
+    [Theory]
+    [InlineData(7, 0.725)]
+    [InlineData(4, 0.602)]
+    public void SettlesSeaAirDrierInAWeakerWind(double mps, double share)
+    {
+        Assert.Equal(share, Fixtures.Config().Air.SettledHumidityShare(mps), 3);
+    }
+
     [Fact]
     public void DriesOutOverADesert()
     {

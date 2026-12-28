@@ -25,15 +25,24 @@ public class ColumnTests
     }
 
     [Fact]
-    public void FindsNoBuoyancyInTheTropicsForAirNoWarmerOrDamperThanTheBoundaryLayersOwn()
+    public void HoldsTheTropicsNearlyNeutralToTheirOwnSeaAir()
     {
-        Assert.False(Column.Lift(new(28, 0.020), new(28, 0.020), Sea, 28, new(28, 0.020), 1).Deep);
+        Assert.InRange(Column.Lift(new(28, 0.018), new(28, 0.018), Sea, 28, new(28, 0.018), 1).Cape, 500, 2000);
     }
 
     [Fact]
-    public void FindsBuoyancyInTheTropicsForSurfaceAirOverWaterWarmerThanTheAir()
+    public void FindsNoBuoyancyInTheTropicsForAirDrierThanTheirSeaAir()
     {
-        Assert.InRange(Column.Lift(new(30, 0.020), new(30, 0.020), Sea, 28, new(28, 0.020), 1).Cape, 200, 2500);
+        Assert.False(Column.Lift(new(28, 0.012), new(28, 0.012), Sea, 28, new(28, 0.018), 1).Deep);
+    }
+
+    [Fact]
+    public void CoolsSaturatedAirThatKeepsItsWaterFrom27To3DegreesAsItRisesToHalfThePressure()
+    {
+        var total = Moisture.SaturatedRatio(300, 100000);
+        var entropy = Moisture.SaturatedEntropy(300, total, 100000);
+
+        Assert.Equal(2.69, Moisture.ReversibleKelvin(entropy, total, 50000, 280) - 273.15, 2);
     }
 
     [Fact]

@@ -40,6 +40,13 @@ public class AirConfig
     public double HeavyRainMmPerHour;
     public double InPlayDays;
 
+    /// <summary>The share of the water's saturation the air over a sea settles at in a 10 m wind, taking up its vapour below and the drier free air above.</summary>
+    public double SettledHumidityShare(double tenMetreMps)
+    {
+        var uptake = SeaTransfer * Math.Sqrt(tenMetreMps * tenMetreMps + GustMps * GustMps);
+        return uptake / (uptake + EntrainmentMps * (1 - FreeAirMoistureShare));
+    }
+
     /// <summary>
     /// Rain on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain falls above 0.5,
     /// its rainfall the excess, heaviest at heavy rain.

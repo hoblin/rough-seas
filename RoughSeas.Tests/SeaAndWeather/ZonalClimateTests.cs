@@ -30,6 +30,14 @@ public class ZonalClimateTests
         Assert.Equal(31, Zonal(latitude => 40 - 60 * Math.Abs(latitude)).TropicalCelsius(0), 0);
     }
 
+    [Theory]
+    [InlineData(0, 40)]
+    [InlineData(25, 31)]
+    public void StandsTheTropicsUpperAirOnTheirMeanOrOnAWarmerLatitudesOwnAir(double degrees, double celsius)
+    {
+        Assert.Equal(celsius, Zonal(latitude => 40 - 60 * Math.Abs(latitude)).ConvectingCelsius(degrees, 0), 0);
+    }
+
     [Fact]
     public void ReadsTheClimateAlongALatitude()
     {

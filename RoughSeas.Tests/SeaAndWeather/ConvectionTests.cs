@@ -1,3 +1,4 @@
+using RoughSeas.SeaAndWeather;
 using static RoughSeas.Tests.SeaAndWeather.ConvectionPlace;
 
 namespace RoughSeas.Tests.SeaAndWeather;
@@ -60,5 +61,14 @@ public class ConvectionTests
     public void GrowsNothingOverATropicalDesertUnderTheTropicsOwnWarmUpperAir()
     {
         Assert.False(TropicalDesert.Convection().At(0, 0, 0).Triggered);
+    }
+
+    [Fact]
+    public void CountsNoWindFromAnotherSideTowardAGustsSea()
+    {
+        var gust = new WindSample(0, 10, 0, null, null, 0);
+
+        Assert.Equal(6, new WindSample(8, 6, 0, null, null, 0).AlongMps(gust), 9);
+        Assert.Equal(0, new WindSample(0, -10, 0, null, null, 0).AlongMps(gust));
     }
 }

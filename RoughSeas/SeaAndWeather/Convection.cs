@@ -31,7 +31,7 @@ public readonly record struct Food(
     public bool Triggered => Sounding.Deep && Sounding.LclExcessKelvin + TriggerKelvin >= 0;
 }
 
-/// <summary>Where the air that reaches a place goes: its wind and its large-scale rising, m/s.</summary>
+/// <summary>The way the air reaches a place: its wind, and how fast the ground lifts it, m/s.</summary>
 public readonly record struct AirFlow(double WindX, double WindZ, double UpMps);
 
 public class ConvectionConfig
@@ -107,10 +107,11 @@ public readonly record struct LowestAir(double Celsius, double Humidity, double 
 }
 
 /// <summary>Reads the food a place offers: the surface air over its ground or sea against the column of the air above it.</summary>
+/// <param name="convecting">The sea air whose ascent holds the tropics' upper air over a latitude.</param>
 public class Convection(ConvectionConfig config, AirConfig air, Column column, Globe globe, Func<double, double, double, AirSample> airAt,
     Func<double, double, double, double> usualCelsius, Func<double, double, double> seaShare, Func<double, double, double, double> waterCelsius,
-    Func<double, double, double, DaysHeat> daysHeat, Func<double, double, double> tropics, Func<double, double> tropicalCelsius,
-    Func<double, double, double, double> lift, Func<double, double, double, AirFlow> flow,
+    Func<double, double, double, DaysHeat> daysHeat, Func<double, double, double> tropics, Func<double, double, SurfaceAir> convecting,
+    Func<double, double, double, double> lift, Func<double, double, double, double> groundLift, Func<double, double, double, AirFlow> flow,
     Func<double, double, double, (double X, double Z)> steering, Func<double, double, double, (double X, double Z)> surfaceWind)
 {
     private const double SecondsPerHour = 3600;
@@ -126,7 +127,7 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, G
         var lowest = Lowest(x, z, hours);
         var celsius = lowest.Celsius + lowest.SeaShare * (waterCelsius(x, z, hours) - lowest.ColumnCelsius);
         var parcel = new SurfaceAir(celsius, Math.Min(lowest.Humidity, Moisture.Saturation(celsius, air.SurfacePascals)));
-        return (column.Lift(parcel, lowest.Air, air.SurfacePascals, lowest.ColumnCelsius, Tropical(hours), tropics(z, hours)), lowest, parcel.Humidity);
+        return (column.Lift(parcel, lowest.Air, air.SurfacePascals, lowest.ColumnCelsius, convecting(z, hours), tropics(z, hours)), lowest, parcel.Humidity);
     }
 
     public Food At(double x, double z, double hours)
@@ -137,7 +138,7 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, G
         var (steerX, steerZ) = steering(x, z, hours);
         var (windX, windZ) = surfaceWind(x, z, hours);
         return new Food(sounding, lowest.Celsius, lowest.ColumnCelsius, humidity, up, config.Trigger.Kelvin(up, sounding.LclMetres), steerX, steerZ,
-            steerX - windX, steerZ - windZ, lowest.SeaShare, Rebuilding(x, z, hours, sounding, lowest, up));
+            steerX - windX, steerZ - windZ, lowest.SeaShare, Rebuilding(x, z, hours, sounding, lowest));
     }
 
     private LowestAir Lowest(double x, double z, double hours)
@@ -149,26 +150,26 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, G
         return new LowestAir(columnCelsius + land * heat.Celsius, sample.Humidity + land * heat.Vapour, columnCelsius, 1 - land);
     }
 
-    /// <summary>The air whose ascent holds the tropics' upper air: the sea's, at the tropics' mean temperature.</summary>
-    private SurfaceAir Tropical(double hours)
-    {
-        var celsius = tropicalCelsius(hours);
-        return new SurfaceAir(celsius, config.Column.TropicalHumidityShare * Moisture.Saturation(celsius, air.SurfacePascals));
-    }
-
     /// <summary>
     /// The column's destabilising, K of the cloud's depth an hour (Arakawa and Schubert 1974): the troposphere cooling to
-    /// space less what its sinking warms it, and the moist static energy the lowest air has gained over the last hour on its
-    /// way, as heat or as vapour, spread over the depth of the cloud. Air cooling or drying takes it away. The vapour rising
-    /// air condensed is no loss: its heat stays in the column.
+    /// space, less the warmth of air sinking where the ground's drag spreads it or a slope lets it down, and the moist
+    /// static energy the lowest air has gained over the last hour, on its way and from the ground here, as heat or as
+    /// vapour, spread over the depth of the cloud. Air cooling or drying takes it away. The vapour rising air condensed is
+    /// no loss: its heat stays in the column. The sinking that answers the cooling itself, and cold air's under its own
+    /// advection, take nothing: the storms' own return flow is the one, and the column is already as cold as the other.
     /// </summary>
-    private double Rebuilding(double x, double z, double hours, Sounding sounding, LowestAir lowest, double up)
+    private double Rebuilding(double x, double z, double hours, Sounding sounding, LowestAir lowest)
     {
-        var aloft = air.RadiativeCoolingKelvinPerDay / 24 + Math.Min(0, up) * SecondsPerHour * column.SinkingWarmsKelvinPerMetre;
+        var aloft = air.RadiativeCoolingKelvinPerDay / 24 + Math.Min(0, groundLift(x, z, hours)) * SecondsPerHour * column.SinkingWarmsKelvinPerMetre;
         var way = flow(x, z, hours);
-        var before = Lowest(x - globe.Blocks(way.WindX * SecondsPerHour), z - globe.Blocks(way.WindZ * SecondsPerHour), hours - 1);
-        var condensed = lowest.Humidity * Math.Max(0, way.UpMps) * SecondsPerHour / air.BoundaryLayerMetres;
-        var gained = lowest.Celsius - before.Celsius + Moisture.LatentHeat / Moisture.SpecificHeat * (lowest.Humidity - before.Humidity + condensed);
+        var (beforeX, beforeZ) = (x - globe.Blocks(way.WindX * SecondsPerHour), z - globe.Blocks(way.WindZ * SecondsPerHour));
+        var (now, before) = (airAt(x, z, hours), airAt(beforeX, beforeZ, hours - 1));
+        var (heat, earlier) = (daysHeat(x, z, hours), daysHeat(x, z, hours - 1));
+        var land = 1 - lowest.SeaShare;
+        var condensed = now.Humidity * Math.Max(0, way.UpMps) * SecondsPerHour / air.BoundaryLayerMetres;
+        var warmed = lowest.ColumnCelsius - usualCelsius(beforeX, beforeZ, hours - 1) - before.WarmthCelsius + land * (heat.Celsius - earlier.Celsius);
+        var moistened = now.Humidity - before.Humidity + condensed + land * (heat.Vapour - earlier.Vapour);
+        var gained = warmed + Moisture.LatentHeat / Moisture.SpecificHeat * moistened;
         var layer = sounding.SurfacePascals - column.Pascals(sounding.SurfacePascals, lowest.ColumnCelsius, air.BoundaryLayerMetres);
         return aloft + gained * layer / (sounding.LclPascals - sounding.ElPascals);
     }

@@ -32,7 +32,7 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     public SeaState At(double x, double z, double totalHours)
     {
         var wind = model.Wind(x, z, totalHours);
-        var (height, period) = Waves(x, z, totalHours, wind);
+        var (height, period, _) = Waves(x, z, totalHours);
         return new SeaState(wind.X, wind.Z, beaufort.ForceAt(wind.Speed).Force, height, period, wind.Presence, wind.StormCode);
     }
 
@@ -41,9 +41,8 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     /// <summary>The large weather at a place for the sea map's grid: its wind, rain and warmth without the showers and thunderstorms, which the map carries as cells; the waves, raised by both.</summary>
     public SeaSample Sample(double x, double z, double hours)
     {
-        var wind = model.Wind(x, z, hours);
         var large = model.LargeWind(x, z, hours);
-        var (height, period) = Waves(x, z, hours, wind);
+        var (height, period, _) = Waves(x, z, hours);
         var current = model.Current(x, z, hours);
         var everyday = EverydayWavesAt(x, z, hours);
         return new SeaSample(large.X, large.Z, large.Presence, model.Air.RainMmPerHour(x, z, hours), height, period, current.X, current.Z, current.WaterCelsius,
@@ -52,7 +51,11 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
 
     public SeaCurrent CurrentAt(double x, double z) => model.Current(x, z, Now);
 
-    public (double Height, double Period) WavesAt(double x, double z, double hours) => Waves(x, z, hours, model.Wind(x, z, hours));
+    public (double Height, double Period) WavesAt(double x, double z, double hours)
+    {
+        var (height, period, _) = Waves(x, z, hours);
+        return (height, period);
+    }
 
     public (double Height, double Period) EverydayWavesIn(double cellX, double cellZ, int cellBlocks, double hours) =>
         SeaMapServer.CellSamples
@@ -102,11 +105,11 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
         var highest = Enumerable.Range(-1, 3)
             .SelectMany(dx => Enumerable.Range(-1, 3).SelectMany(dz => SamplesOf(regionX + dx, regionZ + dz, regionSize)))
             .Concat(water ?? [])
-            .Select(at => At(at.X, at.Z, hours))
-            .MaxBy(state => state.WaveHeight);
-        var generation = highest.WaveHeight > 0 ? new WaveGeneration(Math.Atan2(highest.WindZ, highest.WindX), highest.WavePeriod) : default;
+            .Select(at => Waves(at.X, at.Z, hours))
+            .MaxBy(waves => waves.Height);
+        var generation = highest.Height > 0 ? new WaveGeneration(Math.Atan2(highest.Wind.Z, highest.Wind.X), highest.Period) : default;
         sea.Log("waves of region {0} {1} at slot {2}: toward {3:F0}°, every {4:F1} s, under {5:F1} m; {6} ms",
-            regionX, regionZ, slot, (generation.TowardRadians * 180 / Math.PI + 360) % 360, generation.Period, highest.WaveHeight, started.ElapsedMilliseconds);
+            regionX, regionZ, slot, (generation.TowardRadians * 180 / Math.PI + 360) % 360, generation.Period, highest.Height, started.ElapsedMilliseconds);
         return generations[(regionX, regionZ, slot)] = generation;
     }
 
@@ -126,13 +129,20 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
         return mps;
     }
 
-    private (double Height, double Period) Waves(double x, double z, double hours, WindSample wind)
+    /// <summary>The higher of two seas: the one the large weather's wind has raised over days, and the young one the gusts of showers and thunderstorms raise their own way.</summary>
+    private (double Height, double Period, WindSample Wind) Waves(double x, double z, double hours)
     {
-        if (wind.Speed <= 0) return (0, 0);
+        var large = Raised(x, z, model.LargeWind(x, z, hours), () => model.SustainedWinds(x, z, hours));
+        var young = Raised(x, z, model.Wind(x, z, hours), () => model.GustyWinds(x, z, hours));
+        return young.Height > large.Height ? young : large;
+    }
+
+    private (double Height, double Period, WindSample Wind) Raised(double x, double z, WindSample wind, Func<(double Hours, double Mps)[]> means)
+    {
+        if (wind.Speed <= 0) return default;
         var reach = water.Upwind(x, z, Compass.Radians(wind.X, wind.Z));
-        if (reach.FetchMetres <= 0) return (0, 0);
-        return model.SustainedWinds(x, z, hours, wind.Speed)
-            .Select(sustained => windSea.Grow(sustained.Mps, reach.FetchMetres, reach.MeanDepthMetres, sustained.Hours))
-            .MaxBy(sea => sea.Height);
+        if (reach.FetchMetres <= 0) return (0, 0, wind);
+        var (height, period) = means().Select(mean => windSea.Grow(mean.Mps, reach.FetchMetres, reach.MeanDepthMetres, mean.Hours)).MaxBy(sea => sea.Height);
+        return (height, period, wind);
     }
 }

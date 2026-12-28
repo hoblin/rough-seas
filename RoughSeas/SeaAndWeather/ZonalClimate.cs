@@ -68,23 +68,34 @@ public class ZonalClimate
         return Math.Min(90, width / PlanetRadiusMetres * 180 / Math.PI);
     }
 
-    /// <summary>The tropics' mean temperature: over both hemispheres' rows inside the Hadley cell, by their area.</summary>
+    /// <summary>
+    /// The temperature of the sea air whose convection holds the tropics' upper air over a latitude: the tropics' mean, or the
+    /// latitude's own where that is warmer, since convection there warms the air above it to its own adiabat.
+    /// </summary>
+    public double ConvectingCelsius(double degrees, double hours) => Math.Max(TropicalCelsius(hours), CelsiusAt(degrees >= 0, degrees, hours));
+
+    /// <summary>The tropics' mean temperature: over both hemispheres inside the Hadley cell, by their area.</summary>
     public double TropicalCelsius(double hours)
     {
         double weighed = 0, weights = 0;
         foreach (var north in new[] { true, false })
         {
             var profile = Profile(north, hours);
-            var within = (int)Math.Min(Rows - 1, HadleyDegrees(north, hours) / RowDegrees);
-            for (var row = 0; row <= within; row++)
+            var hadley = HadleyDegrees(north, hours);
+            for (var row = 0; row < Rows; row++)
             {
-                var weight = Math.Cos(row * RowDegrees * Math.PI / 180) * (row == 0 ? 0.5 : 1);
+                var weight = InsideHadley(row, hadley);
+                if (weight == 0) break;
                 weighed += weight * profile[row];
                 weights += weight;
             }
         }
         return weighed / weights;
     }
+
+    /// <summary>A row's area inside a Hadley cell that reaches this far, relative to a full row at the equator.</summary>
+    public static double InsideHadley(int row, double hadleyDegrees) =>
+        Math.Cos(row * RowDegrees * Math.PI / 180) * (row == 0 ? 0.5 : Math.Clamp(hadleyDegrees / RowDegrees - row + 0.5, 0, 1));
 
     public void Forget() => profiles.Clear();
 

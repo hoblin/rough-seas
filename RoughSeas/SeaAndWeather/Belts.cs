@@ -26,6 +26,22 @@ public class Belts(BeltsConfig config, LowsConfig lows, BoundaryLayer layer, Zon
 
     public double HadleyDegrees(double degrees, double hours) => Day(hours, degrees >= 0).HadleyDegrees;
 
+    /// <summary>The trades' mean wind at 10 m over the sea, by area over both hemispheres inside the Hadley cell.</summary>
+    public double TradesMps(double hours)
+    {
+        double weighed = 0, weights = 0;
+        foreach (var belt in new[] { Day(hours, true), Day(hours, false) })
+        {
+            for (var row = 0; row < Rows; row++)
+            {
+                var weight = ZonalClimate.InsideHadley(row, belt.HadleyDegrees);
+                weighed += weight * Math.Abs(belt.SurfaceMps[row]);
+                weights += weight;
+            }
+        }
+        return weights > 0 ? weighed / weights : 0;
+    }
+
     /// <summary>How far a latitude lies inside the Hadley cell, where the free troposphere holds almost no temperature gradient: 1 inside, 0 outside, blended over its edge.</summary>
     public double Tropics(double degrees, double hours) =>
         1 - GameMath.SmoothStep(Math.Clamp((Math.Abs(degrees) - HadleyDegrees(degrees, hours)) / config.WeakGradientEdgeDegrees, 0, 1));

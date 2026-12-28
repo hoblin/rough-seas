@@ -38,7 +38,6 @@ public readonly record struct SurfaceAir(double Celsius, double Humidity);
 
 public class SoundingConfig
 {
-    public double TropicalHumidityShare;
     public double LapseKelvinPerKm;
     public double TropopauseMetres;
     public double TropicalTropopauseMetres;
