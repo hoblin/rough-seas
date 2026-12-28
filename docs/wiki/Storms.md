@@ -1,4 +1,4 @@
-Storms are the deep lows of the world's weather. Lows and highs drift across the world for days, each with a place, a size and a path: the same low reaches a ship at sea and the coast it is heading for, hours apart. A low that deepens far enough is a storm. Storms raise the [wind and the waves](Wind-and-Waves), bring rain, and in warm air [lightning](Lightning).
+Storms are the deep lows of the world's weather. Lows and highs drift across the world for days, each with a place, a size and a path: the same low reaches a ship at sea and the coast it is heading for, hours apart. A low that deepens far enough is a storm. Storms raise the [wind and the waves](Wind-and-Waves), bring rain, and in warm air [lightning](Lightning). Inside the weather they make, smaller storms grow and pass within the hour: [showers, thunderstorms and squalls](#showers-thunderstorms-and-squalls).
 
 ![A sailboat in a gale](images/mechanics/gale.webp)
 
@@ -19,7 +19,7 @@ Sizes and speeds are real distances. In blocks they follow the world's scale: a 
 
 A day in the game is a day: a gale blows for days as a real one does. Only the calendar is shorter, so a game winter of 27 days holds fewer gales than a real winter of 90.
 
-The thunder is the game's own weather, played where it can play: thunder needs warm, wet air, so a storm thunders only where its rain is heavy enough and the air at least 12 °C, and a cold gale brings snow instead. Away from storms the game's other weather keeps its own rules: a warm shower may rumble, a cold downpour may hail, and a dry, calm sea brings nothing. Weather from other mods plays by the same rules.
+The thunder of a gale is the game's own weather, played where it can play: thunder needs warm, wet air, so a gale thunders only where its rain is heavy enough and the air at least 12 °C, and a cold gale brings snow instead. Elsewhere the game's other weather keeps its own rules: a cold downpour may hail, and a dry, calm sea brings nothing. Weather from other mods plays by the same rules. A thunderstorm's lightning is its own, below.
 
 ## Where they grow
 
@@ -51,6 +51,38 @@ A depression warns you before it arrives:
 That is your time to make for shore, or to [anchor](Anchoring) far out where the waves can't [throw your vessel ashore](Mooring#thrown-ashore). Once the centre has passed, the wind veers, turning with the sun, and the sky clears. The sea goes on running high for hours after the wind drops.
 
 A high brings the opposite: light winds and quiet days, the time to make a long crossing.
+
+## Showers, thunderstorms and squalls
+
+Showers, thunderstorms and squalls are small storms, a few kilometres across, that grow inside the weather the lows and highs bring. Each lives about an hour, though one can set off another beside it, and a chain of them can last for hours. They are the same everywhere for everyone: two players side by side see the same storm.
+
+A small storm grows where warm, moist air near the ground can rise through the air above it:
+
+- **Warm wet land on a summer afternoon** brings the most. The sun heats the ground through the morning, and from noon the storms tower up, thickest over forest and wet ground and rare over dry plains. They die away in the evening.
+- **Rising air** sets them off at any hour: ahead of a low, where the winds meet and on windward slopes.
+- **Cold air over warm sea** raises showers on the water.
+- **A high** brings none. Its air sinks and holds every storm down, however muggy the day.
+
+A small storm moves with the wind a few kilometres up, so it comes from upwind. Its name comes from what it grew into:
+
+- **A thunderstorm** strikes [lightning](Lightning): its cloud towers high enough to freeze. Over land it strikes about five times as often as over the sea.
+- **A squall** is a storm whose gust front raises the wind by 8 m/s or more without lightning.
+- **A shower** only rains.
+
+A thunderstorm brings a squall of its own too. Its rain drags cold air down, and the cold air rushes out ahead of the rain as a gust front.
+
+![Showers and thunderstorms over a coast through a summer day, from the weather map](images/weather/showers-day.webp)
+
+*A summer day over a subtropical coast, from the weather map: quiet in the morning, thunderstorms over the land from noon, gone by night. Each dot is a storm's rain; the arrows are its gust front.*
+
+### Reading a small storm
+
+- A dark tower stands under clear sky beside it, and it comes on the wind.
+- First the gust front hits: the wind jumps and swings round toward you from the storm, and the treetops bend.
+- The air turns cold, then the rain pours down, heavier than any low's.
+- After a quarter of an hour the rain eases and the wind settles back.
+
+At sea the gust front raises a short, steep sea within minutes. Take in sail before it reaches you: it hits a sail all at once. A squall's rain also fills a [bilge](Bailing) fast.
 
 ## What a storm does at sea
 

@@ -36,6 +36,15 @@ The wind, the storms and the rain follow from one field of pressure over the wor
 - A second postfix on `ModTemperature.updateTemperature`, at `Priority.Low`, adds the wind's warmth or cold to the temperature in play, on both sides, for dates within a day of now ([Reading the weather](Reading-the-Weather#read-it-as-you-would-in-vanilla)). Dates further off get vanilla's rain and the climate's temperature without the wind's part.
 - On the server, `/seas stage gale|hurricane [PEAK] [RADIUS]` takes the peak wind in m/s and a radius in km, a gale's e-folding or a hurricane's core; `/seas forecast` and `/seas passing` take `gale`, `hurricane` or `any`; `/seas storms` lists the lows and highs with their depth; `/seas series [DAYS] [STEP]` gives the weather at a place every few hours; `/seas draw LAYER` and `/seas film LAYER` draw `pressure`, `thermal`, `wind`, `warmth`, `rain` or `humidity` as pictures in the data folder's `RoughSeas/weather`.
 
+### Showers, thunderstorms and squalls
+
+Showers, thunderstorms and squalls grow from seeds of their own in the weather the lows leave ([Storms](Storms#showers-thunderstorms-and-squalls), [the science](The-Science-of-the-Weather#showers-thunderstorms-and-squalls)).
+
+- `config/seaweather.json` lost `showers` and gained `convection`: the column a parcel rises through, the trigger, a cell's life, its gust front, its lightning and the seeds. A patch to `showers` patches nothing.
+- A storm's gust front is in the wind at 10 m, its rain in the rain, its chill in the air's warmth, so `ISeaWeather.At` and vanilla's wind, rain and temperature carry them. They are not lows: `SeaState.StormCode`, `StormPresence` and `ISeaModel.StormsWithin` know nothing of them.
+- `SeaSample.Flashes` gives a thunderstorm's ground strikes a square kilometre an hour, and the sea map's snapshots carry it (`SeaMapSnapshot` version 7). Our lightning strikes near players by it, through `WeatherSystemBase.SpawnLightningFlash`, so `OnLightningImpactBegin` sees each strike.
+- On the server, `/seas cells` lists the showers and thunderstorms round a place, `/seas food` reads what a place offers them, and `/seas draw` and `/seas film` have the layers `cape`, `showers` and `lightning`. `/seas rain` gives the share of the time the large weather and the small one rain.
+
 ### The seasons of the sea and the land
 
 The temperature in play is ours: each place's yearly mean from worldgen, and a season that swings wide on land and narrow and late on the sea, a coast between them by its share of sea ([Reading the weather](Reading-the-Weather#read-it-as-you-would-in-vanilla)).

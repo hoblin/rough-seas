@@ -69,13 +69,13 @@ Extreme Weathers caps every wind at 1.05, which is below the 1.3 its own hurrica
 Sandstorms, heat waves and cold snaps still roll as Extreme Weathers decides. They act through levers the game itself has, and Rough Seas answers them as vanilla would:
 
 - A sandstorm dries the world, our storms included: no rain falls under one.
-- A heat wave or a cold snap shifts the temperature our storms read. A cold snap can silence a storm's thunder and [lightning](Lightning), since both need warm air.
+- A heat wave or a cold snap shifts the temperature our lows read. A cold snap can silence a gale's thunder and [lightning](Lightning), since both need warm air. Showers and thunderstorms grow on the air's own temperature and the day's heating, which neither moves.
 
 Extreme Weathers' own weather patterns and events (`supercell`, `torrential`, `zephyr` and the rest) join the game's rotation as usual and play [by their own conditions](Weather-Events#they-fire-by-their-own-conditions).
 
 ### A rare whiteout
 
-Extreme Weathers' whiteout needs precipitation above 0.95 at −2 °C or colder. Our showers top out at 0.8, and the air's rain reaches 0.95 only at about 7 mm an hour. Air at −2 °C carries little moisture, so only cold air rising hard rains that much, and a whiteout beside Rough Seas is rare. A whiteout should come from a real blizzard, not from a number raised for one mod.
+Extreme Weathers' whiteout needs precipitation above 0.95 at −2 °C or colder, which our weather gives at about 7 mm an hour. Air at −2 °C carries little moisture, so the large weather's rain reaches that only where cold air rises hard. The core of a snow shower can, for the minutes it passes: a whiteout beside Rough Seas comes under snow squalls, as a real one does. A whiteout should come from real weather, not from a number raised for one mod.
 
 ## Terra Prety
 

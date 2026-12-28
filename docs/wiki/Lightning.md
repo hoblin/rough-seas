@@ -1,8 +1,10 @@
-Warm [gales and hurricanes](Storms) bring thunder, and Rough Seas adds lightning strikes inside them on top of the game's own. A strike can split a hull, and a mast draws it.
+Warm [gales and hurricanes](Storms) and [thunderstorms](Storms#showers-thunderstorms-and-squalls) bring lightning, on top of the game's own. A strike can split a hull, and a mast draws it.
 
 ## Where it strikes
 
 Wherever a gale's or a hurricane's wind blows at least half a gale's strength, about 9 m/s, and the air is at least 12 °C, lightning falls within 200 blocks of you: about twice a minute where its wind blows a full gale, less often where it blows lighter. In colder air there are none, so a cold gale brings no strikes.
+
+A thunderstorm strikes under its own cloud while it rains its hardest, a few times a minute over land and far less over the sea. The taller its cloud, the more it strikes. When a thunderstorm comes your way, its strikes come with it.
 
 ## Masts draw it
 

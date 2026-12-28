@@ -15,20 +15,20 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
     private const double MetresPerKm = 1000;
     private const double CalmShearMps = 0.5;
 
-    /// <summary>The farthest a cell's gust front or rain reaches from its middle: the widest cell the column holds, and the boundary-layer air under the whole column.</summary>
+    /// <summary>The farthest from its middle a cell's rain, gust front or chill reaches: the fuel area of the tallest cell the column allows, and three of its radii beyond.</summary>
     public double WidestReachMetres { get; } = Widest(config, air, convection.Column);
 
     private static double Widest(ConvectionConfig config, AirConfig air, Column column)
     {
         const double warmestCelsius = 40;
-        var radius = config.Column.TropopauseMetres / config.AspectRatio / 2;
+        var radius = config.Column.TopMetres / config.AspectRatio / 2;
         var surface = air.SurfacePascals;
-        var spread = Math.Sqrt((surface - column.Pascals(surface, warmestCelsius, config.Column.TropopauseMetres))
+        var spread = Math.Sqrt((surface - column.Pascals(surface, warmestCelsius, config.Column.TopMetres))
                                / (surface - column.Pascals(surface, warmestCelsius, air.BoundaryLayerMetres)));
         return radius * spread + 3 * radius;
     }
 
-    /// <param name="renewal">The seed's draw against the share of its slot over which the weather rebuilds the fuel area's instability: the area hosts a storm as often as that comes round (convective quasi-equilibrium, Arakawa and Schubert 1974).</param>
+    /// <param name="renewal">The seed's draw: it grows only below the share of its slot the weather takes to rebuild what one storm uses up (convective quasi-equilibrium, Arakawa and Schubert 1974).</param>
     public ConvectiveStorm? Live((int X, int Z, long Slot) key, double x, double z, double bornHours, double calmRadians, double renewal)
     {
         var cells = new List<ConvectiveCell>();
