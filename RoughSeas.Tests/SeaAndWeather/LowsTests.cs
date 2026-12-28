@@ -20,12 +20,21 @@ public class LowsTests
         public void Forget() { }
     }
 
+    private sealed class Crossing(double warmEastOf, double coolEastOf) : ISurroundings
+    {
+        public Around At(double x, double z, double hours) => x < coolEastOf && x > warmEastOf ? new(0, 0, 28, 1, 29) : new(0, 0, 18, 1, 20);
+
+        public void Forget() { }
+    }
+
     private static Lows Field(double latitude, ISurroundings around, double eastMps = 0) =>
         new(Fixtures.Config().Lows, 1234, new Globe(z => latitude - z * 1e-9, Fixtures.BlockMetres), around, (_, _, _) => (eastMps, 0), (_, _) => 1, (_, _, _) => 0.01, 1.225);
 
-    private static Low Live(Lows lows, bool isLow = true) => lows.Live((0, 0, 0), isLow, 0, 0, 0, Wavelength, EyewallMetres, SeedPascals);
+    private static PressureSystem Live(Lows lows, bool isLow = true) => isLow
+        ? lows.Live(lows.Seed<Low>((0, 0, 0), 0, Wavelength, EyewallMetres), 0, 0, Wavelength, SeedPascals)
+        : lows.Live(lows.Seed<High>((0, 0, 0), 0, Wavelength, EyewallMetres), 0, 0, Wavelength, SeedPascals);
 
-    private static LowState Deepest(Low low) => low.Track.MaxBy(state => state.BroadPascals + low.TightPascals(state.TightMps, 1.225));
+    private static LowState Deepest(PressureSystem low) => low.Track.MaxBy(state => state.BroadPascals + low.TightPascals(state.TightMps, 1.225));
 
     [Fact]
     public void DeepensOnASharpContrastOfWarmAndColdAir()
@@ -38,7 +47,24 @@ public class LowsTests
     public void FillsWhereTheAirHasNoContrast()
     {
         var low = Live(Field(Midlatitude, new Even(gradientPer1000Km: 0, celsius: 5, seaShare: 1, seaCelsius: 8)));
-        Assert.Equal(SeedPascals, Deepest(low).BroadPascals, 6);
+        Assert.All(low.Track.Skip(1), state => Assert.True(state.BroadPascals < SeedPascals));
+    }
+
+    [Fact]
+    public void BuildsNoWarmCoreOverSeaBelowTheGenesisWarmth()
+    {
+        var low = Live(Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 23, seaShare: 1, seaCelsius: 25)));
+        Assert.Equal(0, low.Track.Max(state => state.TightMps));
+    }
+
+    [Fact]
+    public void SpinsAWarmCoreDownOnceItCrossesOntoCoolWater()
+    {
+        var lows = Field(Tropics, new Crossing(warmEastOf: double.NegativeInfinity, coolEastOf: 3000), eastMps: 5);
+        var low = lows.Live(lows.Seed<Low>((0, 0, 0), 0, Wavelength, EyewallMetres), 0, 0, Wavelength, SeedPascals);
+        var peak = low.Track.Max(state => state.TightMps);
+        Assert.True(peak > 30);
+        Assert.True(low.Track.Last(state => state.TightMps > 0).TightMps < peak / 2);
     }
 
     [Fact]

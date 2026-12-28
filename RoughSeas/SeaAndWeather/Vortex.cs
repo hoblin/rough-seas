@@ -2,7 +2,7 @@ using System;
 
 namespace RoughSeas.SeaAndWeather;
 
-public readonly record struct VortexShape(double BroadPascals, double BroadMetres, double TightPascals, double TightMetres, double Peakedness, bool Low)
+public readonly record struct VortexShape(double BroadPascals, double BroadMetres, double TightPascals, double TightMetres, double Peakedness, double Sense)
 {
     private const double BroadReach = 7;
     private const double TightReach = 20;
@@ -13,7 +13,7 @@ public readonly record struct VortexShape(double BroadPascals, double BroadMetre
     {
         var broad = metres < BroadReach * BroadMetres ? BroadPascals * Math.Exp(-metres / BroadMetres) : 0;
         var tight = TightPascals > 0 ? TightPascals * Core(metres) * Taper(metres) : 0;
-        return Low ? -(broad + tight) : broad + tight;
+        return -Sense * (broad + tight);
     }
 
     public double PascalsPerMetre(double metres)
@@ -27,9 +27,8 @@ public readonly record struct VortexShape(double BroadPascals, double BroadMetre
     {
         var turning = Math.Abs(coriolis) * metres / 2;
         var push = metres * PascalsPerMetre(metres) / airDensity;
-        if (Low) return Math.Sqrt(turning * turning + push) - turning;
-        var held = turning * turning - push;
-        return held > 0 ? turning - Math.Sqrt(held) : turning;
+        var held = turning * turning + Sense * push;
+        return held > 0 ? Sense * (Math.Sqrt(held) - turning) : turning;
     }
 
     private double Core(double metres) => metres <= 0 ? 1 : 1 - Math.Exp(-Math.Pow(TightMetres / metres, Peakedness));

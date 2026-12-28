@@ -27,12 +27,11 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
 
     public Around At(double x, double z, double hours)
     {
-        lattice ??= new Lattice(config.NodeBlocks, hoursPerDay, false, (atX, atZ, atHours) =>
+        var values = System.Threading.LazyInitializer.EnsureInitialized(ref lattice, () => new Lattice(config.NodeBlocks, hoursPerDay, false, (atX, atZ, atHours) =>
         {
             var read = Read(atX, atZ, atHours);
             return [read.GradientX, read.GradientZ, read.Celsius, read.SeaShare, read.SeaCelsius];
-        });
-        var values = lattice.At(x, z, hours);
+        })).At(x, z, hours);
         return new Around(values[0], values[1], values[2], values[3], values[4]);
     }
 

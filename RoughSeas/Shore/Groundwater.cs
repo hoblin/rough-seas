@@ -144,7 +144,7 @@ public sealed class Groundwater
         foreach (var gone in seeds.Keys.Where(chunk => !Loaded(chunk)).ToList()) seeds.Remove(gone);
         foreach (var (chunk, found) in seeds.ToList())
         {
-            var strongest = found.SelectMany(level => level.Value.Select(seed => Seas(seed.X, seed.Z, level.Key)[0])).MaxBy(state => state.Height);
+            var strongest = found.SelectMany(level => level.Value.SelectMany(seed => Seas(seed.X, seed.Z, level.Key))).MaxBy(state => state.Height);
             if (seaOfShore.TryGetValue(chunk, out var known)
                 && Math.Abs(known.Height - strongest.Height) < SeaChange && Math.Abs(known.Period - strongest.Period) < SeaChange) continue;
             seaOfShore[chunk] = strongest;
@@ -297,16 +297,10 @@ public sealed class Groundwater
     private IReadOnlyList<Sea> Seas(int x, int z, int level)
     {
         if (seasNow.TryGetValue((x / SeaCell, z / SeaCell, level), out var known)) return known;
-        return seasNow[(x / SeaCell, z / SeaCell, level)] = level == sapi.World.SeaLevel - 1 ? Offshore(x, z) : Inland(x, z);
+        return seasNow[(x / SeaCell, z / SeaCell, level)] = MapSeas(x, z);
     }
 
-    private IReadOnlyList<Sea> Offshore(int x, int z)
-    {
-        var now = sea.Map.Sample(x + 0.5, z + 0.5);
-        return [new Sea(now.WaveHeight, now.WavePeriod), new Sea(now.EverydayWaveHeight, now.EverydayWavePeriod)];
-    }
-
-    private IReadOnlyList<Sea> Inland(int x, int z)
+    private IReadOnlyList<Sea> MapSeas(int x, int z)
     {
         var now = sea.Map.Sample(x + 0.5, z + 0.5);
         return [new Sea(now.WaveHeight, now.WavePeriod), new Sea(now.EverydayWaveHeight, now.EverydayWavePeriod)];

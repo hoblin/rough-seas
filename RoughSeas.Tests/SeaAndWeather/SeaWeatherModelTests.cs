@@ -155,7 +155,8 @@ public class SeaWeatherModelTests
     [Fact]
     public void SinksTheAirAndHoldsTheRainUnderAHigh()
     {
-        var high = Model.Lows.Alive(X, ZAt(35), 2000, 20000).Where(low => !low.IsLow).MaxBy(low => low.StateAt(2000).BroadPascals)!;
+        var high = Model.Lows.Alive(X, ZAt(35), 2000, 20000).OfType<High>().MaxBy(low => low.StateAt(2000).BroadPascals);
+        Assert.NotNull(high);
         var (x, z) = high.CentreAt(2000);
 
         Assert.True(Model.Rising.MetresPerSecond(x, z, 2000) < 0);
@@ -166,7 +167,7 @@ public class SeaWeatherModelTests
     public void FindsTheSameLowsUpCloseAsFromAfar()
     {
         var z = ZAt(45);
-        var alive = Model.Lows.Alive(X, z, 1000, 20000).Where(low => low.IsLow).Take(5).ToArray();
+        var alive = Model.Lows.Alive(X, z, 1000, 20000).OfType<Low>().Take(5).ToArray();
 
         Assert.NotEmpty(alive);
         Assert.All(alive, low =>

@@ -51,7 +51,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         model = new Lazy<SeaModel>(() => CreateModel(sapi));
         climate.Calibrated += () =>
         {
-            if (model is { IsValueCreated: true }) model.Value.Forget();
+            if (model is { IsValueCreated: true }) ForgetWeather();
         };
         sapi.Event.SaveGameLoaded += () => MigrateSettings(sapi);
         new VanillaRain(this, sapi).Follow();
@@ -83,6 +83,9 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     public ClimateModSystem Climate => climate;
 
     public SeaClock Clock { get; private set; } = null!;
+    /// <summary>Clears what the server's model worked out, once no snapshot is being built from it.</summary>
+    public void ForgetWeather() => server?.Forget();
+
     /// <summary>The model, on the server; a client reads the map the server sends instead.</summary>
     public SeaModel Model => model?.Value ?? throw new InvalidOperationException("The sea model runs on the server alone");
 

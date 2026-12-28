@@ -463,7 +463,7 @@ public class BridgeCommands : ModSystem
             .SelectMany(storm =>
             {
                 var (x, z) = storm.CentreAt(sea.Clock.Hours);
-                var radius = sea.Weather.Globe.Blocks(storm.WindiestMetres);
+                var radius = sea.Weather.Globe.Blocks(storm.GaleReachMetres);
                 return StormProbes.Select(probe => (x: x + Math.Cos(probe.Angle) * probe.Reach * radius, z: z + Math.Sin(probe.Angle) * probe.Reach * radius));
             })
             .Where(point => sea.IsSea(point.x, point.z))
@@ -494,7 +494,7 @@ public class BridgeCommands : ModSystem
             .Concat(sea.StormsWithin(pos.X, pos.Z, range).SelectMany(storm =>
             {
                 var (x, z) = storm.CentreAt(sea.Clock.Hours);
-                var radius = sea.Weather.Globe.Blocks(storm.WindiestMetres);
+                var radius = sea.Weather.Globe.Blocks(storm.GaleReachMetres);
                 return StormProbes.Select(probe => (x: x + Math.Cos(probe.Angle) * probe.Reach * radius, z: z + Math.Sin(probe.Angle) * probe.Reach * radius));
             }))
             .Where(point => sea.IsSea(point.x, point.z))
@@ -533,7 +533,7 @@ public class BridgeCommands : ModSystem
             .Where(entry => sea.IsSea(entry.centre.X, entry.centre.Z))
             .SelectMany(_ => Enumerable.Range(0, 12), (entry, i) =>
             {
-                var reach = sea.Weather.Globe.Blocks(entry.storm.WindiestMetres) * 2 + distance;
+                var reach = sea.Weather.Globe.Blocks(entry.storm.GaleReachMetres) * 2 + distance;
                 return (entry.storm, entry.centre, x: entry.centre.X + Math.Cos(i * Math.PI / 6) * reach, z: entry.centre.Z + Math.Sin(i * Math.PI / 6) * reach);
             })
             .Where(point => sea.IsSea(point.x, point.z))

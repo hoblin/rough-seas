@@ -65,6 +65,7 @@ public class LowsConfig
     public double BetaDriftMps;
     public double FastestMps;
     public SurfaceWind Surface = new();
+    public double LowShare;
     public StormName[] Names = [];
     public double WeatherEventPresence;
 

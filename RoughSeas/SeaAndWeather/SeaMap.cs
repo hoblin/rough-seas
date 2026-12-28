@@ -1,3 +1,5 @@
+using Vintagestory.API.Util;
+using Vintagestory.API.Common;
 using System;
 using System.Collections.Concurrent;
 using Vintagestory.API.MathTools;
@@ -68,7 +70,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
 
     public double? AirWarmth(double x, double z, double totalDays) => Covers(x, z) && Near(totalDays) ? Sample(x, z).AirWarmth : null;
 
-    // Older dates get vanilla's: a known limitation, see docs/sea-and-weather.md, "The weather".
+    // A known limitation, see docs/sea-and-weather.md, "The weather".
     private bool Near(double totalDays) => Math.Abs(totalDays * HoursPerDay - Now) <= config.Air.InPlayDays * HoursPerDay;
 
     public double RegionMps(int regionX, int regionZ) => Fresh((regionX, regionZ))?.Mps ?? 0;
@@ -99,6 +101,20 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     public void Restore(SeaMapSnapshot snapshot)
     {
         if (clock.Hours - snapshot.TotalHours <= clock.HoursAt(config.Map.StaleSeconds)) Receive(snapshot);
+    }
+
+    /// <summary>Takes back the snapshot a loaded map region stores, as <see cref="Restore(SeaMapSnapshot)"/> does.</summary>
+    public void Restore(IMapRegion region, SeaWeatherSystem sea)
+    {
+        if (region.GetModdata(SeaMapSnapshot.ModdataKey) is not { } data) return;
+        try
+        {
+            Restore(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
+        }
+        catch (Exception exception)
+        {
+            sea.Log("unreadable sea map in a map region: {0}", exception.Message);
+        }
     }
 
     public void Forget(int regionX, int regionZ) => regions.TryRemove((regionX, regionZ), out _);

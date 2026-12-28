@@ -16,7 +16,8 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
     internal static readonly (double X, double Z)[] CellSamples = [(0.5, 0.5), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)];
 
     private readonly Dictionary<(int X, int Z), DateTime> sent = [];
-    private readonly List<Task<SeaMapSnapshot>> building = [];
+    private readonly Dictionary<(int X, int Z), Task<SeaMapSnapshot>> building = [];
+    private bool forgetting;
     private IServerNetworkChannel channel = null!;
 
     private SeaMapConfig Config => sea.Config.Map;
@@ -27,11 +28,14 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
 
     private SeaModel Model => sea.Model;
 
+    /// <summary>Clears the model's caches once no snapshot is being built, so none built from what was forgotten is kept or sent.</summary>
+    public void Forget() => forgetting = true;
+
     public void Start()
     {
         channel = sapi.Network.GetChannel(SeaWeatherSystem.Channel);
         sapi.Event.RegisterGameTickListener(_ => Send(), TickMilliseconds);
-        sapi.Event.MapRegionLoaded += (_, region) => Restore(region);
+        sapi.Event.MapRegionLoaded += (_, region) => Sent.Restore(region, sea);
     }
 
     public SeaMapSnapshot Snapshot(int regionX, int regionZ)
@@ -77,35 +81,28 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
         var wanted = players.SelectMany(player => Around(player)).ToHashSet();
         foreach (var gone in sent.Keys.Where(region => !wanted.Contains(region)).ToArray()) sent.Remove(gone);
 
-        foreach (var done in building.Where(task => task.IsCompleted).ToArray())
+        foreach (var (built, done) in building.Where(entry => entry.Value.IsCompleted).ToArray())
         {
-            building.Remove(done);
+            building.Remove(built);
             if (done.IsFaulted) sea.Logs().Error(done.Exception!);
-            else Deliver(done.Result, players);
+            else if (!forgetting) Deliver(done.Result, players);
+        }
+        if (forgetting)
+        {
+            if (building.Count > 0) return;
+            Model.Forget();
+            forgetting = false;
         }
 
         var due = DateTime.UtcNow - TimeSpan.FromSeconds(Config.UpdateSeconds);
-        var next = wanted.Where(region => !sent.TryGetValue(region, out var at) || at < due)
+        var next = wanted.Where(region => !building.ContainsKey(region) && (!sent.TryGetValue(region, out var at) || at < due))
             .Where(region => sapi.WorldManager.GetMapRegion(region.X, region.Z) != null)
             .OrderBy(region => sent.GetValueOrDefault(region))
             .Take(Config.Builders - building.Count);
         foreach (var region in next)
         {
             sent[region] = DateTime.UtcNow;
-            building.Add(Task.Run(() => Snapshot(region.X, region.Z)));
-        }
-    }
-
-    private void Restore(IMapRegion region)
-    {
-        if (region.GetModdata(SeaMapSnapshot.ModdataKey) is not { } data) return;
-        try
-        {
-            Sent.Restore(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
-        }
-        catch (Exception exception)
-        {
-            sea.Log("unreadable sea map in a map region: {0}", exception.Message);
+            building[region] = Task.Run(() => Snapshot(region.X, region.Z));
         }
     }
 

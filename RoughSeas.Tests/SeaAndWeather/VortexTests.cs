@@ -7,8 +7,8 @@ public class VortexTests
     private const double Air = 1.225;
     private const double Midlatitude = 1e-4;
 
-    private static readonly VortexShape Hurricane = new(0, 1, 5000, 40000, 1.5, Low: true);
-    private static readonly VortexShape Depression = new(2000, 300000, 0, 1, 1.5, Low: true);
+    private static readonly VortexShape Hurricane = new(0, 1, 5000, 40000, 1.5, Sense: 1);
+    private static readonly VortexShape Depression = new(2000, 300000, 0, 1, 1.5, Sense: 1);
 
     [Fact]
     public void BlowsHardestAtTheEyewallOfAWarmCore()
@@ -43,7 +43,7 @@ public class VortexTests
     [Fact]
     public void HoldsAHighsWindToHalfTheTurningAtItsRadius()
     {
-        var high = new VortexShape(5000, 300000, 0, 1, 1.5, Low: false);
+        var high = new VortexShape(5000, 300000, 0, 1, 1.5, Sense: -1);
         Assert.Equal(15, high.GradientWind(300000, Midlatitude, Air), 6);
     }
 }

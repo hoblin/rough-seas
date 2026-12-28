@@ -67,7 +67,7 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     }
 
     public IEnumerable<Low> StormsWithin(double x, double z, double range) =>
-        model.Lows.Alive(x, z, Now, range).Where(low => low.IsLow && model.Lows.Name(low, low.StateAt(Now)) != null);
+        model.Lows.Alive(x, z, Now, range).OfType<Low>().Where(low => model.Lows.Name(low, low.StateAt(Now)) != null);
 
     public bool IsSea(double x, double z) => model.IsSea(x, z);
 

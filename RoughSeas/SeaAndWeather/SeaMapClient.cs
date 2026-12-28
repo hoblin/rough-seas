@@ -12,21 +12,7 @@ public class SeaMapClient(SeaWeatherSystem sea, ICoreClientAPI capi)
     public void Start()
     {
         capi.Network.GetChannel(SeaWeatherSystem.Channel).SetMessageHandler<SeaMapSnapshot>(Receive);
-        capi.Event.MapRegionLoaded += (_, region) => Load(region);
+        capi.Event.MapRegionLoaded += (_, region) => Restore(region, sea);
         capi.Event.MapRegionUnloaded += (coord, _) => Forget(coord.X, coord.Y);
-    }
-
-    private void Load(IMapRegion region)
-    {
-        var data = region.GetModdata(SeaMapSnapshot.ModdataKey);
-        if (data == null) return;
-        try
-        {
-            Restore(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
-        }
-        catch (Exception exception)
-        {
-            sea.Log("unreadable sea map in a map region: {0}", exception.Message);
-        }
     }
 }

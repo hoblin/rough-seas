@@ -15,7 +15,7 @@ Around a low the wind circles counter-clockwise north of the equator and clockwi
 
 ![The wind of a gale or a hurricane, from above: it spirals in around its centre; a hurricane's is strongest at the wall of its small calm eye, a gale's in a broad band well out from a wide, quiet centre](images/diagrams/cyclone.svg)
 
-Sizes and speeds are real distances. In blocks they follow the world's scale: a block across is 200 m in a default world and 100 m in the *Rough Seas* playstyle, so a broad low spans 7000 to 14,000 blocks in the first and twice that in the second.
+Sizes and speeds are real distances. In blocks they follow the world's scale: a block across is 200 m in a default world and 100 m in the *Rough Seas* playstyle, so a broad low spans 8750 to 14,250 blocks in the first and twice that in the second.
 
 A day in the game is a day: a gale blows for days as a real one does. Only the calendar is shorter, so a game winter of 27 days holds fewer gales than a real winter of 90.
 
