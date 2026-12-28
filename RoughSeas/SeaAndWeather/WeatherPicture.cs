@@ -7,7 +7,7 @@ namespace RoughSeas.SeaAndWeather;
 
 public abstract class WeatherLayer(string code, string unit, double low, double high) : PictureScale(code, unit, low, high)
 {
-    public static readonly WeatherLayer[] All = [new Pressure(), new Thermal(), new Wind(), new Warmth(), new Rain(), new Humidity()];
+    public static readonly WeatherLayer[] All = [new Pressure(), new LandHeat(), new Wind(), new Warmth(), new Rain(), new Humidity()];
 
     public abstract double Value(SeaWeatherModel model, double x, double z, double hours);
 
@@ -34,7 +34,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
         public override double ArrowFullScale => 20;
     }
 
-    private class Thermal() : WeatherLayer("thermal", "hPa from the land's warmth and cold", -30, 30)
+    private class LandHeat() : WeatherLayer("thermal", "hPa from the land's warmth and cold", -30, 30)
     {
         public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Thermal.Pascals(x, z, model.YearRel(hours)) / 100;
 

@@ -43,7 +43,7 @@ public class SeaWeatherModel
         currents = new OceanCurrents(config.Currents, freezingCelsius);
         showers = new Showers(seed, config.Showers, climate);
         Zonal = new ZonalClimate(config.Belts, Globe, seasonalCelsius, hoursPerDay, mapSizeX, centreZ, polarEquatorBlocks);
-        Belts = new Belts(config.Belts, config.Lows, Globe, Zonal, hoursPerDay, air);
+        Belts = new Belts(config.Belts, config.Lows, Zonal, hoursPerDay, air);
         Thermal = new ThermalPressure(config.Thermal, climateMap.Static, climateMap.Seasons, Globe, () => climateMap.SeasonOverride);
         surroundings = new Surroundings(config.Lows, climateMap.Static, climateMap.Seasons, Globe, hoursPerDay, freezingCelsius, seasonalCelsius,
             () => climateMap.SeasonOverride, YearRel);

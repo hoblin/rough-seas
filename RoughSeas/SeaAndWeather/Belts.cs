@@ -6,7 +6,7 @@ namespace RoughSeas.SeaAndWeather;
 
 public readonly record struct Belt(double[] Pascals, double[] SurfaceMps, double HadleyDegrees);
 
-public class Belts(BeltsConfig config, LowsConfig lows, Globe globe, ZonalClimate zonal, double hoursPerDay, double airDensity)
+public class Belts(BeltsConfig config, LowsConfig lows, ZonalClimate zonal, double hoursPerDay, double airDensity)
 {
     private const double Gravity = 9.81;
     private const double Kelvin = 273.15;

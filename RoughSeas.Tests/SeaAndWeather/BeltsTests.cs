@@ -13,7 +13,7 @@ public class BeltsTests
     {
         var globe = new Globe(Latitude, Fixtures.BlockMetres);
         var zonal = new ZonalClimate(Fixtures.Config().Belts, globe, (_, z, _) => 40 - 60 * Math.Abs(Latitude(z)), 24, 1024000, Centre, PolarEquator);
-        return new Belts(Fixtures.Config().Belts, Fixtures.Config().Lows, globe, zonal, 24, 1.225);
+        return new Belts(Fixtures.Config().Belts, Fixtures.Config().Lows, zonal, 24, 1.225);
     });
 
     [Fact]
