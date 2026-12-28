@@ -94,7 +94,7 @@ public class FlashLaw
 /// <summary>Reads the food a place offers: the surface air over its ground or sea against the column of the air above it.</summary>
 public class Convection(ConvectionConfig config, AirConfig air, Column column, Func<double, double, double, AirSample> airAt,
     Func<double, double, double, double> usualCelsius, Func<double, double, double> seaShare, Func<double, double, double, double> waterCelsius,
-    Func<double, double, double, double> daytimeCelsius, Func<double, double, double, double> lift,
+    Func<double, double, double, double> daytimeCelsius, Func<double, double, double, double> tropics, Func<double, double, double, double> lift,
     Func<double, double, double, (double X, double Z)> steering, Func<double, double, double, (double X, double Z)> surfaceWind)
 {
     private const double SecondsPerHour = 3600;
@@ -109,7 +109,7 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         var share = seaShare(x, z);
         var parcel = share * waterCelsius(x, z, hours) + (1 - share) * (columnCelsius + daytimeCelsius(x, z, hours));
         var humidity = Math.Min(sample.Humidity, Moisture.Saturation(parcel, air.SurfacePascals));
-        return (column.Lift(parcel, humidity, air.SurfacePascals, columnCelsius), columnCelsius, humidity, share);
+        return (column.Lift(parcel, humidity, air.SurfacePascals, columnCelsius, sample.Humidity, tropics(x, z, hours)), columnCelsius, humidity, share);
     }
 
     public Food At(double x, double z, double hours)

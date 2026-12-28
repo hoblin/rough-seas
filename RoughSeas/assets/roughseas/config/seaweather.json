@@ -17,7 +17,7 @@
     "seaBuildHours": [0.5, 1, 2, 4, 8, 16, 24, 36, 48, 72],
     "seaSampleHours": 3,
     "convection": {
-        "column": { "lapseKelvinPerKm": 6.5, "tropopauseMetres": 11000, "stepMetres": 100, "topMetres": 20000 },
+        "column": { "lapseKelvinPerKm": 6.5, "tropopauseMetres": 11000, "tropicalTropopauseMetres": 16000, "stepMetres": 100, "topMetres": 20000 },
         "trigger": { "kelvinPerCubeRootMps": 4.64, "thresholdMps": 0.02, "thresholdLclMetres": 2000 },
         "updraftShare": 0.5,
         "downdraftShare": 0.5,
@@ -38,7 +38,7 @@
         "fastestMps": 15,
         "steeringMetres": 3000,
         "sources": {
-            "column": "The air above the ground cools at the standard lapse rate, 6.5 K a km, up to the standard tropopause at 11 km and holds its temperature above (ICAO Standard Atmosphere, Doc 7488); its temperature at the ground is the air's, the place's usual one and the warmth the wind brings, so a cold air mass is cold aloft too. A parcel is lifted through it every 100 m",
+            "column": "Outside the tropics the air above the ground cools at the standard lapse rate, 6.5 K a km, up to the standard tropopause at 11 km and holds its temperature above (ICAO Standard Atmosphere, Doc 7488). Inside the Hadley cell convection holds the free troposphere on the moist adiabat of the boundary layer's own air (convective quasi-equilibrium, Emanuel, Neelin and Bretherton 1994, QJRMS 120; the tropical atmosphere is nearly neutral to the ascent of its surface air, Xu and Emanuel 1989, MWR 117), up to the tropical tropopause at 16 km (Hoinka 1998, MWR 126); the two blend over the cell's edge as the thermal wind does. The column's air at the ground is the air's, the place's usual temperature and the warmth the wind brings, with its humidity, so a cold air mass is cold aloft too. A parcel is lifted through it every 100 m",
             "trigger": "The large-scale lift sets a parcel off: it reaches its cloud base δT = k (w − c)^⅓ warmer, k = 4.64 K (m/s)^-⅓, c = 2 cm/s × min(1, z_LCL / 2 km), colder where the air sinks (Kain 2004, J. Appl. Meteor. 43, eq. 1, after Fritsch and Chappell 1980), read over the rising air's own 64 blocks, near the 20 to 25 km the trigger was fitted on",
             "updraftShare": "The likeliest strongest updraft is half the parcel's √(2 CAPE), which leaves out entrainment, drag and the weight of its water (Stull, Practical Meteorology, eqs. 14.7 and 14.8)",
             "downdraftShare": "A downburst falls at half √(2 DCAPE) for the air's drag (Stull, Practical Meteorology, eqs. 15.10 and 15.11); the sinking air is saturated cloud-base air on its moist adiabat, which reaches the ground at the surface air's wet-bulb temperature (Normand's rule)",

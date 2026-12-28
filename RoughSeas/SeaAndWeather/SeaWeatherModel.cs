@@ -74,7 +74,7 @@ public class SeaWeatherModel
             (x, z, hours) => coarse.At(x, z, hours)[2], RisingHere);
         var daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) => [daytimeCelsius(x, z, hours)]);
         Convection = new Convection(config.Convection, config.Air, new Column(config.Convection.Column), Air.At, surface.UsualCelsius, SeaShareAt,
-            (x, z, hours) => Math.Max(freezingCelsius, climateMap.SeaSurfaceCelsius(x, z, hours / hoursPerDay)), (x, z, hours) => daytime.At(x, z, hours)[0], RisingHere, CellSteering, (x, z, hours) => { var at = Pressure.At(x, z, hours); return (at.X, at.Z); });
+            (x, z, hours) => Math.Max(freezingCelsius, climateMap.SeaSurfaceCelsius(x, z, hours / hoursPerDay)), (x, z, hours) => daytime.At(x, z, hours)[0], Tropics, RisingHere, CellSteering, (x, z, hours) => { var at = Pressure.At(x, z, hours); return (at.X, at.Z); });
         Cells = new ConvectiveCells(config.Convection, seed, Globe, new CellLife(config.Convection, config.Air, Globe, Convection));
     }
 
@@ -129,13 +129,19 @@ public class SeaWeatherModel
         return (freeX + thermalX, freeZ + thermalZ);
     }
 
+    /// <summary>How far a place lies inside the Hadley cell, where the free troposphere holds almost no temperature gradient: 1 inside, 0 outside, blended over its edge.</summary>
+    public double Tropics(double x, double z, double hours)
+    {
+        var degrees = Math.Abs(Globe.Degrees(z));
+        var hadley = Belts.HadleyDegrees(Globe.Degrees(z), hours);
+        return 1 - GameMath.SmoothStep(Math.Clamp((degrees - hadley) / config.Belts.WeakGradientEdgeDegrees, 0, 1));
+    }
+
     /// <summary>How much the wind changes from the ground to a height over the climate's temperature contrast, outside the Hadley cell, where the free air holds none.</summary>
     private (double X, double Z) ThermalWind(double x, double z, double hours, double metres)
     {
         var here = surroundings.At(x, z, hours);
-        var degrees = Math.Abs(Globe.Degrees(z));
-        var hadley = Belts.HadleyDegrees(Globe.Degrees(z), hours);
-        var outside = GameMath.SmoothStep(Math.Clamp((degrees - hadley) / config.Belts.WeakGradientEdgeDegrees, 0, 1));
+        var outside = 1 - Tropics(x, z, hours);
         var coriolis = Globe.Coriolis(z);
         if (outside <= 0 || coriolis == 0) return (0, 0);
         var shear = outside * Gravity * metres / (coriolis * (Kelvin + here.Celsius));
@@ -144,7 +150,8 @@ public class SeaWeatherModel
 
     public double BackgroundRising(double x, double z, double hours) => backgroundRising.Converging(x, z, hours);
 
-    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius;
+    /// <summary>The air's temperature less the place's usual one: what the wind has brought, less the chill of a storm's outflow.</summary>
+    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - Cells.At(x, z, hours).CoolingKelvin;
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
     public double RainMmPerHour(double x, double z, double hours) => Air.RainMmPerHour(x, z, hours) + Cells.At(x, z, hours).RainMmPerHour;
@@ -177,8 +184,13 @@ public class SeaWeatherModel
         Air.Forget();
     }
 
+    /// <summary>
+    /// The wind's mean over each of <c>seaBuildHours</c> back from now. Showers' and thunderstorms' gusts count as far back
+    /// as a storm lives; further back a gust of minutes moves a window of many hours' mean by a few percent at most.
+    /// </summary>
     public (double Hours, double Mps)[] SustainedWinds(double x, double z, double hours, double windMps) =>
-        TimeWeightedMeans(windMps, lags.Select(lag => (lag, Wind(x, z, hours - lag).Speed)), config.SeaBuildHours);
+        TimeWeightedMeans(windMps, lags.Select(lag => (lag, (lag <= config.Convection.LongestLifeHours ? Wind(x, z, hours - lag) : LargeWind(x, z, hours - lag)).Speed)),
+            config.SeaBuildHours);
 
     private static double[] LagsOf(SeaWeatherConfig config)
     {
@@ -213,11 +225,19 @@ public class SeaWeatherModel
     public SeaCurrent Current(double x, double z, double hours) =>
         currents.At(Globe.Degrees(z), Globe.PolewardZ(z), basins.At(x, z), waterCelsius(x, z, hours));
 
+    /// <summary>The wind at 10 m: the pressure field's and the gust fronts' of showers and thunderstorms.</summary>
     public WindSample Wind(double x, double z, double hours)
     {
-        var wind = Pressure.At(x, z, hours);
+        var wind = LargeWind(x, z, hours);
         var cells = Cells.At(x, z, hours);
-        return new WindSample(wind.X + cells.GustX, wind.Z + cells.GustZ, wind.Presence, wind.Storm, wind.StormCode, wind.Pascals);
+        return wind with { X = wind.X + cells.GustX, Z = wind.Z + cells.GustZ };
+    }
+
+    /// <summary>The pressure field's wind alone, without the gusts of showers and thunderstorms.</summary>
+    public WindSample LargeWind(double x, double z, double hours)
+    {
+        var wind = Pressure.At(x, z, hours);
+        return new WindSample(wind.X, wind.Z, wind.Presence, wind.Storm, wind.StormCode, wind.Pascals);
     }
 
     public WindSample StormsAt(double x, double z, double hours)

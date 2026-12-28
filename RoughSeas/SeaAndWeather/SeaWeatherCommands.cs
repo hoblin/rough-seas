@@ -15,6 +15,7 @@ namespace RoughSeas.SeaAndWeather;
 public static class SeaWeatherCommands
 {
     private const double DefaultStormRange = 10000;
+    private const double DefaultCellRange = 1000;
     private const double DefaultForecastDays = 30;
     private const double DefaultForecastRange = 60000;
     private const int ForecastLength = 10;
@@ -58,6 +59,25 @@ public static class SeaWeatherCommands
                 {
                     var (pos, range) = (args.Caller.Pos.Clone(), (double)args[0]);
                     return Later(sea, sapi, args, () => Storms(sea, sapi, pos, range));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("cells")
+                .WithDescription("The showers, thunderstorms and squalls alive within a range of a position, nearest first, with each cell's stage, rain, gust front and lightning")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("range", DefaultCellRange),
+                    sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var (range, pos) = ((double)args[0], ((Vec3d)args[1]).Clone());
+                    return Later(sea, sapi, args, () => Cells(sea, sapi, pos, range));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("food")
+                .WithDescription("What a position offers a shower or a thunderstorm now: the surface air lifted through the column above it, the lift that may set it off, and how fast the weather rebuilds what a storm takes")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var pos = ((Vec3d)args[0]).Clone();
+                    return Later(sea, sapi, args, () => Food(sea, pos));
                 })
             .EndSubCommand()
             .BeginSubCommand("forecast")
@@ -221,6 +241,35 @@ public static class SeaWeatherCommands
             + $"heading {heading:0}° at {speed:0} blocks/h, born {now - low.BornHours:0} h ago, {low.DiesHours - now:0} h left";
     }
 
+    private static string Cells(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
+    {
+        var now = sea.Clock.Hours;
+        var config = sea.Config.Convection;
+        var found = sea.Model.Weather.Cells.Alive(pos.X, pos.Z, now, range).Select(storm =>
+        {
+            var cell = storm.Cells.First(cell => cell.IsAlive(now));
+            var (x, z) = cell.At(now);
+            var stage = now < cell.RainHours ? "growing" : now < cell.CutHours ? "mature" : "raining out";
+            return $"{storm.Name(config)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
+                + $"cell {Array.IndexOf(storm.Cells, cell) + 1} of {storm.Cells.Length}, {stage}, top {cell.TopMetres / 1000:0.0} km, {cell.RadiusMetres / 1000:0.0} km across its rain, "
+                + $"rain {cell.PeakMmPerHour:0} mm/h, gust front {cell.GustFrontMps(now):0.0} m/s at {cell.GustFrontMetres(now) / 1000:0.0} km, {cell.FlashesPerMinute:0.00} strikes a minute, "
+                + $"heading {Compass.TowardDegrees(cell.VelocityX, cell.VelocityZ):0}° at {Math.Sqrt(cell.VelocityX * cell.VelocityX + cell.VelocityZ * cell.VelocityZ):0} blocks/h, "
+                + $"born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";
+        }).ToArray();
+        return found.Length == 0 ? $"No showers or thunderstorms within {range:0} blocks" : string.Join("\n", found);
+    }
+
+    private static string Food(SeaWeatherSystem sea, Vec3d pos)
+    {
+        var food = sea.Model.Weather.Convection.At(pos.X, pos.Z, sea.Clock.Hours);
+        var sounding = food.Sounding;
+        return $"Surface air {sounding.ParcelCelsius:0.0} °C with {food.Humidity * 1000:0.0} g/kg under a column of {food.ColumnCelsius:0.0} °C, sea {food.SeaShare:P0}: "
+            + $"cloud base {sounding.LclMetres:0} m, free from {sounding.LfcMetres:0} m to {sounding.ElMetres:0} m, CAPE {sounding.Cape:0} J/kg, "
+            + $"{sounding.LclExcessKelvin:0.0} K against the column at its base and {food.TriggerKelvin:0.0} K from {food.LiftMps * 100:0.0} cm/s of lift: {(food.Triggered ? "set off" : "held back")}; "
+            + $"wet bulb {sounding.WetBulbCelsius:0.0} °C, DCAPE {sounding.Dcape:0} J/kg; rebuilt at {food.RebuildKelvinPerHour:0.00} K/h; "
+            + $"storms move toward {Compass.TowardDegrees(food.SteerX, food.SteerZ):0}° at {Math.Sqrt(food.SteerX * food.SteerX + food.SteerZ * food.SteerZ):0.0} m/s, shear {Math.Sqrt(food.ShearX * food.ShearX + food.ShearZ * food.ShearZ):0.0} m/s";
+    }
+
     private static string[] LayerNames => WeatherLayer.All.Select(layer => layer.Code).ToArray();
 
     private static string LayerCodes => string.Join(", ", LayerNames);
@@ -246,12 +295,14 @@ public static class SeaWeatherCommands
     private static string Draw(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double hours)
     {
         var picture = new WeatherPicture(sea.Model.Weather, sea.Climate.Map.Static);
+        radius = radius > 0 ? radius : layer.RadiusBlocks;
         return picture.Draw(layer, pos.X, pos.Z, radius, hours, $"hour {hours:0}", Path.Combine(PictureFolder, $"{layer.Code}-{hours:0}-{(int)pos.X}-{(int)pos.Z}.png"));
     }
 
     private static string Film(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double fromHours, double hours, double stepHours, double hoursPerDay)
     {
         var picture = new WeatherPicture(sea.Model.Weather, sea.Climate.Map.Static);
+        radius = radius > 0 ? radius : layer.RadiusBlocks;
         var folder = Path.Combine(PictureFolder, $"film-{layer.Code}-{fromHours:0}-{(int)pos.X}-{(int)pos.Z}");
         var started = DateTime.UtcNow;
         var frames = (int)Math.Floor(hours / stepHours) + 1;

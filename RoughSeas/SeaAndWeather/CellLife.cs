@@ -85,7 +85,7 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var speed = Math.Sqrt(steerX * steerX + steerZ * steerZ);
         if (speed > config.FastestMps) (steerX, steerZ) = (steerX * config.FastestMps / speed, steerZ * config.FastestMps / speed);
         return new ConvectiveCell(x, z, hours, globe.Blocks(steerX * SecondsPerHour), globe.Blocks(steerZ * SecondsPerHour), radius, fuel,
-            rain, cut, end, rained / (end - rain), gust, gustDepth, flashes, sounding.ElMetres,
+            rain, cut, end, rained / (cut - rain + (end - cut) / 2), gust, gustDepth, cold, flashes, sounding.ElMetres,
             Moisture.LatentHeat * config.PrecipitationEfficiency * food.Humidity * layerPascals / (Moisture.SpecificHeat * cloudPascals));
     }
 }

@@ -15,7 +15,7 @@ public class ConvectionTests
     {
         public Convection Convection() => new(Config, Fixtures.Config().Air, Column,
             (_, _, _) => new AirSample(0, Humidity), (_, _, _) => ColumnCelsius, (_, _) => SeaShare, (_, _, _) => WaterCelsius,
-            (_, _, hours) => hours == 0 ? Daytime : DaytimeHourBefore, (_, _, _) => LiftMps, (_, _, _) => (SteerX, SteerZ), (_, _, _) => (4, 0));
+            (_, _, hours) => hours == 0 ? Daytime : DaytimeHourBefore, (_, _, _) => 0, (_, _, _) => LiftMps, (_, _, _) => (SteerX, SteerZ), (_, _, _) => (4, 0));
 
         public CellLife Life() => new(Config, Fixtures.Config().Air, Globe, Convection());
 
@@ -35,7 +35,7 @@ public class ConvectionTests
     [Fact]
     public void FindsAThunderstormsBuoyancyInWarmHumidAirUnderTheStandardColumn()
     {
-        var sounding = Column.Lift(28, 0.014, Sea, 23);
+        var sounding = Column.Lift(28, 0.014, Sea, 23, 0.014, 0);
 
         Assert.InRange(sounding.LclMetres, 1000, 1150);
         Assert.InRange(sounding.Cape, 2000, 3200);
@@ -43,15 +43,27 @@ public class ConvectionTests
     }
 
     [Fact]
+    public void FindsNoBuoyancyInTheTropicsForAirNoWarmerOrDamperThanTheBoundaryLayersOwn()
+    {
+        Assert.False(Column.Lift(28, 0.020, Sea, 28, 0.020, 1).Deep);
+    }
+
+    [Fact]
+    public void FindsBuoyancyInTheTropicsForSurfaceAirOverWaterWarmerThanTheAir()
+    {
+        Assert.InRange(Column.Lift(30, 0.020, Sea, 28, 0.020, 1).Cape, 200, 2500);
+    }
+
+    [Fact]
     public void FindsNoBuoyancyInHalfSaturatedAirNoWarmerThanTheColumn()
     {
-        Assert.False(Column.Lift(25, 0.010, Sea, 25).Deep);
+        Assert.False(Column.Lift(25, 0.010, Sea, 25, 0.010, 0).Deep);
     }
 
     [Fact]
     public void SinksDryAirToItsWetBulbTemperature()
     {
-        Assert.InRange(Column.Lift(35, 0.006, Sea, 28).WetBulbCelsius, 17, 19.5);
+        Assert.InRange(Column.Lift(35, 0.006, Sea, 28, 0.006, 0).WetBulbCelsius, 17, 19.5);
     }
 
     [Fact]
@@ -96,6 +108,26 @@ public class ConvectionTests
 
         Assert.True(cell.Outflow(front * 0.9, 0, cell.CutHours).X > 0);
         Assert.Equal((0.0, 0.0), cell.Outflow(front * 1.1, 0, cell.CutHours));
+    }
+
+    [Fact]
+    public void BringsColdAirBehindItsGustFrontAndNoneAheadOfIt()
+    {
+        var cell = MuggyAfternoon.Cell();
+        var front = cell.GustFrontMetres(cell.CutHours);
+
+        Assert.InRange(cell.Cooling(front - cell.RadiusMetres, cell.CutHours), 5, 7);
+        Assert.Equal(0, cell.Cooling(front * 1.1, cell.CutHours));
+    }
+
+    [Fact]
+    public void RainsLessAsItRainsOut()
+    {
+        var cell = MuggyAfternoon.Cell();
+        var rainingOut = (cell.CutHours + cell.EndHours) / 2;
+
+        Assert.True(cell.RainMmPerHour(0, rainingOut) < cell.RainMmPerHour(0, cell.CutHours - 0.01));
+        Assert.Equal(0, cell.RainMmPerHour(0, cell.EndHours));
     }
 
     [Fact]

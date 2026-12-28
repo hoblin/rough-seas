@@ -11,9 +11,10 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="RainHours">When its rain reaches the ground and its downburst begins.</param>
 /// <param name="CutHours">When its gust front has spread over the boundary-layer air it feeds on, and its updraft is cut off.</param>
 /// <param name="EndHours">When the last of its rain reaches the ground.</param>
-/// <param name="PeakMmPerHour">Its rain under its middle.</param>
+/// <param name="PeakMmPerHour">Its rain under its middle while it is mature.</param>
 /// <param name="GustConstant">A in the gust front's speed A R^(-1/3), m^(4/3)/s.</param>
 /// <param name="GustDepthMetres">How deep its gust front is as it cuts the updraft off: how high it lifts the air ahead.</param>
+/// <param name="ColdKelvin">How much colder than the surface air its outflow reaches the ground.</param>
 /// <param name="FlashesPerMinute">The flashes that strike the ground a minute while it is mature.</param>
 /// <param name="StabilisesKelvin">How much the latent heat of its rain warms the column over the fuel area it draws on.</param>
 public sealed record ConvectiveCell(
@@ -30,6 +31,7 @@ public sealed record ConvectiveCell(
     double PeakMmPerHour,
     double GustConstant,
     double GustDepthMetres,
+    double ColdKelvin,
     double FlashesPerMinute,
     double TopMetres,
     double StabilisesKelvin)
@@ -43,7 +45,11 @@ public sealed record ConvectiveCell(
     /// <summary>The share of its rain, lightning and downburst that falls at a distance from its middle, a Gaussian over its own radius.</summary>
     public double Footprint(double metres) => Math.Exp(-metres * metres / (RadiusMetres * RadiusMetres));
 
-    public double RainMmPerHour(double metres, double hours) => hours >= RainHours && hours < EndHours ? PeakMmPerHour * Footprint(metres) : 0;
+    /// <summary>How much of its rain, and the downburst its rain drives, still falls: all of it while mature, dying away as it rains out (Byers and Braham's dissipating stage).</summary>
+    public double Falling(double hours) =>
+        hours < RainHours || hours >= EndHours ? 0 : hours < CutHours ? 1 : (EndHours - hours) / (EndHours - CutHours);
+
+    public double RainMmPerHour(double metres, double hours) => PeakMmPerHour * Falling(hours) * Footprint(metres);
 
     /// <summary>Ground strikes a square kilometre an hour.</summary>
     public double Flashes(double metres, double hours) =>
@@ -61,13 +67,17 @@ public sealed record ConvectiveCell(
     /// <summary>The fastest its outflow blows, as its gust front leaves its rain.</summary>
     public double StrongestGustMps => GustConstant > 0 ? GustConstant / Math.Cbrt(RadiusMetres) : 0;
 
-    /// <summary>Its outflow at a place, m/s: radial, at the gust front's speed out to the front, slowing to nothing under its middle.</summary>
+    /// <summary>How much colder its outflow makes the air at a place: none ahead of its gust front, growing to all of its chill over its own radius behind it.</summary>
+    public double Cooling(double metres, double hours) =>
+        GustFrontMetres(hours) is > 0 and var front ? ColdKelvin * Falling(hours) * Math.Clamp((front - metres) / RadiusMetres, 0, 1) : 0;
+
+    /// <summary>Its outflow at a place, m/s: radial, at the gust front's speed out to the front, slowing to nothing under its middle, and dying away with its rain.</summary>
     public (double X, double Z) Outflow(double eastMetres, double southMetres, double hours)
     {
         var front = GustFrontMetres(hours);
         var metres = Math.Sqrt(eastMetres * eastMetres + southMetres * southMetres);
         if (front <= 0 || metres > front || metres <= 0) return (0, 0);
-        var speed = GustConstant / Math.Cbrt(front) * Math.Min(1, metres / RadiusMetres);
+        var speed = GustConstant / Math.Cbrt(front) * Math.Min(1, metres / RadiusMetres) * Falling(hours);
         return (speed * eastMetres / metres, speed * southMetres / metres);
     }
 }
@@ -83,6 +93,6 @@ public sealed record ConvectiveStorm((int X, int Z, long Slot) Key, double BornH
 
     public bool Thunders => Cells.Any(cell => cell.FlashesPerMinute > 0);
 
-    /// <summary>The name a player knows it by, from what it grew into: a squall if its gust front rises the wind as a squall does (WMO), a thunderstorm if it strikes, else a shower.</summary>
-    public string Name(ConvectionConfig config) => StrongestGustMps >= config.SquallRiseMps ? "squall" : Thunders ? "thunderstorm" : "shower";
+    /// <summary>The name a player knows it by, from what it grew into: a thunderstorm if it strikes, a squall if its gust front raises the wind as a squall does (WMO), else a shower.</summary>
+    public string Name(ConvectionConfig config) => Thunders ? "thunderstorm" : StrongestGustMps >= config.SquallRiseMps ? "squall" : "shower";
 }

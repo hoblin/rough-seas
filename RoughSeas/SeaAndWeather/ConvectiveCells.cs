@@ -8,8 +8,9 @@ using Vintagestory.API.MathTools;
 namespace RoughSeas.SeaAndWeather;
 
 /// <param name="Flashes">Ground strikes a square kilometre an hour.</param>
+/// <param name="CoolingKelvin">How much colder the outflow of a storm here has made the air.</param>
 /// <param name="Storm">The wettest storm raining here, if any.</param>
-public readonly record struct ConvectionHere(double RainMmPerHour, double GustX, double GustZ, double Flashes, ConvectiveStorm? Storm);
+public readonly record struct ConvectionHere(double RainMmPerHour, double GustX, double GustZ, double Flashes, double CoolingKelvin, ConvectiveStorm? Storm);
 
 /// <summary>
 /// The world's showers and thunderstorms: a seed in every fuel area each slot, at a place and a moment the world's
@@ -29,7 +30,7 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
 
     public ConvectionHere At(double x, double z, double hours)
     {
-        double rain = 0, gustX = 0, gustZ = 0, flashes = 0, wettest = 0;
+        double rain = 0, gustX = 0, gustZ = 0, flashes = 0, cooling = 0, wettest = 0;
         ConvectiveStorm? storm = null;
         foreach (var near in Near(x, z, hours))
         foreach (var cell in near.Cells)
@@ -41,11 +42,12 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
             var raining = cell.RainMmPerHour(metres, hours);
             rain += raining;
             flashes += cell.Flashes(metres, hours);
+            cooling = Math.Max(cooling, cell.Cooling(metres, hours));
             var (outX, outZ) = cell.Outflow(east, south, hours);
             (gustX, gustZ) = (gustX + outX, gustZ + outZ);
             if (raining > wettest) (wettest, storm) = (raining, near);
         }
-        return new ConvectionHere(rain, gustX, gustZ, flashes, storm);
+        return new ConvectionHere(rain, gustX, gustZ, flashes, cooling, storm);
     }
 
     /// <summary>The storms alive within a range of a place at an hour, nearest first.</summary>
