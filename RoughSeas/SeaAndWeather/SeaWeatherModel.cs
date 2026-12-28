@@ -44,9 +44,8 @@ public class SeaWeatherModel
         showers = new Showers(seed, config.Showers, climate);
         Zonal = new ZonalClimate(config.Belts, Globe, seasonalCelsius, hoursPerDay, mapSizeX, centreZ, polarEquatorBlocks);
         Belts = new Belts(config.Belts, config.Lows, Zonal, hoursPerDay, air);
-        Thermal = new ThermalPressure(config.Thermal, climateMap.Static, climateMap.Seasons, Globe, () => climateMap.SeasonOverride);
-        surroundings = new Surroundings(config.Lows, climateMap.Static, climateMap.Seasons, Globe, hoursPerDay, freezingCelsius, seasonalCelsius,
-            () => climateMap.SeasonOverride, YearRel);
+        Thermal = new ThermalPressure(config.Thermal, climateMap, Globe);
+        surroundings = new Surroundings(config.Lows, climateMap, Globe, hoursPerDay, freezingCelsius, seasonalCelsius);
         steering = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
         {
             var (steerX, steerZ) = Steering(x, z, hours);
@@ -73,7 +72,7 @@ public class SeaWeatherModel
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
         Upglide = new Upglide(Globe, config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Pressure.BoundaryLayer,
-            (x, z, hours) => surroundings.At(x, z, hours).Celsius + Air!.At(x, z, hours).WarmthCelsius, config.Air.CoarseNodeBlocks);
+            (x, z, hours) => surroundings.At(x, z, hours).Celsius, config.Air.CoarseNodeBlocks);
         Air = new AirMass(config.Air, coarseSurface, surface, Globe, climateMap.Static.CellBlocks,
             (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind[0], wind[1]); },
             (x, z, hours) => coarse.At(x, z, hours)[2], RisingHere);

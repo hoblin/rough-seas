@@ -23,6 +23,14 @@ public class BeltsTests
     }
 
     [Fact]
+    public void ShearsTheAirLeastAtTheEquatorsEdgeOfTheTrades()
+    {
+        var belts = Vanilla.Value;
+        Assert.True(belts.ShearMps(7, 0) < belts.ShearMps(15, 0));
+        Assert.True(belts.ShearMps(7, 0) < belts.ShearMps(45, 0));
+    }
+
+    [Fact]
     public void BlowsTheWesterliesInMidlatitudes()
     {
         Assert.InRange(Vanilla.Value.SurfaceMps(50, 0), 4, 12);

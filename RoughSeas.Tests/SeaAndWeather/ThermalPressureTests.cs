@@ -26,7 +26,8 @@ public class ThermalPressureTests
             () => null, 512 / LandformHeights.PixelSize, 4);
         var map = new StaticMap(ClimateFixtures.Config().Map, ClimateFixtures.Climate(Seed), new SeaShares(ocean, calibration),
             new LandformHeights(flat, () => null, ocean, 110, 256), _ => Latitude, () => calibration.SeaFrom);
-        return new ThermalPressure(Fixtures.Config().Thermal, map, new Seasons(ClimateFixtures.Config().Seasons), new Globe(_ => Latitude, Fixtures.BlockMetres), () => null);
+        var climate = new ClimateMap(map, new Seasons(ClimateFixtures.Config().Seasons), ClimateFixtures.Climate(Seed), _ => Latitude, () => 108, () => null);
+        return new ThermalPressure(Fixtures.Config().Thermal, climate, new Globe(_ => Latitude, Fixtures.BlockMetres));
     }
 
     [Fact]

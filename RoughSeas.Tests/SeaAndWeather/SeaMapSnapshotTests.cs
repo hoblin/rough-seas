@@ -5,7 +5,7 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class SeaMapSnapshotTests
 {
-    private static readonly SeaSample Gale = new(-18.37, 7.21, 0.836, 1.21, 4.37, 8.9, 0.412, -0.077, 14.62);
+    private static readonly SeaSample Gale = new(-18.37, 7.21, 0.836, 1.21, 4.37, 8.9, 0.412, -0.077, 14.62, 0, -3.4, 2, 1.85, 6.4);
 
     [Fact]
     public void CarriesEveryCellToTheClient()
@@ -43,6 +43,10 @@ public class SeaMapSnapshotTests
         Assert.Equal(Gale.CurrentX, received.CurrentX, 3);
         Assert.Equal(Gale.CurrentZ, received.CurrentZ, 3);
         Assert.Equal(Gale.WaterCelsius, received.WaterCelsius, 2);
+        Assert.Equal(Gale.AirWarmth, received.AirWarmth, 2);
+        Assert.Equal(Gale.StormRank, received.StormRank);
+        Assert.Equal(Gale.EverydayWaveHeight, received.EverydayWaveHeight, 2);
+        Assert.Equal(Gale.EverydayWavePeriod, received.EverydayWavePeriod, 2);
     }
 
     [Fact]

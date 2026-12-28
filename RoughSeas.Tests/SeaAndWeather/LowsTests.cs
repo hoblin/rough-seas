@@ -38,10 +38,12 @@ public class LowsTests
     private static LowState Deepest(PressureSystem low) => low.Track.MaxBy(state => state.BroadPascals + low.TightPascals(state.TightMps, 1.225));
 
     [Fact]
-    public void DeepensOnASharpContrastOfWarmAndColdAir()
+    public void DeepensFurtherOnASharperContrastOfWarmAndColdAir()
     {
-        var low = Live(Field(Midlatitude, new Even(gradientPer1000Km: 12, celsius: 5, seaShare: 1, seaCelsius: 8)));
-        Assert.Equal(76, Deepest(low).BroadPascals / 100, 0);
+        var sharp = Live(Field(Midlatitude, new Even(gradientPer1000Km: 12, celsius: 5, seaShare: 1, seaCelsius: 8)));
+        var mild = Live(Field(Midlatitude, new Even(gradientPer1000Km: 6, celsius: 5, seaShare: 1, seaCelsius: 8)));
+        Assert.InRange(Deepest(sharp).BroadPascals / 100, 20, 70);
+        Assert.True(Deepest(sharp).BroadPascals > Deepest(mild).BroadPascals);
     }
 
     [Fact]

@@ -8,16 +8,16 @@ public class ClimateSurface(ClimateMap map, Func<double, double> latitude, doubl
     public Surface At(double x, double z, double hours)
     {
         var cell = map.Static.CellAt(x, z);
-        var (lat, yearRel, seasonOverride) = (latitude(z), map.YearRel(hours / hoursPerDay), map.SeasonOverride);
-        var land = cell.Celsius + map.Seasons.Land(lat, yearRel, seasonOverride);
-        var water = Math.Max(freezingCelsius, cell.Celsius + map.Seasons.Sea(lat, yearRel, seasonOverride));
+        var (lat, yearRel) = (latitude(z), map.YearRel(hours / hoursPerDay));
+        var land = map.LandCelsius(cell.Celsius, lat, yearRel);
+        var water = Math.Max(freezingCelsius, map.WaterCelsius(cell.Celsius, lat, yearRel));
         return new Surface(cell.SeaShare * water + (1 - cell.SeaShare) * land, cell.Wetness, cell.SeaShare);
     }
 
     public double UsualCelsius(double x, double z, double hours)
     {
         var cell = map.Static.CellAt(x, z);
-        return cell.Celsius + map.Seasons.Air(latitude(z), map.YearRel(hours / hoursPerDay), map.SeasonOverride, cell.SeaShare);
+        return map.AirCelsius(cell.Celsius, latitude(z), map.YearRel(hours / hoursPerDay), cell.SeaShare);
     }
 }
 

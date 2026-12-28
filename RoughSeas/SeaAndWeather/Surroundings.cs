@@ -16,8 +16,8 @@ public interface ISurroundings
     void Forget();
 }
 
-public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Globe globe, double hoursPerDay, double freezingCelsius,
-    Func<double, double, double, double> seasonalCelsius, Func<float?> seasonOverride, Func<double, double> yearRel) : ISurroundings
+public class Surroundings(LowsConfig config, ClimateMap climate, Globe globe, double hoursPerDay, double freezingCelsius,
+    Func<double, double, double, double> seasonalCelsius) : ISurroundings
 {
     private const int CacheLimit = 65536;
 
@@ -43,8 +43,7 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
         var south = Temperature(x, z + span, day) - Temperature(x, z - span, day);
         var across = globe.Metres(2 * span);
         var cell = Node(x, z);
-        var (latitude, season) = (globe.Latitude(z), yearRel(hours));
-        var sea = Math.Max(freezingCelsius, cell.Celsius + seasons.Sea(latitude, season, seasonOverride()));
+        var sea = Math.Max(freezingCelsius, climate.WaterCelsius(cell.Celsius, globe.Latitude(z), climate.YearRel(hours / hoursPerDay)));
         return new Around(east / across, south / across, Temperature(x, z, day), cell.SeaShare, sea);
     }
 
@@ -88,13 +87,13 @@ public class Surroundings(LowsConfig config, StaticMap map, Seasons seasons, Glo
     private (double Celsius, double SeaShare) ReadCell(int nodeX, int nodeZ)
     {
         var (x, z) = Middle(nodeX, nodeZ);
-        var (cellX, cellZ) = map.CellOf(x, z);
-        return map.CelsiusAndSeaShare(cellX, cellZ);
+        var (cellX, cellZ) = climate.Static.CellOf(x, z);
+        return climate.Static.CelsiusAndSeaShare(cellX, cellZ);
     }
 
     private (double X, double Z) Middle(int nodeX, int nodeZ)
     {
-        var cellsPerNode = config.NodeBlocks / map.CellBlocks;
-        return ((nodeX * cellsPerNode + cellsPerNode / 2 + 0.5) * map.CellBlocks, (nodeZ * cellsPerNode + cellsPerNode / 2 + 0.5) * map.CellBlocks);
+        var cellsPerNode = config.NodeBlocks / climate.Static.CellBlocks;
+        return ((nodeX * cellsPerNode + cellsPerNode / 2 + 0.5) * climate.Static.CellBlocks, (nodeZ * cellsPerNode + cellsPerNode / 2 + 0.5) * climate.Static.CellBlocks);
     }
 }

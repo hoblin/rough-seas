@@ -14,7 +14,7 @@ public class Globe(Func<double, double> latitude, double blockMetres)
 
     public bool Northern(double z) => latitude(z) >= 0;
 
-    /// <summary>2Ω sin φ, signed by the hemisphere, for winds in the frame of X east and Z south.</summary>
+    /// <summary>2Ω sin φ, signed by the hemisphere. Where Z runs south X runs east; where vanilla's latitude turns Z north, the frame is mirrored and X runs west.</summary>
     public double Coriolis(double z) => 2 * RotationPerSecond * Math.Sin(Degrees(z) * Math.PI / 180);
 
     public int PolewardZ(double z) => Math.Abs(latitude(z + 1)) >= Math.Abs(latitude(z - 1)) ? 1 : -1;

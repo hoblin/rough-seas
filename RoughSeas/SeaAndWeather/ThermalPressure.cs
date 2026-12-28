@@ -4,7 +4,7 @@ using RoughSeas.Climate;
 
 namespace RoughSeas.SeaAndWeather;
 
-public class ThermalPressure(ThermalConfig config, StaticMap map, Seasons seasons, Globe globe, Func<float?> seasonOverride)
+public class ThermalPressure(ThermalConfig config, ClimateMap climate, Globe globe)
 {
     private const double Gravity = 9.81;
     private const double GasConstant = 287.05;
@@ -18,7 +18,7 @@ public class ThermalPressure(ThermalConfig config, StaticMap map, Seasons season
         var land = NodeGrid.At(x, z, config.NodeBlocks, Smoothed);
         if (land <= 0) return 0;
         var latitude = globe.Latitude(z);
-        var contrast = seasons.Land(latitude, yearRel, seasonOverride()) - seasons.Sea(latitude, yearRel, seasonOverride());
+        var contrast = climate.LandOverSeaCelsius(latitude, yearRel);
         var kelvin = Kelvin + NodeGrid.At(x, z, config.NodeBlocks, Celsius);
         return -config.SurfacePascals * Gravity * config.DepthMetres / (GasConstant * kelvin) * land * contrast / kelvin;
     }
@@ -54,8 +54,8 @@ public class ThermalPressure(ThermalConfig config, StaticMap map, Seasons season
 
     private (double Celsius, double SeaShare) CellUnder(int nodeX, int nodeZ)
     {
-        var cellX = (int)Math.Floor((nodeX + 0.5) * config.NodeBlocks / map.CellBlocks);
-        var cellZ = (int)Math.Floor((nodeZ + 0.5) * config.NodeBlocks / map.CellBlocks);
-        return map.CelsiusAndSeaShare(cellX, cellZ);
+        var cellX = (int)Math.Floor((nodeX + 0.5) * config.NodeBlocks / climate.Static.CellBlocks);
+        var cellZ = (int)Math.Floor((nodeZ + 0.5) * config.NodeBlocks / climate.Static.CellBlocks);
+        return climate.Static.CelsiusAndSeaShare(cellX, cellZ);
     }
 }

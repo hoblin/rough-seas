@@ -239,7 +239,7 @@ SERVER COMMANDS (via bin/game do; /help bridge lists them)
                              bring a storm to the player instead of flying to it: move time on
                              until a storm of the model covers the player where they stand, at
                              PRESENCE (default 0.7) or more, within HOURS (default a year). TYPE is
-                             squall, gale, hurricane or any; WARMTH warm (from 12 °C, thunder),
+                             gale, hurricane or any; WARMTH warm (from 12 °C, thunder),
                              cold (below 0 °C, snow) or any. No flight and no new chunks: the way
                              to test a storm
   /bridge storm [RANGE] [WAVES]
@@ -254,8 +254,8 @@ SERVER COMMANDS (via bin/game do; /help bridge lists them)
                              30000) and fly there; seated, it replies with the
                              /tp that takes the vessel along, since the rider's client steers it
   /bridge approach [DISTANCE] [TYPE]
-                             fly over open sea DISTANCE blocks (default 500) outside the rim of the
-                             strongest storm within 60000, of TYPE (squall, gale, hurricane) when
+                             fly over open sea DISTANCE blocks (default 500) outside the reach of the
+                             strongest storm within 60000, of TYPE (gale, hurricane) when
                              given; replies with the yaw for `look` that faces its centre. '/time
                              stop' first holds the storm where it is while you look.
   /bridge find CODE [RANGE]  fly over the nearest block at the surface whose code matches CODE

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
@@ -14,6 +15,7 @@ public class Lows
     private const int AreaBlocks = 32768;
     private const double WindowHours = 24;
     private const int CacheLimit = 20000;
+    private const int BornLimit = 200000;
     private const double Gravity = 9.81;
     private const double Kelvin = 273.15;
     private const double SecondsPerHour = 3600;
@@ -32,6 +34,7 @@ public class Lows
     private readonly ConcurrentDictionary<(int X, int Z, long Hour), PressureSystem[]> nearTile = new(Environment.ProcessorCount, 0);
     private readonly ConcurrentDictionary<(int X, int Z, long Window), PressureSystem[]> inArea = new(Environment.ProcessorCount, 0);
     private PressureSystem[] staged = [];
+    private int brewed;
 
     public Lows(LowsConfig config, long seed, Globe globe, ISurroundings around, Func<double, double, double, (double X, double Z)> steering,
         Func<double, double, double> seaShare, Func<double, double, double, double> ascent, Func<double, double, double, double> shear, double airDensity)
@@ -161,6 +164,7 @@ public class Lows
     public void Forget()
     {
         born.Clear();
+        brewed = 0;
         nearTile.Clear();
         inArea.Clear();
         around.Forget();
@@ -202,19 +206,34 @@ public class Lows
 
     private IEnumerable<PressureSystem> Candidates(double x, double z, double fromHours, double toHours, double range)
     {
-        if (born.Count > CacheLimit) born.Clear();
         var cell = globe.Blocks(config.CellKm * 1000);
-        var travel = globe.Blocks(config.FastestMps * config.LongestLifeHours * SecondsPerHour) + globe.Blocks(LargestReachMetres) + range;
         var firstSlot = (long)Math.Floor((fromHours - config.LongestLifeHours) / config.SlotHours);
         var lastSlot = (long)Math.Floor(toHours / config.SlotHours);
-        for (var cellX = (int)Math.Floor((x - travel) / cell); cellX <= (int)Math.Floor((x + travel) / cell); cellX++)
-        for (var cellZ = (int)Math.Floor((z - travel) / cell); cellZ <= (int)Math.Floor((z + travel) / cell); cellZ++)
+        if (Volatile.Read(ref brewed) > BornLimit) ForgetBornBefore(firstSlot);
         for (var slot = firstSlot; slot <= lastSlot; slot++)
         {
-            var low = born.GetOrAdd((cellX, cellZ, slot), static (key, field) => new Lazy<PressureSystem?>(() => field.Brew(key.X, key.Z, key.Slot)), this).Value;
-            if (low != null) yield return low;
+            var age = Math.Clamp(toHours - slot * config.SlotHours, 0, config.LongestLifeHours);
+            var travel = globe.Blocks(config.FastestMps * age * SecondsPerHour) + globe.Blocks(LargestReachMetres) + range;
+            for (var cellX = (int)Math.Floor((x - travel) / cell); cellX <= (int)Math.Floor((x + travel) / cell); cellX++)
+            for (var cellZ = (int)Math.Floor((z - travel) / cell); cellZ <= (int)Math.Floor((z + travel) / cell); cellZ++)
+            {
+                var low = born.GetOrAdd((cellX, cellZ, slot), static (key, field) =>
+                {
+                    Interlocked.Increment(ref field.brewed);
+                    return new Lazy<PressureSystem?>(() => field.Brew(key.X, key.Z, key.Slot));
+                }, this).Value;
+                if (low != null) yield return low;
+            }
         }
         foreach (var low in staged) yield return low;
+    }
+
+    private void ForgetBornBefore(long slot)
+    {
+        foreach (var key in born.Keys)
+        {
+            if (key.Slot < slot && born.TryRemove(key, out _)) Interlocked.Decrement(ref brewed);
+        }
     }
 
     private double LargestReachMetres => new VortexShape(1, BroadMetres(config.WavelengthKm.Max * 1000), 0, 1, 1, 1).ReachMetres;
@@ -267,7 +286,7 @@ public class Lows
             var growth = Eady.GrowthPerSecond(here.GradientCelsiusPerMetre, kelvin, coriolis, wavelengthMetres, config.BuoyancyFrequency, config.TropopauseMetres);
             var saturated = coriolis > 0 ? Gravity * here.GradientCelsiusPerMetre * config.TropopauseMetres / (coriolis * kelvin) : 0;
             var geostrophic = coriolis > 0 ? broad / broadMetres / (airDensity * coriolis) : double.PositiveInfinity;
-            var contrastRoom = saturated > 0 ? Math.Max(0, 1 - geostrophic * geostrophic / (8 * Math.PI * saturated * saturated)) : 0;
+            var contrastRoom = saturated > 0 ? Math.Max(0, 1 - geostrophic * geostrophic / (8 * Math.PI * saturated * saturated / 3)) : 0;
             var room = proto.Room(contrastRoom, broad, coriolis, airDensity);
             matured |= room <= config.SaturatedRoom;
             broad *= Math.Exp(((matured ? -growth : growth * room) - drag * broadMps) * seconds);
@@ -288,7 +307,7 @@ public class Lows
                 var index = track.Count - 1 - step;
                 var share = (double)step / lettingGo;
                 var faded = track[index] with { BroadPascals = track[index].BroadPascals * share, TightMps = track[index].TightMps * share };
-                track[index] = faded with { PeakMps = PeakMps(proto, faded, Math.Abs(globe.Coriolis(faded.Z)), seaShare(faded.X, faded.Z)) };
+                track[index] = faded with { PeakMps = PeakMps(proto, faded, Math.Abs(globe.Coriolis(faded.Z)), around.At(faded.X, faded.Z, proto.BornHours + index * config.StepHours).SeaShare) };
             }
         }
         return proto with { Track = [.. track] };
@@ -297,13 +316,14 @@ public class Lows
     private (double Mps, double Moisture) WarmCore(double gradientMps, double moisture, Around here, double x, double z, double hours, double seconds)
     {
         var law = config.WarmCore;
-        var fuelled = here.SeaShare >= config.SeaShareForWarmCore && here.SeaCelsius >= config.GenesisCelsius;
+        var overSea = here.SeaShare >= config.SeaShareForWarmCore;
         if (gradientMps <= 0)
         {
-            if (!fuelled || Math.Abs(globe.Degrees(z)) < config.GenesisLatitudeDegrees || ascent(x, z, hours) <= 0) return (0, 0);
+            var forming = overSea && here.SeaCelsius >= config.GenesisCelsius && Math.Abs(globe.Degrees(z)) >= config.GenesisLatitudeDegrees && ascent(x, z, hours) > 0;
+            if (!forming) return (0, 0);
             moisture = law.SeedMoisture;
         }
-        var potential = fuelled ? config.PotentialIntensity.At(here.SeaCelsius) : 0;
+        var potential = overSea ? config.PotentialIntensity.At(here.SeaCelsius) : 0;
         var sheared = shear(x, z, hours);
         var mps = gradientMps * law.EyewallRatio;
         for (var done = 0.0; done < seconds; done += law.SubstepSeconds)
