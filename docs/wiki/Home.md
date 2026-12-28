@@ -21,9 +21,9 @@ The game's handbook carries a short guide, *Going to Sea*, with what keeps you a
 - [Swimming](Swimming): floating on the waves, what you carry, and crests that break over you.
 
 **The sea**
-- [Wind and waves](Wind-and-Waves): the wind, the Beaufort scale, and why every wave is different.
+- [Wind and waves](Wind-and-Waves): the wind from the world's pressure, the Beaufort scale, and why every wave is different.
 - [The look of the sea](The-Look-of-the-Sea): how the swell, whitecaps and surf are drawn, tuned against photographs.
-- [Storms](Storms): squalls, gales and hurricanes, where they form and how they warn you.
+- [Storms](Storms): gales and hurricanes, where they grow and how they warn you.
 - [Lightning](Lightning): strikes in warm storms, and the masts that draw them.
 - [Currents](Currents): the gyres, warm and cold water, and how they carry every boat afloat.
 
@@ -51,7 +51,7 @@ The game's handbook carries a short guide, *Going to Sea*, with what keeps you a
 - [Sailboat](Sailboat)
 
 **The science behind it**
-- [The science of the weather](The-Science-of-the-Weather): the measurements and models the wind and storms stand on, and where we bent them.
+- [The science of the weather](The-Science-of-the-Weather): the measurements and models the pressure, wind, air and storms stand on, and where we bent them.
 - [The science of the waves](The-Science-of-the-Waves): the same for the waves and the surf on the shore.
 - [The science of a body in the water](The-Science-of-a-Body-in-the-Water): the same for how the waves, a stroke, the current and a rope move a hull or a swimmer.
 - [The science of the hull](The-Science-of-the-Hull): the same for how a hull takes a blow, floats, leaks, rides the swell and is built.

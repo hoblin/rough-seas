@@ -40,7 +40,7 @@ R2% is the height above still water only 2% of the swash passes. The slope it cl
 - **Steps.** The front climbs a block's step only while its velocity head u² / 2g reaches over it. Between steps it loses speed to quadratic bed friction over the lens's mean depth, with a coefficient of 0.007 fitted to over 4,500 uprushes on a sandy beach (Puleo and Holland 2001, *Coastal Engineering* 43(1)). The measured run-up already includes that friction, so the front is thrown just fast enough to reach R. It stops where it can't climb, where the bed has drunk it, or when the next bore runs over it.
 - **Soaking in.** The bed drinks the sheet at its hydraulic conductivity by Darcy's law, in m/s: sand 10⁻⁴, gravel 3·10⁻², soil 10⁻⁶, rock nothing (Freeze and Cherry 1979, *Groundwater*, table 2.2). On gravel little runs back; on rock all of it does.
 - **Wet sand.** Wet sand has half the albedo of dry, 0.091 against 0.182 (Ångström, as Lekner and Dorf 1988 quote him, *Applied Optics* 27(7)). Ground is darkened by the share of time it stays wet: the time the sheet's mean depth takes to soak in, over the wave period, times the chance a wave reaches it, exp(−ln 50 (R / R2%)²).
-- **The water under the shore** reaches as far as the sheet of the higher of two seas runs: today's, and the background wind's mean blowing fully built from the prevailing way. A loaded shore reads its sea again every 10 game minutes.
+- **The water under the shore** reaches as far as the sheet of the higher of two seas runs: today's, and the everyday sea: the wind of the belts and the land's highs and lows now, without the travelling lows and highs, fully built. A loaded shore reads its sea again every 10 game minutes.
 
 ### Faces
 

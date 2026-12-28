@@ -7,7 +7,7 @@ using Vintagestory.API.Server;
 
 namespace RoughSeas.SeaAndWeather;
 
-public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel model, WaterBody water) : ISeaModel, ISeaSource
+public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel model, WaterBody water) : ISeaModel
 {
     private const int CacheLimit = 4096;
 
@@ -33,37 +33,41 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     {
         var wind = model.Wind(x, z, totalHours);
         var (height, period) = Waves(x, z, totalHours, wind);
-        return new SeaState(wind.X, wind.Z, beaufort.ForceAt(wind.Speed).Force, height, period, wind.Presence, wind.Storm?.Code);
+        return new SeaState(wind.X, wind.Z, beaufort.ForceAt(wind.Speed).Force, height, period, wind.Presence, wind.StormCode);
     }
 
-    public SeaSample Sample(double x, double z)
+    public SeaSample Sample(double x, double z) => Sample(x, z, Now);
+
+    public SeaSample Sample(double x, double z, double hours)
     {
-        var hours = Now;
         var wind = model.Wind(x, z, hours);
         var (height, period) = Waves(x, z, hours, wind);
         var current = model.Current(x, z, hours);
-        return new SeaSample(wind.X, wind.Z, wind.Presence, model.RainCloudness(x, z, hours), height, period, current.X, current.Z, current.WaterCelsius, water.DepthHere(x, z));
+        var everyday = EverydayWavesAt(x, z, hours);
+        return new SeaSample(wind.X, wind.Z, wind.Presence, model.RainCloudness(x, z, hours), height, period, current.X, current.Z, current.WaterCelsius, water.DepthHere(x, z),
+            model.AirWarmth(x, z, hours), sea.Config.Lows.RankOf(wind.StormCode), everyday.Height, everyday.Period);
     }
 
     public SeaCurrent CurrentAt(double x, double z) => model.Current(x, z, Now);
 
-    public (double Height, double Period) WavesAt(double x, double z) => Waves(x, z, Now, model.Wind(x, z, Now));
+    public (double Height, double Period) WavesAt(double x, double z, double hours) => Waves(x, z, hours, model.Wind(x, z, hours));
 
-    public (double Height, double Period) EverydayWavesIn(double cellX, double cellZ, int cellBlocks) =>
+    public (double Height, double Period) EverydayWavesIn(double cellX, double cellZ, int cellBlocks, double hours) =>
         SeaMapServer.CellSamples
-            .Select(at => EverydayWavesAt(cellX + at.X * cellBlocks, cellZ + at.Z * cellBlocks))
+            .Select(at => EverydayWavesAt(cellX + at.X * cellBlocks, cellZ + at.Z * cellBlocks, hours))
             .FirstOrDefault(waves => waves.Height > 0);
 
-    public (double Height, double Period) EverydayWavesAt(double x, double z)
+    public (double Height, double Period) EverydayWavesAt(double x, double z, double hours)
     {
-        var (windX, windZ) = model.EverydayWind(x, z);
+        var (windX, windZ) = model.EverydayWind(x, z, hours);
         var speed = Math.Sqrt(windX * windX + windZ * windZ);
         if (speed <= 0) return (0, 0);
         var reach = water.Upwind(x, z, Compass.Radians(windX, windZ));
         return reach.FetchMetres > 0 ? windSea.Grow(speed, reach.FetchMetres, reach.MeanDepthMetres) : (0, 0);
     }
 
-    public IEnumerable<Storm> StormsWithin(double x, double z, double range) => model.Storms.Active(x, z, Now, range);
+    public IEnumerable<Low> StormsWithin(double x, double z, double range) =>
+        model.Lows.Alive(x, z, Now, range).OfType<Low>().Where(low => model.Lows.Name(low, low.StateAt(Now)) != null);
 
     public bool IsSea(double x, double z) => model.IsSea(x, z);
 
@@ -75,22 +79,14 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
         return (wind.X, wind.Z);
     }
 
-    public double StormPresence(double x, double z) => model.StormsAt(x, z, Now).Presence;
-
     public Reach Upwind(double x, double z, double towardRadians) => water.Upwind(x, z, towardRadians);
 
     public void Forget()
     {
-        model.Storms.Forget();
+        model.Forget();
         water.Forget();
         regions.Clear();
         generations.Clear();
-    }
-
-    public WaveGeneration Generation(double x, double z, long slot)
-    {
-        var regionSize = sapi.WorldManager.RegionSize;
-        return GenerationOf((int)Math.Floor(x / regionSize), (int)Math.Floor(z / regionSize), slot);
     }
 
     /// <summary>The waves a slot of <c>seaSampleHours</c> raises over a region: the highest sea of the region and its eight neighbours as the slot began.</summary>
@@ -114,19 +110,12 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
 
     public string WaterHere(double x, double z) => water.Describe(x, z);
 
-    public float? RainCloudness(double x, double z, double totalDays)
-    {
-        using var _ = sea.Budget.Measure();
-        return (float)model.RainCloudness(x, z, totalDays * sapi.World.Calendar.HoursPerDay);
-    }
-
     /// <summary>
     /// A region's wind for vanilla's region state: the strongest of five samples, so that readers of the region alone
-    /// (wind sound, windmills, clouds) feel a squall anywhere in it.
+    /// (wind sound, windmills, clouds) feel a storm's edge anywhere in it.
     /// </summary>
-    public double RegionMps(int regionX, int regionZ)
+    public double RegionMps(int regionX, int regionZ, double now)
     {
-        var now = Now;
         if (regions.TryGetValue((regionX, regionZ), out var cached) && Math.Abs(now - cached.Hours) < sea.Config.Vanilla.RegionRefreshHours) return cached.Mps;
         if (regions.Count > CacheLimit) regions.Clear();
         var mps = SamplesOf(regionX, regionZ, sapi.WorldManager.RegionSize).Max(at => model.Wind(at.X, at.Z, now).Speed);

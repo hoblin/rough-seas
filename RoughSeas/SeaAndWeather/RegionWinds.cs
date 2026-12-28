@@ -22,6 +22,7 @@ public class RegionWinds(SeaWeatherSystem sea)
     [ReliesOn("Vintagestory.GameContent.WindPattern", "Update", "derives Strength from BaseStrength through strengthNoise, on both sides")]
     public void Drive(WeatherSimulationRegion sim)
     {
+        if (!sea.Map.CoversRegion(sim.regionX, sim.regionZ)) return;
         if (!leases.TryGetValue(sim, out var lease))
         {
             leases.Add(sim, lease = new Lease());
@@ -50,7 +51,7 @@ public class RegionWinds(SeaWeatherSystem sea)
 
     private void Take(WeatherSimulationRegion sim, Lease lease)
     {
-        var mps = sea.Model.RegionMps(sim.regionX, sim.regionZ);
+        var mps = sea.Map.RegionMps(sim.regionX, sim.regionZ);
         var force = beaufort.ForceAt(mps);
         var pattern = sim.WindPatterns.FirstOrDefault(pattern => pattern.config.Code == PatternPrefix + force.Force);
         if (pattern == null) return;

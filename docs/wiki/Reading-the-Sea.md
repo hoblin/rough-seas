@@ -4,7 +4,7 @@ Vanilla has no place for the wind's direction, for waves or for currents, so Rou
 
 Rough Seas keeps the sea twice, for two different jobs.
 
-**The sea state** is the sea as a number: at any point, how hard the wind blows and from where, how high the waves run and how long between them, how much of a storm is there, and where the current flows. The server computes it, and everything that has consequences comes from it: the waves that come aboard a vessel, the breakers that strike it, the current that carries it. It knows no single wave. A wave that reaches a vessel is drawn by chance, once a wave period, from the state's sea as the bed at the vessel's place grows, turns and breaks it, and two vessels side by side meet different waves.
+**The sea state** is the sea as a number: at any point near the players, how hard the wind blows and from where, how high the waves run and how long between them, how much of a storm is there, and where the current flows. The server computes it, and everything that has consequences comes from it: the waves that come aboard a vessel, the breakers that strike it, the current that carries it. It knows no single wave. A wave that reaches a vessel is drawn by chance, once a wave period, from the state's sea as the bed at the vessel's place grows, turns and breaks it, and two vessels side by side meet different waves.
 
 **The drawn sea** is the moving surface a client draws, built from the sea map the server sends it and the world's clock. The server builds the same surface where it needs one: over each region with a player in or near the water, or a vessel nobody steers. Its crests have a place and a moment, so a hull can ride them: lift on a crest, roll with its slope. Every client draws the same surface: two players in one region see the same crests. It is not the wave the server struck a vessel with.
 
@@ -26,15 +26,13 @@ SeaState state = sea.At(x, z);
 SeaCurrent current = sea.CurrentAt(x, z);
 ```
 
-`SeaWeatherSystem`, in `RoughSeas.SeaAndWeather`, implements `ISeaWeather`. Positions are absolute block coordinates, and the answer is for now: on the server exactly, on a client a few seconds behind.
+`SeaWeatherSystem`, in `RoughSeas.SeaAndWeather`, implements `ISeaWeather`. Positions are absolute block coordinates, and the answer is for now, a few seconds behind on either side.
 
 ### Where it comes from
 
-The wind is the background wind of the region and season, plus every storm that covers the point. The waves grow from that wind as a real sea grows: higher the longer the open water upwind, the longer the wind has blown (up to three days of it), and the deeper the water. So a sea doesn't follow a gust: it builds behind a storm and dies down slowly after it. The current is the ocean's circulation, as on [Currents](Currents). How each is built, and from which measurements, is on [The science behind it](The-Science-Behind-It).
+The wind comes from one field of pressure over the world: the belts by latitude, the land's highs and lows by season, and every low and high that covers the point ([Wind and waves](Wind-and-Waves#wind)). The waves grow from that wind as a real sea grows: higher the longer the open water upwind, the longer the wind has blown (up to three days of it), and the deeper the water. So a sea doesn't follow a gust: it builds behind a storm and dies down slowly after it. The current is the ocean's circulation, as on [Currents](Currents). How each is built, and from which measurements, is on [The science behind it](The-Science-Behind-It).
 
-**On the server** the state is computed where you ask. It isn't free: growing the waves walks back through the wind's last three days. Ours read it twice a second for each vessel, which is as often as the sea changes. Read it on a timer of your own, not every frame.
-
-**On a client** the state is read from a map the server sends: the nine map regions around its player, a cell every 32 blocks, refreshed every few seconds. A client blends the last two maps it received, so its answer trails the server's by a few seconds and is cheap to ask. Where it holds no map younger than half a game hour, a client knows nothing and answers zeros, a water temperature of zero included. A client mod reads the sea near its own player.
+The state is read from a map the server works out in the background: the nine map regions around each player, a cell every 32 blocks, refreshed every few seconds. The server reads the map it sends, and a client the map it received, so both sides answer the same and the answer is cheap to ask. Each blends the last two maps, so its answer trails the model by a few seconds. Where no map has come for a minute of unpaused play, as in the regions away from every player, either side knows nothing and answers zeros, a water temperature of zero included. So a mod reads the sea near the players.
 
 ### What it answers
 
@@ -56,8 +54,8 @@ The wind is the background wind of the region and season, plus every storm that 
 | `Beaufort` | 0–12 | its force on the [Beaufort scale](Wind-and-Waves#the-beaufort-scale) |
 | `WaveHeight` | m | the significant height of the sea: the mean of its highest third |
 | `WavePeriod` | s | its peak period, the time between waves |
-| `StormPresence` | 0–1 | how much of a storm is here, all storms together |
-| `StormCode` | | the strongest storm's type (`squall`, `gale`, `hurricane`), or null; on the server only |
+| `StormPresence` | 0–1 | how much of a storm is here: the wind of the strongest storm over the point against a gale's, 1 from 17.2 m/s |
+| `StormCode` | | that storm's name (`gale`, `hurricane`), or null |
 
 `SeaCurrent`:
 
@@ -67,7 +65,7 @@ The wind is the background wind of the region and season, plus every storm that 
 | `Speed` | m/s | its strength |
 | `TowardDegrees` | ° | where it flows to: 0 north, 90 east |
 | `WaterCelsius` | °C | the sea's surface temperature |
-| `WarmthCelsius` | °C | how much the current warms the water, cooling below zero; on the server only, null on a client |
+| `WarmthCelsius` | °C | how much the current warms the water, cooling below zero; null, since the map doesn't carry it |
 
 Three things to keep in mind when you use the numbers:
 

@@ -187,7 +187,7 @@ public class EntityBehaviorMooring(Entity entity) : EntityBehavior(entity)
         {
             ashoreIn -= sinceUpdate;
             sinceUpdate = 0;
-            if (ashoreIn > 0) return;
+            if (ashoreIn > 0 || !ashore.Ready) return;
 
             if (Mechanic.MooringStrain.On(entity.World)) ashore.Roll(entity.GetBehavior<EntityBehaviorVesselIntegrity>());
             ashore = null;

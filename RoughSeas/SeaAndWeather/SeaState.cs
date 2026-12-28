@@ -7,8 +7,8 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="Beaufort">Force on the Beaufort scale.</param>
 /// <param name="WaveHeight">Significant wave height of the wind sea, m: from the wind, the fetch and the depth of the water here.</param>
 /// <param name="WavePeriod">Peak period of the wind sea, s.</param>
-/// <param name="StormPresence">0 to 1, the combined presence of the storms here.</param>
-/// <param name="StormCode">The strongest storm's type, or null; known only on the server.</param>
+/// <param name="StormPresence">0 to 1, the named low's own wind here against a gale's.</param>
+/// <param name="StormCode">The name of the storm here, from the strongest wind the low reaching it blows, or null.</param>
 public readonly record struct SeaState(
     double WindX,
     double WindZ,
@@ -34,7 +34,11 @@ public readonly record struct SeaSample(
     double CurrentX,
     double CurrentZ,
     double WaterCelsius,
-    double Depth = 0)
+    double Depth = 0,
+    double AirWarmth = 0,
+    double StormRank = 0,
+    double EverydayWaveHeight = 0,
+    double EverydayWavePeriod = 0)
 {
     public double WindSpeed => Math.Sqrt(WindX * WindX + WindZ * WindZ);
 }

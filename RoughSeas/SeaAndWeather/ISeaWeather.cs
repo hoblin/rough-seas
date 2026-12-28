@@ -25,16 +25,16 @@ public interface ISeaModel : ISeaWeather
     SeaState At(double x, double z, double totalHours);
 
     /// <summary>Storms whose reach overlaps a circle of <paramref name="range"/> blocks around a position, now.</summary>
-    IEnumerable<Storm> StormsWithin(double x, double z, double range);
+    IEnumerable<Low> StormsWithin(double x, double z, double range);
 
     /// <summary>Whether the world's ocean map puts open sea at a position, built or not; coarse, a few dozen blocks to a cell.</summary>
     bool IsSea(double x, double z);
 
-    /// <summary>The storms alone at a position and game time: their wind, combined presence, rain and the strongest of them.</summary>
+    /// <summary>The lows and highs alone at a position and game time: their wind and pressure, their presence, and the storm among them with its name.</summary>
     WindSample StormsAt(double x, double z, double totalHours);
 }
 
-/// <summary>What vanilla's channels and our renderers read, on either side: the model on the server, the received map on a client.</summary>
+/// <summary>What vanilla's channels and our renderers read, on either side: the sea map, built by the server and received by a client.</summary>
 public interface ISeaSource
 {
     SeaSample Sample(double x, double z);

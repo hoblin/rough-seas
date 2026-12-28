@@ -16,8 +16,23 @@ public static class ClimateFixtures
 
     public static ClimateConfig Config() => config.Value;
 
-    public static MapLayerBase ClimateLayer(long seed) =>
-        GenMaps.GetClimateMapGen(seed + 1, new NoiseClimateRealistic(seed, (double)MapSize / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale, 50000, 6, 14));
+    public const int PolarEquator = 50000;
+
+    public static NoiseClimateRealistic Noise(long seed) =>
+        new(seed, (double)MapSize / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale, PolarEquator, 6, 14);
+
+    public static MapLayerBase ClimateLayer(long seed) => GenMaps.GetClimateMapGen(seed + 1, Noise(seed));
+
+    public static Func<double, double> Latitude(long seed)
+    {
+        var offset = Noise(seed).ZOffset;
+        var half = (double)PolarEquator / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale;
+        return posZ =>
+        {
+            var z = posZ / TerraGenConfig.climateMapScale / TerraGenConfig.climateMapSubScale + offset;
+            return 2 / half * (half - Math.Abs(Math.Abs(z / 2 - half) % (2 * half) - half)) - 1;
+        };
+    }
 
     public static WorldClimate Climate(long seed) =>
         new(new RegionMaps((_, _) => null, () => ClimateLayer(seed), RegionSize / TerraGenConfig.climateMapScale, WorldClimate.Padding), RegionSize);

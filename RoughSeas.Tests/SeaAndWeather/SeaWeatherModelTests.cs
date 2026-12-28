@@ -1,31 +1,37 @@
 using RoughSeas.SeaAndWeather;
+using RoughSeas.Tests.Climate;
 
 namespace RoughSeas.Tests.SeaAndWeather;
 
 public class SeaWeatherModelTests
 {
-    private static readonly (double X, double Z, double Hours)[] Samples =
-        Enumerable.Range(0, 40).Select(i => (500000.0 + i * 1777, 512000.0 - i * 913, 2000.0 + i * 7.3)).ToArray();
+    private const double X = 512000;
+    private const double DaysPerSample = 4;
 
     private static readonly SeaWeatherModel Model = Fixtures.Model(seed: 42);
-    private static readonly Storm[] Storms = Fixtures.YearOfStorms(Model);
-    private static readonly Storm[] TropicalHurricanes =
-        Fixtures.YearOfStorms(Fixtures.Model(seed: 42, Fixtures.TropicalLatitude), Fixtures.TropicalZ).Where(storm => storm.Code == "hurricane").ToArray();
+    private static readonly Func<double, double> Latitude = ClimateFixtures.Latitude(42);
 
-    private static IEnumerable<(double X, double Z, double Hours)> InsideStorms() =>
-        Storms.Select(storm =>
-        {
-            var hours = storm.BornHours + storm.LifetimeHours / 2;
-            var (x, z) = storm.CentreAt(hours);
-            return (x + storm.Radius * 0.3, z, hours);
-        });
+    private static double ZAt(double degrees) =>
+        Enumerable.Range(0, 4000).Select(i => 312000.0 + i * 100).OrderBy(z => Math.Abs(Latitude(z) * 90 - degrees)).ThenBy(z => Math.Abs(z - 512000)).First();
+
+    private static readonly (double X, double Z, double Hours)[] Samples =
+        Enumerable.Range(0, 5).Select(i => (X + i * 1777, ZAt(45) - i * 913, 2000.0 + i * 7.3)).ToArray();
+
+    private static (double X, double Z) YearMean(double z)
+    {
+        var winds = Enumerable.Range(0, (int)(Fixtures.HoursPerYear / Fixtures.HoursPerDay / DaysPerSample))
+            .Select(sample => Model.Wind(X, z, sample * DaysPerSample * Fixtures.HoursPerDay)).ToArray();
+        return (winds.Average(wind => wind.X), winds.Average(wind => wind.Z));
+    }
+
+    private static double Eastward(double z, double towardX) => towardX * Model.Globe.NorthZ(z) * -1;
 
     [Fact]
-    public void ComputesTheSameSeaFromTheSameSeed()
+    public void ComputesTheSameWeatherFromTheSameSeed()
     {
         var other = Fixtures.Model(seed: 42);
 
-        Assert.All(Samples.Concat(InsideStorms()), sample =>
+        Assert.All(Samples, sample =>
         {
             Assert.Equal(Model.Wind(sample.X, sample.Z, sample.Hours), other.Wind(sample.X, sample.Z, sample.Hours));
             Assert.Equal(Model.RainCloudness(sample.X, sample.Z, sample.Hours), other.RainCloudness(sample.X, sample.Z, sample.Hours));
@@ -41,7 +47,7 @@ public class SeaWeatherModelTests
     }
 
     [Fact]
-    public void ComputesAnotherSeaFromAnotherSeed()
+    public void ComputesOtherWeatherFromAnotherSeed()
     {
         var other = Fixtures.Model(seed: 43);
 
@@ -49,33 +55,17 @@ public class SeaWeatherModelTests
     }
 
     [Fact]
-    public void BlowsAGaleInsideAGale()
+    public void BlowsTheWesterliesInMidlatitudesOverTheYear()
     {
-        var gale = Storms.First(storm => storm.Code == "gale" && storm.PeakMps >= 22);
-        var hours = gale.BornHours + gale.LifetimeHours / 2;
-        var (x, z) = gale.CentreAt(hours);
-
-        var inside = Model.Wind(x + gale.Radius * 0.3, z, hours);
-        var beyond = Model.Wind(x + gale.Radius * 3, z, hours);
-
-        Assert.Equal("gale", inside.Storm?.Code);
-        Assert.InRange(new BeaufortScale(Fixtures.Config().Beaufort).ForceAt(inside.Speed).Force, 8, 12);
-        Assert.NotSame(gale, beyond.Storm);
+        var z = ZAt(45);
+        Assert.InRange(Eastward(z, YearMean(z).X), 3, 10);
     }
 
     [Fact]
-    public void BlowsBrieflyWhereASquallHasJustArrived()
+    public void BlowsTheTradesFromTheEastInTheTropicsOverTheYear()
     {
-        var squall = Storms.First(storm => storm.Code == "squall");
-        var hours = squall.BornHours + squall.LifetimeHours / 2;
-        var (x, z) = squall.CentreAt(hours);
-        var speed = Math.Sqrt(squall.VelocityX * squall.VelocityX + squall.VelocityZ * squall.VelocityZ);
-        var (aheadX, aheadZ) = (x + squall.VelocityX / speed * squall.Radius * 0.3, z + squall.VelocityZ / speed * squall.Radius * 0.3);
-
-        var now = Model.Wind(aheadX, aheadZ, hours).Speed;
-        var overTwoHours = Model.SustainedWinds(aheadX, aheadZ, hours, now).First(sustained => sustained.Hours == 2).Mps;
-
-        Assert.True(overTwoHours < 0.6 * now, $"{now:F1} m/s now, {overTwoHours:F1} m/s held over two hours");
+        var z = ZAt(15);
+        Assert.InRange(Eastward(z, YearMean(z).X), -10, -3);
     }
 
     [Fact]
@@ -106,92 +96,84 @@ public class SeaWeatherModelTests
     }
 
     [Fact]
-    public void BlowsLongWhereOnlyTheBackgroundWindBlows()
+    public void BlowsAGaleWhereAStagedGaleStands()
     {
-        var calm = Samples.Where(sample => Model.Wind(sample.X, sample.Z, sample.Hours).Presence == 0).ToArray();
-        double HeldShare((double X, double Z, double Hours) at)
+        var model = Fixtures.Model(seed: 42);
+        var z = ZAt(45);
+        var gale = model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
+        var wind = model.Wind(X + model.Globe.Blocks(gale.BroadMetres), z, 1000);
+
+        Assert.Equal("gale", wind.StormCode);
+        Assert.InRange(new BeaufortScale(Fixtures.Config().Beaufort).ForceAt(wind.Speed).Force, 8, 11);
+    }
+
+    [Theory]
+    [InlineData(45, 1)]
+    [InlineData(-45, -1)]
+    public void SpinsALowAgainstTheClockInTheNorthAndWithItInTheSouth(double degrees, int northward)
+    {
+        var model = Fixtures.Model(seed: 42);
+        var z = ZAt(degrees);
+        var gale = model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
+        var east = -model.Globe.NorthZ(z) * model.Globe.Blocks(gale.BroadMetres);
+        var wind = model.Wind(X + east, z, 1000);
+
+        Assert.Equal(northward, Math.Sign(wind.Z * model.Globe.NorthZ(z)));
+    }
+
+    [Theory]
+    [InlineData(45, -1)]
+    [InlineData(-45, 1)]
+    public void VeersAsALowPassesPolewardInTheNorthAndBacksInTheSouth(double degrees, int turn)
+    {
+        var model = Fixtures.Model(seed: 42);
+        var z = ZAt(degrees);
+        var gale = model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
+        var (north, reach) = (model.Globe.NorthZ(z), model.Globe.Blocks(gale.BroadMetres));
+        var equatorward = z + (degrees > 0 ? -north : north) * reach;
+        (double East, double North) Heading(double eastOfCentre)
         {
-            var now = Model.Wind(at.X, at.Z, at.Hours).Speed;
-            return Model.SustainedWinds(at.X, at.Z, at.Hours, now).First(sustained => sustained.Hours == 4).Mps / now;
+            var wind = model.Wind(X - north * eastOfCentre, equatorward, 1000);
+            return (-north * wind.X, north * wind.Z);
         }
+        var (ahead, behind) = (Heading(reach), Heading(-reach));
 
-        Assert.NotEmpty(calm);
-        Assert.True(calm.Average(HeldShare) > 0.7);
+        Assert.Equal(turn, Math.Sign(ahead.East * behind.North - ahead.North * behind.East));
     }
 
     [Fact]
-    public void BlowsHarderOverTheOpenSeaThanOverLand()
+    public void RaisesTheAirAndRainsUnderALow()
     {
-        var basins = Fixtures.Basins(seed: 42);
-        var calm = Samples
-            .SelectMany(sample => Enumerable.Range(0, 30).Select(i => (X: sample.X + i * 211, sample.Z, sample.Hours)))
-            .Select(at => (basin: basins.At(at.X, at.Z), wind: Model.Wind(at.X, at.Z, at.Hours)))
-            .Where(at => at.wind.Presence == 0)
-            .ToArray();
-        var land = calm.Where(at => !at.basin.IsSea).Select(at => at.wind.Speed).ToArray();
-        var openSea = calm.Where(at => at.basin.ShoreBlocks >= Fixtures.Config().Background.SeaRampBlocks).Select(at => at.wind.Speed).ToArray();
+        var model = Fixtures.Model(seed: 42);
+        var z = ZAt(45);
+        model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
 
-        Assert.NotEmpty(land);
-        Assert.NotEmpty(openSea);
-        Assert.InRange(land.Average(), 2, 6);
-        Assert.InRange(openSea.Average(), 5, 9);
-        Assert.True(openSea.Average() > land.Average(), $"{openSea.Average():F1} m/s at sea, {land.Average():F1} m/s on land");
+        Assert.True(model.Rising.MetresPerSecond(X, z, 1000) > 0);
+        Assert.True(model.RainMmPerHour(X, z, 1000) > 0);
     }
 
     [Fact]
-    public void FindsTheSameStormsUpCloseAsFromAfar()
+    public void SinksTheAirAndHoldsTheRainUnderAHigh()
     {
-        Assert.All(Storms, storm =>
+        var high = Model.Lows.Alive(X, ZAt(35), 2000, 20000).OfType<High>().MaxBy(low => low.StateAt(2000).BroadPascals);
+        Assert.NotNull(high);
+        var (x, z) = high.CentreAt(2000);
+
+        Assert.True(Model.Rising.MetresPerSecond(x, z, 2000) < 0);
+        Assert.Equal(0, Model.RainMmPerHour(x, z, 2000));
+    }
+
+    [Fact]
+    public void FindsTheSameLowsUpCloseAsFromAfar()
+    {
+        var z = ZAt(45);
+        var alive = Model.Lows.Alive(X, z, 1000, 20000).OfType<Low>().Take(5).ToArray();
+
+        Assert.NotEmpty(alive);
+        Assert.All(alive, low =>
         {
-            var hours = storm.BornHours + storm.LifetimeHours / 2;
-            var (x, z) = storm.CentreAt(hours);
-            Assert.Contains(storm, Model.Storms.Near(x + storm.Radius * 0.9, z, hours));
+            var (x, centreZ) = low.CentreAt(1000);
+            Assert.Contains(low, Model.Lows.Near(x, centreZ, 1000));
         });
-    }
-
-    [Fact]
-    public void BrewsHurricanesOnlyInTheirSeason()
-    {
-        var hurricanes = TropicalHurricanes;
-        var monthlyWeight = Fixtures.Config().Storms.Single(type => type.Code == "hurricane").MonthlyWeight;
-
-        Assert.NotEmpty(hurricanes);
-        Assert.All(hurricanes, hurricane =>
-            Assert.True(monthlyWeight[(int)(hurricane.BornHours / Fixtures.HoursPerYear % 1 * 12)] > 0));
-    }
-
-    [Fact]
-    public void BlowsFromTheSouthWestInTheNorthernWesterlies()
-    {
-        var veer = Fixtures.Config().Background.VeerDegrees;
-        var calm = Samples
-            .Select(sample => Model.Wind(sample.X, sample.Z, sample.Hours))
-            .Where(wind => wind.Presence == 0)
-            .ToArray();
-
-        Assert.NotEmpty(calm);
-        Assert.All(calm, wind => Assert.InRange(Compass.FromDegrees(wind.X, wind.Z), 225 - veer, 225 + veer));
-        Assert.True(calm.Average(wind => wind.X) > 0, "towards east");
-        Assert.True(calm.Average(wind => wind.Z) < 0, "towards north");
-    }
-
-    [Fact]
-    public void BrewsHurricanesOnlyOverTheSea()
-    {
-        var basins = Fixtures.Basins(seed: 42);
-        var hurricanes = TropicalHurricanes;
-
-        Assert.NotEmpty(hurricanes);
-        Assert.All(hurricanes, hurricane => Assert.True(basins.IsSea(hurricane.OriginX, hurricane.OriginZ)));
-    }
-
-    [Fact]
-    public void RainsHardInsideASquall()
-    {
-        var squall = Storms.First(storm => storm.Code == "squall");
-        var hours = squall.BornHours + squall.LifetimeHours / 2;
-        var (x, z) = squall.CentreAt(hours);
-
-        Assert.True(Model.RainCloudness(x, z, hours) - 0.5 > 0.5 * squall.Type.Rain);
     }
 }

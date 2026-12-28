@@ -107,7 +107,7 @@ public class BridgeCommands : ModSystem
                 .HandleWith(args => Force((IServerPlayer)args.Caller.Player, (int)args[0], (double)args[1]))
             .EndSubCommand()
             .BeginSubCommand("approach")
-                .WithDescription("Fly the caller over open sea a distance outside the rim of the strongest storm in range, of a type when given, and say the yaw that faces its centre")
+                .WithDescription("Fly the caller over open sea a distance outside the reach of the strongest storm in range, of a type when given, and say the yaw that faces its centre")
                 .RequiresPlayer()
                 .WithArgs(parsers.OptionalDouble("distance", 500), parsers.OptionalWord("type"))
                 .HandleWith(args => Approach((IServerPlayer)args.Caller.Player, (double)args[0], (string?)args[1]))
@@ -378,15 +378,15 @@ public class BridgeCommands : ModSystem
         {
             var when = sea.Clock.Hours + ahead;
             var storms = sea.StormsAt(pos.X, pos.Z, when);
-            if (storms.Storm == null || type != null && storms.Storm.Code != type) continue;
-            if (storms.Presence > strongest) (strongest, strongestAhead, strongestCode) = (storms.Presence, ahead, storms.Storm.Code);
+            if (storms.StormCode == null || type != null && storms.StormCode != type) continue;
+            if (storms.Presence > strongest) (strongest, strongestAhead, strongestCode) = (storms.Presence, ahead, storms.StormCode);
             if (storms.Presence < presence) continue;
             var celsius = sapi.World.BlockAccessor.GetClimateAt(at, EnumGetClimateMode.ForSuppliedDateValues, when / calendar.HoursPerDay)?.Temperature ?? double.NaN;
             if (warmth == "warm" && !(celsius >= warm) || warmth == "cold" && !(celsius < cold)) continue;
 
             calendar.Add((float)ahead);
             return TextCommandResult.Success(string.Format(CultureInfo.InvariantCulture,
-                "A {0} covers you at {1:P0} presence: time moved on {2:F2} h to hour {3:F2}, {4:F1} °C", storms.Storm.Code, storms.Presence, ahead, when, celsius));
+                "A {0} covers you at {1:P0} presence: time moved on {2:F2} h to hour {3:F2}, {4:F1} °C", storms.StormCode, storms.Presence, ahead, when, celsius));
         }
         return TextCommandResult.Error(string.Format(CultureInfo.InvariantCulture,
             "No {0}{1} reaches {2:P0} presence here within {3} h; the strongest is a {4} at {5:P0}, {6:F2} h ahead",
@@ -404,14 +404,14 @@ public class BridgeCommands : ModSystem
         var (x, z, now) = (pos.X, pos.Z, sea.Clock.Hours);
         Task.Run(() =>
         {
-            var reply = Count(sea, sapi.ModLoader.GetModSystem<SeaWeatherSystem>().Config.Storms, type, x, z, now, year, years, reach, step, presence,
+            var reply = Count(sea, type, x, z, now, year, years, reach, step, presence,
                 pointZ => calendar.OnGetLatitude?.Invoke(pointZ) >= 0);
             sapi.Event.EnqueueMainThreadTask(() => player.SendMessage(GlobalConstants.GeneralChatGroup, reply, EnumChatType.CommandSuccess), "bridge climate");
         });
         return TextCommandResult.Success($"Counting {type ?? "storm"} hours over the next {years} years on {(2 * reach + 1) * (2 * reach + 1)} points; the answer comes in chat");
     }
 
-    private static string Count(SeaModel sea, StormTypeConfig[] types, string? type, double x, double z, double now, double year, double years, int reach, double step, double presence,
+    private static string Count(SeaModel sea, string? type, double x, double z, double now, double year, double years, int reach, double step, double presence,
         System.Func<double, bool> northern)
     {
         const int shown = 8;
@@ -424,7 +424,7 @@ public class BridgeCommands : ModSystem
                 var months = new int[12];
                 var galeMonths = new int[12];
                 var strongest = 0.0;
-                var passed = new System.Collections.Generic.HashSet<Storm>();
+                var passed = new System.Collections.Generic.HashSet<Low>();
                 var shift = northern(point.Z) ? 0 : 6;
                 for (var hour = 0.0; hour < year * years; hour++)
                 {
@@ -434,16 +434,12 @@ public class BridgeCommands : ModSystem
                     var wind = sea.Weather.Wind(point.X, point.Z, when);
                     strongest = Math.Max(strongest, wind.Speed);
                     if (wind.Speed >= gale) galeMonths[season]++;
-                    var here = sea.Weather.Storms.Near(point.X, point.Z, when)
-                        .Where(storm => type == null || storm.Code == type)
-                        .Select(storm => (Storm: storm, storm.InfluenceAt(point.X, point.Z, when).Presence))
-                        .Where(storm => storm.Presence > 0)
-                        .ToArray();
-                    foreach (var storm in here) passed.Add(storm.Storm);
-                    if (here.Length > 0 && here.Max(storm => storm.Presence) >= presence) months[month]++;
+                    if (wind.Storm == null || type != null && wind.StormCode != type || wind.Presence <= 0) continue;
+                    passed.Add(wind.Storm);
+                    if (wind.Presence >= presence) months[month]++;
                 }
-                return (point.X, point.Z, Hours: months.Sum(), Month: Array.IndexOf(months, months.Max()) + 1, Peak: months.Max(),
-                    GaleHours: galeMonths.Sum() / years, Winter: (galeMonths[11] + galeMonths[0] + galeMonths[1]) / (years * year / 4), Summer: (galeMonths[5] + galeMonths[6] + galeMonths[7]) / (years * year / 4), Strongest: strongest, Passed: passed.Count / years, PeakMps: passed.Count > 0 ? passed.Max(storm => storm.PeakMps) : 0);
+                return (point.X, point.Z, Hours: months.Sum(), Month: Array.IndexOf(months, months.Max()) + 1,
+                    GaleHours: galeMonths.Sum() / years, Winter: (galeMonths[11] + galeMonths[0] + galeMonths[1]) / (years * year / 4), Summer: (galeMonths[5] + galeMonths[6] + galeMonths[7]) / (years * year / 4), Strongest: strongest, Passed: passed.Count / years);
             })
             .OrderByDescending(point => point.Hours)
             .ToArray();
@@ -453,15 +449,9 @@ public class BridgeCommands : ModSystem
         return mean + "\n" + string.Join("\n", points.Take(shown).Select(point =>
         {
             var (celsius, rainfall) = sea.Weather.Climate.At(point.X, point.Z);
-            var yearStart = Math.Floor(now / year) * year;
-            var winterGradient = sea.Weather.Storms.Gradient(point.X, point.Z, yearStart + year * 0.5 / 12) ?? double.NaN;
-            var summerGradient = sea.Weather.Storms.Gradient(point.X, point.Z, yearStart + year * 6.5 / 12) ?? double.NaN;
-            var odds = string.Join("; ", types.Where(kind => type == null || kind.Code == type).Select(kind => string.Format(CultureInfo.InvariantCulture,
-                "{0}: temperature {1:F2} x rain {2:F2} x months {3:F2} avg",
-                kind.Code, kind.Temperature?.Weight(celsius) ?? 1, Math.Pow(rainfall, kind.RainfallExponent), kind.MonthlyWeight.Average())));
             return string.Format(CultureInfo.InvariantCulture,
-                "{0:F0} {1:F0}, {2:F1} °C, rain {3:F2}, gradient {15:F1} °C/1000 km in January and {16:F1} in July ({4}): {5} passed, peaks to {6:F0} m/s, here at most {7:F1} m/s; {8} h at force 8+ ({9:P1} of the year, {10:P1} of winter, {11:P1} of summer); {12} h at {13:P0} presence, most in month {14}",
-                point.X, point.Z, celsius, rainfall, odds, point.Passed, point.PeakMps, point.Strongest, point.GaleHours, point.GaleHours / year, point.Winter, point.Summer, point.Hours, presence, point.Month, winterGradient, summerGradient);
+                "{0:F0} {1:F0}, {2:F1} °C, rain {3:F2}: {4} passed, here at most {5:F1} m/s; {6} h at force 8+ ({7:P1} of the year, {8:P1} of winter, {9:P1} of summer); {10} h at {11:P0} presence, most in month {12}",
+                point.X, point.Z, celsius, rainfall, point.Passed, point.Strongest, point.GaleHours, point.GaleHours / year, point.Winter, point.Summer, point.Hours, presence, point.Month);
         }));
     }
 
@@ -473,7 +463,8 @@ public class BridgeCommands : ModSystem
             .SelectMany(storm =>
             {
                 var (x, z) = storm.CentreAt(sea.Clock.Hours);
-                return StormProbes.Select(probe => (x: x + Math.Cos(probe.Angle) * probe.Reach * storm.Radius, z: z + Math.Sin(probe.Angle) * probe.Reach * storm.Radius));
+                var radius = sea.Weather.Globe.Blocks(storm.GaleReachMetres);
+                return StormProbes.Select(probe => (x: x + Math.Cos(probe.Angle) * probe.Reach * radius, z: z + Math.Sin(probe.Angle) * probe.Reach * radius));
             })
             .Where(point => sea.IsSea(point.x, point.z))
             .OrderByDescending(point => sea.StormsAt(point.x, point.z, sea.Clock.Hours).Speed)
@@ -503,7 +494,8 @@ public class BridgeCommands : ModSystem
             .Concat(sea.StormsWithin(pos.X, pos.Z, range).SelectMany(storm =>
             {
                 var (x, z) = storm.CentreAt(sea.Clock.Hours);
-                return StormProbes.Select(probe => (x: x + Math.Cos(probe.Angle) * probe.Reach * storm.Radius, z: z + Math.Sin(probe.Angle) * probe.Reach * storm.Radius));
+                var radius = sea.Weather.Globe.Blocks(storm.GaleReachMetres);
+                return StormProbes.Select(probe => (x: x + Math.Cos(probe.Angle) * probe.Reach * radius, z: z + Math.Sin(probe.Angle) * probe.Reach * radius));
             }))
             .Where(point => sea.IsSea(point.x, point.z))
             .Where(point => beaufort.ForceAt(Speed(sea.Wind(point.x, point.z))).Force == force)
@@ -536,16 +528,16 @@ public class BridgeCommands : ModSystem
         var pos = player.Entity.Pos;
         var now = sea.Clock.Hours;
         var chosen = sea.StormsWithin(pos.X, pos.Z, range)
-            .Where(storm => type == null || storm.Code == type)
+            .Where(storm => type == null || sea.Weather.Lows.Name(storm, storm.StateAt(now))?.Code == type)
             .Select(storm => (storm, centre: storm.CentreAt(now)))
             .Where(entry => sea.IsSea(entry.centre.X, entry.centre.Z))
             .SelectMany(_ => Enumerable.Range(0, 12), (entry, i) =>
             {
-                var reach = entry.storm.Radius + distance;
+                var reach = sea.Weather.Globe.Blocks(entry.storm.GaleReachMetres) * 2 + distance;
                 return (entry.storm, entry.centre, x: entry.centre.X + Math.Cos(i * Math.PI / 6) * reach, z: entry.centre.Z + Math.Sin(i * Math.PI / 6) * reach);
             })
             .Where(point => sea.IsSea(point.x, point.z))
-            .OrderByDescending(point => point.storm.Strength(now))
+            .OrderBy(point => sea.StormsAt(point.centre.X, point.centre.Z, now).Pascals)
             .ThenBy(point => Math.Abs(point.x - pos.X) + Math.Abs(point.z - pos.Z))
             .FirstOrDefault();
         if (chosen.storm == null) return TextCommandResult.Error($"No {type ?? "storm"} over open sea within {range} blocks; /seas storms lists them");
@@ -553,8 +545,8 @@ public class BridgeCommands : ModSystem
         var flown = Fly(player, new Vec3d((int)chosen.x + 0.5, sapi.World.SeaLevel + HoverAboveSea, (int)chosen.z + 0.5));
         var yaw = Math.Atan2(chosen.centre.X - chosen.x, chosen.centre.Z - chosen.z);
         return TextCommandResult.Success(string.Format(CultureInfo.InvariantCulture,
-            "{0}, {1:F0} blocks outside the rim of a {2} at {3:P0} strength; yaw {4:F2} faces its centre",
-            flown.StatusMessage, distance, chosen.storm.Code, chosen.storm.Strength(now), yaw));
+            "{0}, {1:F0} blocks outside the strongest winds of a {2}; yaw {3:F2} faces its centre",
+            flown.StatusMessage, distance, sea.Weather.Lows.Name(chosen.storm, chosen.storm.StateAt(now))?.Code ?? "low", yaw));
     }
 
     private bool OpenSea(int x, int z)

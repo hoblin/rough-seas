@@ -1,62 +1,56 @@
-Storms are born, cross the world and die out. Each one is a real thing in the world, with a place, a size and a path: the same storm reaches a ship at sea and the coast it is heading for, hours apart. They raise the [wind and the waves](Wind-and-Waves), bring rain, and some bring [lightning](Lightning).
+Storms are the deep lows of the world's weather. Lows and highs drift across the world for days, each with a place, a size and a path: the same low reaches a ship at sea and the coast it is heading for, hours apart. A low that deepens far enough is a storm. Storms raise the [wind and the waves](Wind-and-Waves), bring rain, and in warm air [lightning](Lightning).
 
 ![A sailboat in a gale](images/mechanics/gale.webp)
 
 *A sailboat in a gale: the sky closes in, the sea darkens, and the boat heels to the wind.*
 
-## Three kinds
+## Gales and hurricanes
 
-| | Squall | Gale | Hurricane |
-| --- | --- | --- | --- |
-| Size across | 100 to 200 km | 800 to 1600 km | 480 to 1000 km |
-| Peak wind | 17 to 26 m/s (force 7 to 10) | mostly 16 to 28 m/s (force 7 to 10); a few reach hurricane force | 33 to 55 m/s (force 12) |
-| Lasts | 2 to 6 hours | 2 to 5 days | 3 to 7 days |
-| Travels | 30 to 80 km an hour | 15 to 55 km an hour | 17 to 50 km an hour |
-| Wind | blows along its path | a broad band around a wide centre | turns around a calm eye |
-| Rain | heavy | steady | heavy |
-| Thunder | heavy | light, and none when cold | heavy |
+A storm takes its name from its wind, by Beaufort's own names: a low whose wind reaches 17.2 m/s is a **gale**, and one whose wind reaches 32.7 m/s a **hurricane**. Its shape comes from what fed it:
 
-Sizes and speeds are real distances. In blocks they follow the world's scale: a block across is 200 m in a default world and 100 m in the *Rough Seas* playstyle, so a gale spans 4000 to 8000 blocks in the first and twice that in the second.
+- **A gale** grew on warm air against cold, and is broad: 1750 to 2850 km across, half the wavelength of the weather's waves. Its strongest wind blows in a broad band well out from a wide, quiet centre.
+- **A hurricane** grew a warm core over warm sea, and is tight: its strongest wind rings a small calm eye 20 to 60 km out, and fades fast beyond.
 
-A day in the game is a day: a gale blows for days as a real one does. Only the calendar is shorter, so a game winter of 27 days holds fewer gales than a real winter of 90, but each of its days is as stormy as a real winter day.
-
-The thunder is the game's own weather, played where it can play: thunder needs warm, wet air, so a storm thunders only where its rain is heavy enough and the air at least 12 °C, and a cold gale brings snow instead. Away from storms the game's other weather keeps its own rules: a warm shower may rumble, a cold downpour may hail, and a dry, calm sea brings nothing. Weather from other mods plays by the same rules.
-
-- **Squalls** are the storms of warm, wet summers: small, short and violent, a wall of wind and rain that passes within hours.
-- **Gales** are the depressions that cross the North Atlantic every winter. They cover a great area and blow for days, strongest in a broad band well out from their centre. Their wind circles that centre counter-clockwise north of the equator and clockwise south of it, as real lows do.
-- **Hurricanes** form only over warm tropical seas, from late spring to autumn. They last for days and bring the strongest wind of all, at the wall of the small calm eye in the middle.
+Around a low the wind circles counter-clockwise north of the equator and clockwise south of it, spiralling in toward the centre. Around a high it circles the other way and spirals out.
 
 ![The wind of a gale or a hurricane, from above: it spirals in around its centre; a hurricane's is strongest at the wall of its small calm eye, a gale's in a broad band well out from a wide, quiet centre](images/diagrams/cyclone.svg)
 
-## Where and when they form
+Sizes and speeds are real distances. In blocks they follow the world's scale: a block across is 200 m in a default world and 100 m in the *Rough Seas* playstyle, so a broad low spans 8750 to 14,250 blocks in the first and twice that in the second.
 
-Storms are born as often as real ones, per day and per area of sea:
+A day in the game is a day: a gale blows for days as a real one does. Only the calendar is shorter, so a game winter of 27 days holds fewer gales than a real winter of 90.
 
-- **Gales** follow the storm tracks: between 30° and 70° of latitude, most of all near 50°, and half as often again in winter as in summer. They grow where cold air meets warm, so the steeper the temperature falls toward the pole, the stronger they come. Winter, when the poles grow cold, brings the strongest; a summer gale is mild. A mod that changes the world's temperatures moves them with it.
-- **Hurricanes** form between 5° and 30° from the equator, over water of at least about 25 °C, from May to November in the north, peaking in August and September. South of the equator their season is turned around.
-- **Squalls** follow warm, wet climates and summer.
+The thunder is the game's own weather, played where it can play: thunder needs warm, wet air, so a storm thunders only where its rain is heavy enough and the air at least 12 °C, and a cold gale brings snow instead. Away from storms the game's other weather keeps its own rules: a warm shower may rumble, a cold downpour may hail, and a dry, calm sea brings nothing. Weather from other mods plays by the same rules.
 
-So a cold sea in winter is gale country, the tropics in late summer are where hurricanes come from, and warm coasts see squall after squall.
+## Where they grow
 
-Storms draw their strength from the sea, so most are born over it. Over land a squall forms half as often as over the sea, a gale three times less often, and a hurricane never. Once born, a storm crosses sea and land alike.
+Weak lows and highs start everywhere, all the time. What a low meets on its way decides whether it grows into a storm or fills and is gone:
+
+- **Warm air against cold** feeds a low. The steeper the temperature falls toward the pole, the faster it grows, so lows deepen most in winter, and most of all where a cold land meets a warm sea. A mod that changes the world's temperatures changes where they grow.
+- **Warm sea** builds a warm core. Over water of 26.5 °C and more, at least 5° from the equator, where the air rises, a low grows a tight core, as strong as the sea's warmth can drive it, over a day or two. A wind that changes with height tears it apart: it blows dry air into the core, and the core weakens. Under a high's sinking dry air no core forms, nor on the equator itself, where the planet's spin gives the inflow no turn. Over cooler water it weakens toward what that water can drive, and over land it loses its fuel and spins down. The winds aloft change least near the equator's edge of the trades, so that is where hurricanes come from.
+- **The ground** fills every low by its drag, over land faster than over the sea. So storms grow strongest at sea, and weaken as they come ashore.
+
+So the edge of a cold winter continent is where gales deepen, and warm tropical seas are where hurricanes come from.
 
 How each of these was taken from real measurements is on [The science of the weather](The-Science-of-the-Weather).
 
 ## How a storm moves
 
-A storm sets off on the [prevailing wind](Wind-and-Waves#wind) of the place it was born, within 30° of it, and keeps a straight course at a steady speed until it dies. It deepens over nearly half its life, fastest toward the end, peaks near the middle and slowly fills out after. A gale that reaches you at its peak was gathering strength upwind for a day or two.
+A low or a high drifts with the wind about 3 km up, at up to 54 km an hour: from the west in the westerlies, from the east in the trade winds. On top of that a low drifts slowly toward the pole and a high toward the equator, both a little to the west. A low grows until it holds all the energy the warm and cold air around it can give, then gives that energy back to the wind around it and slowly fills. No low or high lives longer than a week.
 
-Where two storms overlap, their winds add up and the heavier rain falls.
+Where two lows overlap, their pressure and their winds add up.
 
 ## Reading the sky
 
-A storm warns you before it arrives:
+A depression warns you before it arrives:
 
-- the treetops start to sway, harder and harder;
+- ahead of it, the wind freshens and backs, turning against the sun (from west to south-west, say, north of the equator);
 - the clouds thicken and darken, and rain begins;
+- the treetops sway harder and harder;
 - the waves rise, more slowly than the wind, since the sea takes hours to build.
 
-That is your time to make for shore, or to [anchor](Anchoring) far out where the waves can't [throw your vessel ashore](Mooring#thrown-ashore). The sea goes on running high for hours after the wind drops.
+That is your time to make for shore, or to [anchor](Anchoring) far out where the waves can't [throw your vessel ashore](Mooring#thrown-ashore). Once the centre has passed, the wind veers, turning with the sun, and the sky clears. The sea goes on running high for hours after the wind drops.
+
+A high brings the opposite: light winds and quiet days, the time to make a long crossing.
 
 ## What a storm does at sea
 

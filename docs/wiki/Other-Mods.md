@@ -21,7 +21,7 @@ Running Rough Seas with a mod not listed here? Tell us how it went on the [issue
 
 [Dynamic Seasonal Temperature](https://mods.vintagestory.at/show/mod/69562) 1.4.0. Compatible: each mod works as it does alone.
 
-Both mods add to the temperature vanilla works out, each in its own postfix on `ModTemperature.updateTemperature`. Rough Seas puts the sea's seasons in it: mild winters and cool summers on the sea and its coasts. Dynamic Seasonal Temperature lays its warm and cold spells on top, so a coast still has the milder season, and a cold snap still comes to it. Our storms read the sum, so a heat wave or a cold snap moves them as any temperature mod does.
+Both mods add to the temperature vanilla works out, each in its own postfix on `ModTemperature.updateTemperature`. Rough Seas puts the sea's seasons in it, mild winters and cool summers on the sea and its coasts, and the warmth or cold its wind brings. Dynamic Seasonal Temperature lays its warm and cold spells on top, so a coast still has the milder season, and a cold snap still comes to it. Our storms read the sum, so a heat wave or a cold snap moves them as any temperature mod does.
 
 ## Better and Improved Weather Continued
 
@@ -53,10 +53,10 @@ A server admin can see the settings as they stand with `/roughseas extremeweathe
 
 Most of Extreme Weathers reacts to the wind and rain where a player stands, not to its own events. Under our storms:
 
-- **Damage.** Windows shatter and doors, thatch and leaves tear loose once our wind passes 1.3 (about 33 m/s: a hurricane near its eye wall, or the rare gale that reaches hurricane force).
+- **Damage.** Windows shatter and doors, thatch and leaves tear loose once our wind passes 1.3 (about 33 m/s: a hurricane's strongest wind).
 - **Howl and shoving.** The wind howls, items blow away and animals get pushed, at the strengths Extreme Weathers sets.
 - **Snow.** A cold storm of ours piles Extreme Weathers' deep snow.
-- **Tornadoes.** Inside the core of our hurricane, within about a fifth of its radius of the eye, a tornado can come down. The roll happens every five minutes at Extreme Weathers' own `TornadoChance`. The tornado's world-wide storm sky is off: our hurricane keeps its own clouds.
+- **Tornadoes.** Inside our hurricane, wherever its wind blows at nine tenths of a gale's strength or more, about 15 m/s, a tornado can come down. The roll happens every five minutes at Extreme Weathers' own `TornadoChance`. The tornado's world-wide storm sky is off: our hurricane keeps its own clouds.
 
 All of it happens around the players inside the storm. A player far from it sees calm weather.
 
@@ -73,9 +73,9 @@ Sandstorms, heat waves and cold snaps still roll as Extreme Weathers decides. Th
 
 Extreme Weathers' own weather patterns and events (`supercell`, `torrential`, `zephyr` and the rest) join the game's rotation as usual and play [by their own conditions](Weather-Events#they-fire-by-their-own-conditions).
 
-### No whiteout
+### A rare whiteout
 
-Extreme Weathers' whiteout needs precipitation above 0.95 at −2 °C or colder. Our coldest storm, the gale, tops out at 0.7, so beside Rough Seas there is no whiteout. That stays as it is until our storms are tuned to real climate data ([#107](https://github.com/hoblin/rough-seas/issues/107)); a whiteout should come from a real blizzard, not from a number raised for one mod.
+Extreme Weathers' whiteout needs precipitation above 0.95 at −2 °C or colder. Our showers top out at 0.8, and the air's rain reaches 0.95 only at about 7 mm an hour. Air at −2 °C carries little moisture, so only cold air rising hard rains that much, and a whiteout beside Rough Seas is rare. A whiteout should come from a real blizzard, not from a number raised for one mod.
 
 ## Terra Prety
 

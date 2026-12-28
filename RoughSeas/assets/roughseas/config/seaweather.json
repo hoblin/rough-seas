@@ -16,24 +16,6 @@
     ],
     "seaBuildHours": [0.5, 1, 2, 4, 8, 16, 24, 36, 48, 72],
     "seaSampleHours": 3,
-    "prevailingWinds": [
-        { "maxLatitude": 30, "northFromDegrees": 45, "southFromDegrees": 135 },
-        { "maxLatitude": 60, "northFromDegrees": 225, "southFromDegrees": 315 },
-        { "maxLatitude": 90, "northFromDegrees": 45, "southFromDegrees": 135 }
-    ],
-    "background": {
-        "landMeanMps": 4.0,
-        "seaMeanMps": 7.0,
-        "seaRampBlocks": 1000,
-        "spreadFraction": 0.7,
-        "spatialScale": 6000,
-        "timeScaleHours": 30,
-        "veerDegrees": 60,
-        "sources": {
-            "seaMeanMps": "About 7 m/s over the open sea, the global mean of satellite and reanalysis 10 m winds (Copernicus Marine, WIND_GLO_PHY_CLIMATE_L4_MY_012_003)",
-            "landMeanMps": "Not yet from a named dataset: 2 to 4 m/s over land, the range reanalyses and station records are said to give"
-        }
-    },
     "showers": {
         "spatialScale": 1200,
         "timeScaleHours": 6,
@@ -48,100 +30,125 @@
             "wettestRain": "Not yet from data: the heaviest a shower rains, against the climate's rainfall"
         }
     },
-    "storms": [
-        {
-            "code": "squall",
-            "cellKm": 300,
-            "slotHours": 12,
-            "birthsPerMillionKm2PerDay": 7.4,
-            "temperature": { "min": 5, "optimum": 26, "max": 40 },
-            "rainfallExponent": 1.5,
-            "monthlyWeight": [0.3, 0.3, 0.5, 0.7, 0.9, 1.0, 1.0, 1.0, 0.9, 0.7, 0.4, 0.3],
-            "radiusKm": { "min": 50, "max": 100 },
-            "peakMps": { "mean": 21.5, "deviation": 2.5, "min": 17, "max": 26 },
-            "lifetimeHours": { "min": 2, "max": 6 },
-            "speedKmPerHour": { "min": 30, "max": 80 },
-            "cyclonic": false,
-            "rain": 1.0,
-            "overLand": 0.5,
-            "weatherEvent": "heavythunder",
-            "sources": {
-                "birthsPerMillionKm2PerDay": "Not yet from data: what the earlier chance of 0.35 a 12-hour slot gave, kept while marine squall statistics are missing",
-                "speedKmPerHour": "Squall lines move at 30 to 80 km/h (Amazon coastal lines 50 to 60 km/h, Alcântara et al.)"
-            }
-        },
-        {
-            "code": "gale",
-            "cellKm": 1200,
-            "slotHours": 24,
-            "birthsPerMillionKm2PerDay": 0.1,
-            "latitude": { "min": 30, "optimum": 50, "max": 70 },
-            "rainfallExponent": 0,
-            "monthlyWeight": [1.0, 1.0, 0.87, 0.87, 0.87, 0.65, 0.65, 0.65, 0.88, 0.88, 0.88, 1.0],
-            "radiusKm": { "min": 400, "max": 800 },
-            "peakMps": { "mean": 22, "deviation": 6, "min": 10, "max": 45 },
-            "strengthByGradient": { "referenceCelsiusPer1000Km": 10, "exponent": 1 },
-            "lifetimeHours": { "min": 48, "max": 120 },
-            "speedKmPerHour": { "min": 15, "max": 55 },
-            "cyclonic": true,
-            "eyeFraction": 0.4,
-            "rimFraction": 0.3,
-            "rain": 0.7,
-            "overLand": 0.3,
-            "weatherEvent": "lightthunder",
-            "sources": {
-                "birthsPerMillionKm2PerDay": "ERA5 1979-2020: 129.7 North Atlantic cyclones each winter over 36.6 million km2 (Lodise et al. 2022, Table 1), 0.039 per million km2 a day, at the belt's peak over its mean weight of 0.39",
-                "latitude": "The storm tracks run between 30 and 70 degrees, densest near 50 (Hoskins and Hodges 2002)",
-                "monthlyWeight": "ERA5 seasons against winter: spring 0.87, summer 0.65, autumn 0.88 (Lodise et al. 2022, Table 1)",
-                "strengthByGradient": "A depression grows on the north-south temperature difference (baroclinity): its peak scales with the season's gradient, as the game's own climate chain gives it, over a reference of about the year's mean; with exponent 1, winter's force 8 comes about eight times as often as summer's, within the real five to ten",
-                "peakMps": "Most depressions peak near 21 m/s (Lodise et al. 2022, Fig. 3); 3 to 5 percent reach hurricane force (QuikSCAT, von Ahn et al. 2006, Table 2)",
-                "lifetimeHours": "A depression lives 2 to 5 days (3.5 on average in the Southern Hemisphere, ERA5)",
-                "speedKmPerHour": "Depressions move at 15 to 55 km/h (Lodise et al. 2022, Fig. 5)",
-                "radiusKm": "400 to 800 km: most cyclones span 300 to 500 km in the Mediterranean (Schneidereit et al. 2010) and over 900 km over the oceans (Rudeva and Gulev), and the strongest winds 110 to 330 km out put the edge there",
-                "eyeFraction": "A depression's strongest winds blow 110 to 330 km from its centre (NOAA OPC composites, Mariners Weather Log 2005), about 0.4 of its radius",
-                "rimFraction": "Its wind fades only over the outer third, not across the whole system as a hurricane's does"
-            }
-        },
-        {
-            "code": "hurricane",
-            "cellKm": 1600,
-            "slotHours": 48,
-            "birthsPerMillionKm2PerDay": 0.0055,
-            "latitude": { "min": 5, "optimum": 15, "max": 30 },
-            "temperature": { "min": 25, "optimum": 29, "max": 40 },
-            "rainfallExponent": 1.0,
-            "monthlyWeight": [0.0, 0.0, 0.0, 0.0, 0.1, 0.3, 0.6, 1.0, 1.0, 0.7, 0.2, 0.0],
-            "radiusKm": { "min": 240, "max": 500 },
-            "peakMps": { "mean": 44, "deviation": 6, "min": 33, "max": 55 },
-            "lifetimeHours": { "min": 72, "max": 168 },
-            "speedKmPerHour": { "min": 17, "max": 50 },
-            "cyclonic": true,
-            "eyeFraction": 0.08,
-            "rain": 1.0,
-            "overLand": 0.0,
-            "weatherEvent": "heavythunder",
-            "sources": {
-                "birthsPerMillionKm2PerDay": "6.4 Atlantic hurricanes a year (NOAA AOML, 1981-2016) over the 12.3 million km2 between 10 and 25 degrees, in a season of these monthly weights",
-                "latitude": "Hurricanes form at least 5 degrees from the equator, mostly between 10 and 20 (NOAA AOML; Gray 1968)",
-                "temperature": "They form over water of at least 26.5 degrees (NOAA AOML)",
-                "monthlyWeight": "The North Atlantic season, June to November, peaking in September (NHC)",
-                "lifetimeHours": "A hurricane lives 4 to 7 days, a week or more for the long-lived ones",
-                "speedKmPerHour": "Hurricanes move at 17 to 50 km/h by latitude (NOAA AOML, HURDAT)",
-                "eyeFraction": "Its strongest winds ring a small eye, and gales reach 3 to 6 times further (Chavas and Emanuel 2010)"
-            }
-        }
-    ],
-    "storm": {
-        "gradientSpanKm": 500,
-        "riseFraction": 0.45,
-        "fallFraction": 0.45,
-        "trackSpreadDegrees": 30,
-        "inflowDegrees": 20,
-        "weatherEventThreshold": 0.35,
+    "air": {
+        "stepHours": 6,
+        "memoryHours": 240,
+        "forgottenShare": 0.05,
+        "airDensity": 1.225,
+        "surfacePascals": 101325,
+        "radiativeCoolingKelvinPerDay": 1.5,
+        "boundaryLayerMetres": 1000,
+        "seaTransfer": 0.0012,
+        "landMixingKm": 4000,
+        "gustMps": 0.5,
+        "divergenceStepBlocks": 32,
+        "coarseNodeBlocks": 2048,
+        "traceRainMmPerHour": 0.1,
+        "heavyRainMmPerHour": 7.6,
+        "inPlayDays": 1,
         "sources": {
-            "gradientSpanKm": "The north-south temperature difference is taken 500 km either side of a storm's birthplace: the width of a frontal zone",
-            "riseFraction": "A depression peaks near the middle of its life: 2.1 days from genesis on a median life of 3.4 to 4.5 (ERA5, WCD 7, 873, 2026; WCD 2, 1111, 2021), deepening fastest in the last day",
-            "fallFraction": "After the peak it fills gradually into a barotropic low; hurricane-force wind lasts under a day around the lowest pressure (NOAA OPC, von Ahn et al.)"
+            "memoryHours": "Over the sea the air takes on the water's warmth and moisture at the bulk transfer's rate, C·U/h, about a day at 10 m/s over 1 km of mixed air; over land it gives way over landMixingKm of its way, five or six days at 8 m/s; ten days back leave a sixth of what it carried before over land, nothing over the sea",
+            "stepHours": "The air's path is stepped every 6 hours, a quarter of the day the sea takes to change it",
+            "forgottenShare": "The air's path is followed back until what it carried from further still counts for under a twentieth of its warmth and moisture: three days over the sea at 10 m/s, up to memoryHours over land",
+            "airDensity": "Air at sea level, 1.225 kg m⁻³ (International Standard Atmosphere)",
+            "radiativeCoolingKelvinPerDay": "The free troposphere cools to space by about 1.5 K a day (Hartmann, Global Physical Climatology), and so sinks where nothing lifts it, about half a centimetre a second; air carried toward colder air rises along the sloping isentropes against it, w = g (Q − V·∇θ) / (θ N²) (Holton and Hakim), the front's rain",
+            "boundaryLayerMetres": "The depth the surface mixes: radio occultation puts the marine layer at 1.8 to 2.1 km over the trade-wind Pacific and lower near cold coasts (The Marine Boundary Layer Height over the Western North Pacific, PMC6339253); a kilometre is its usual depth outside the trades",
+            "seaTransfer": "The neutral bulk transfer of heat and vapour over the sea, 1.2 × 10⁻³ for winds of 4 to 14 m/s (the Dalton number of the HEXOS and earlier records, DeCosmo et al. 1996, JGR 101); TOGA COARE gives 1.1 × 10⁻³ (Fairall et al. 1996, JGR 101)",
+            "landMixingKm": "Over land the sea's air gives way to the land's over 3,100 to 4,900 km of its way, an e-folding fitted to the seasons' ranges of Plymouth 10 °C, Prague 18, Vienna 20 and Moscow 29 from the Atlantic (IPCC regional tables, in #416's handover): the ground has little heat of its own and follows the air, so the air sheds its warmth by radiation, far slower than over water",
+            "gustMps": "In a calm, convection still stirs the air over the ground: the bulk formulas add a gust velocity of 1.25 times the convective velocity (Fairall et al. 1996, JGR 101), half a metre a second where COARE starts it",
+            "coarseNodeBlocks": "The air's path is followed over the coarse weather, the wind and the rising air every 2048 blocks, about 400 km, a tenth of a low's wave; the rain that falls at a place reads its own rising air",
+            "divergenceStepBlocks": "The rising air is the convergence of the boundary layer's flow across the isobars, the ground's stress over the planet's turning, τ / (ρ f) (Ekman; Holton and Hakim), with the same drag that fills the lows, and friction's own turning where that fades at the equator, read over 32 blocks either side, under the smallest eye's radius",
+            "traceRainMmPerHour": "Rain counts from 0.1 mm an hour, the threshold of the hourly records the showers' shares come from (Trenberth and Zhang 2018)",
+            "heavyRainMmPerHour": "Heavy rain is above 0.76 cm an hour (AMS Glossary, Rain); vanilla's heaviest rain stands for it, which has no measure of its own"
+        }
+    },
+    "lows": {
+        "cellKm": 2000,
+        "slotHours": 24,
+        "seedsPerMillionKm2PerDay": 0.07,
+        "wavelengthKm": { "min": 3500, "max": 5700 },
+        "tightRadiusKm": { "min": 20, "max": 60 },
+        "seedPascals": { "min": 100, "max": 300 },
+        "stepHours": 3,
+        "longestLifeHours": 168,
+        "fillsBelowPascals": 50,
+        "saturatedRoom": 0.01,
+        "letGoHours": 24,
+        "holland": { "environmentHPa": 1010, "twoAtHPa": 900, "hPaPerUnit": 160, "leastB": 1, "mostB": 2.5 },
+        "buoyancyFrequency": 0.01,
+        "tropopauseMetres": 10000,
+        "gradientSpanKm": 1500,
+        "nodeBlocks": 4096,
+        "seaDrag": 0.0012,
+        "landDrag": 0.0075,
+        "warmCore": { "dragCoefficient": 0.0012, "boundaryLayerMetres": 1400, "efficiency": 0.33, "kappa": 0.1, "ventilation": 2.2, "seedMoisture": 0.66, "substepSeconds": 240, "eyewallRatio": 0.9, "shearSpanMetres": 9000 },
+        "lowShare": 0.5,
+        "seaShareForWarmCore": 0.5,
+        "genesisLatitudeDegrees": 5,
+        "genesisCelsius": 26.5,
+        "potentialIntensity": { "baseMps": 28.2, "riseMps": 55.8, "perCelsius": 0.1813, "referenceCelsius": 30, "warmestCelsius": 30 },
+        "betaDriftMps": 2,
+        "fastestMps": 15,
+        "surface": { "seaRatio": 0.7, "landRatio": 0.67 },
+        "weatherEventPresence": 0.35,
+        "names": [
+            { "code": "gale", "minMps": 17.2, "weatherEvent": "lightthunder" },
+            { "code": "hurricane", "minMps": 32.7, "weatherEvent": "heavythunder" }
+        ],
+        "sources": {
+            "seedsPerMillionKm2PerDay": "Not from a count: weak lows and highs stand about half a synoptic wavelength apart, one of each to 4000 by 2000 km, and each lasts about the 3.5 days a depression lives (the median of 3.4 to 4.5 days in ERA5's cyclone composites, WCD 2021), so a new one every 3.5 days to 8 million km²",
+            "wavelengthKm": "The storm tracks' waves run at zonal wavenumbers 5 to 8, 3500 to 5700 km round the 28,000 km of the 45th parallel (Holton and Hakim, An Introduction to Dynamic Meteorology), the Eady wave's 3.9 Rossby radii; a low is half a wave, its pressure e-folding over a quarter wavelength over π",
+            "tightRadiusKm": "A warm core's strongest wind rings 20 to 60 km out, round a median near 40 to 50 km (Kimball and Mulekar 2004, J. Climate 17; Willoughby et al. 2006, MWR 134)",
+            "seedPascals": "Not from data: a disturbance is a few hPa deep when a tracker first finds it, the depth depending on the tracker's threshold",
+            "longestLifeHours": "A depression lives 2 to 5 days (ERA5); a week bounds nearly all, and a low is followed no further",
+            "letGoHours": "Not physics: the bound of how far a low is followed. A low or high still alive after a week, as a blocking high can be, is let go over its last day, so its pressure fades rather than vanishes",
+            "holland": "A warm core's pressure is Holland's profile, its gradient wind cyclostrophic at the core: V² = B Δp / (ρ e), B within 1 to 2.5 (Holland 1980, MWR 108). B steepens as the core deepens, B = 2 − (p_c − 900 hPa) / 160 (Harper and Holland 1999, as the MIKE 21 cyclone documentation gives it), in an environment of 1010 hPa, solved with the fall; a 75 m/s storm then falls about 114 hPa, beside the 120 of Atkinson and Holliday's measured relation (1977, MWR 105)",
+            "buoyancyFrequency": "The troposphere's stability, N = 0.01 s⁻¹ (Holton and Hakim)",
+            "saturatedRoom": "A low grows until its wind holds the energy the half-wave it grows in can release: its kinetic energy, π/4 ρ V₀² L² for its geostrophic wind V₀ at the centre, against ½ ρ (U²/3) (λ/2)², the depth's mean energy of the thermal wind's shear from nothing at the ground to U of the contrast over the troposphere (Eady's available potential energy, at the Rossby radius's mixing length; the equipartition is a construction, not a published law). Not from data: once a wave holds all but a hundredth of the energy its half-wave can release, it gives it back to the flow at the rate it grew by, as a baroclinic life cycle decays barotropically after its peak (Simmons and Hoskins 1978, JAS 35; Thorncroft, Hoskins and McIntyre 1993, QJRMS 119): a depression peaks near the middle of its life, 2.1 days from genesis on a median life of 3.4 to 4.5 (ERA5, WCD 7, 2026; WCD 2, 2021)",
+            "tropopauseMetres": "The troposphere's depth, 11 to 12 km in midlatitudes, 16 to 17 in the tropics, 8 to 9 at the poles (Hoinka 1998, MWR 126): 10 km for the latitudes the lows grow in",
+            "gradientSpanKm": "A low grows on the temperature contrast across a frontal zone: the climate's temperature is read 1500 km either side, past the noise of worldgen's 100 km patches",
+            "nodeBlocks": "A low's surroundings, the climate's temperature and the share of sea under it, are read every 4096 blocks, about 800 km, a fifth of its wave",
+            "seaDrag": "The sea's neutral drag at 10 m, 1.2 × 10⁻³ for 4 to 11 m/s (Large and Pond 1981, J. Phys. Oceanogr. 11)",
+            "landDrag": "Roughly open country, roughness 0.1 m (Wieringa 1993, Boundary-Layer Meteorology 63): (0.4 / ln(10 / z₀))² = 7.5 × 10⁻³",
+            "warmCore": "A warm core's surface wind V and its inner moisture m grow by Emanuel's fast intensity simulator (Emanuel 2017, Natural Hazards 88, eqs. 2 and 3): dV/dt = C_D/(2h) [β V_p² m³ − (1 − γ m³) V²] and dm/dt = C_D/(2h) [(1 − m) V − 2.2 S m], β = 1 − ε − κ, γ = ε + κ, with his C_D = 1.2 × 10⁻³, h = 1400 m, ε = 0.33, κ = 0.1 and 240 s steps, the ocean's cooling left out (α = 1). S is the shear from 850 to 250 hPa, about 9 km of troposphere. He starts m at 1.2 times the 600 hPa relative humidity; this air holds only its lowest kilometre, and the lows its humidity would come from are being worked out themselves, so m starts at 1.2 × 0.55, the mid-level humidity at which genesis turns likely in Lin et al.'s fit (2023, arXiv 2302.09455). The surface wind at the eyewall is 0.9 of the wind above it (Franklin, Black and Valde 2003, Weather and Forecasting 18)",
+            "weatherEventPresence": "Not from data: a named storm brings vanilla's thunder where its own wind reaches a third of a gale's, about 6 m/s, the edge where its cloud would stand",
+            "lowShare": "Not from data: a seed is a weak low or a weak high, as likely either way; what it grows into is the weather's",
+            "seaShareForWarmCore": "A warm core feeds on the sea under it: where land covers half of what lies under a low, it no longer does",
+            "genesisLatitudeDegrees": "A warm core forms at least 5° from the equator, where the planet's spin gives the inflow a turn to gather (Gray 1968, MWR 96)",
+            "genesisCelsius": "A warm core forms over water of at least 26.5 °C (Gray 1968, MWR 96), and only where the air rises at the large scale and carries the sea's moisture up, as the moist mid-levels among Gray's conditions ask, not under a high's sinking dry air; once formed it follows the potential intensity of the water under it, cooler water included, and the shear aloft and the land are what end it",
+            "potentialIntensity": "The highest wind a warm core reaches over a sea temperature, V = 28.2 + 55.8 exp(0.1813 (SST − 30)) m/s (DeMaria and Kaplan 1994, J. Climate 7), as NOAA's SHIPS model still runs it (mpical.f); the fit stops at the warmest water it was fitted on, 30 °C, and warmer water is read as that. V is the best-track wind at 10 m, so the core's free wind reaches it over the eyewall's surface ratio",
+            "betaDriftMps": "A vortex drifts across the steering wind at 1 to 3 m/s, a low toward the pole and west, a high toward the equator and west, by the change of the Coriolis force across it (Holland 1983, JAS 40; Chan and Williams 1987, JAS 44)",
+            "fastestMps": "Depressions move at 15 to 55 km/h (Lodise et al. 2022, Fig. 5): none faster than 15 m/s, which bounds how far one is looked for",
+            "fillsBelowPascals": "A low shallower than half a hectopascal is too weak to find and is let go",
+            "surface": "The wind at 10 m blows about 0.7 of the free wind over the sea (lecture notes after Roll 1965, Physics of the Marine Atmosphere); over land two thirds (Aerographer's Mate, tpub; Penn State METEO 3). How far it turns across the isobars follows from the friction layer's slab, f k×V + r V = −∇p/ρ, r = C_D (u₁₀/V)² |V| / h (Holton and Hakim), with the drags here and the air's boundary layer; the notes' 10 to 20° at sea and 30 to 35° over land are the 10 m wind's own, where the slab's mean turns about 3° and 12°",
+            "names": "Beaufort's own names for a wind of 17.2 m/s and of 32.7 m/s: a gale and a hurricane; the event each brings is the one vanilla's storms bring"
+        }
+    },
+    "belts": {
+        "samplesAlongLatitude": 16,
+        "rowSearchBlocks": 256,
+        "hadleyDepthMetres": 16000,
+        "tropopauseMetres": 10000,
+        "surfaceShareOfUpperWind": 0.38,
+        "weakGradientEdgeDegrees": 5,
+        "steeringMetres": 3000,
+        "sources": {
+            "steeringMetres": "A low moves with the wind at 700 hPa, about 3 km up: the surface flow of the belts and the land's highs and lows, free of the ground's drag, plus the thermal wind of the climate's own temperature over that height",
+            "weakGradientEdgeDegrees": "Inside the Hadley cell the free air holds almost no temperature gradient (the weak temperature gradient of the tropics, Sobel, Nilsson and Polvani 2001, JAS 58), so no thermal wind steers a low there; it comes in over the 5° the climate's rows are read at",
+            "surfaceShareOfUpperWind": "The storms bring the upper westerly down to the ground: over the Southern Ocean, where the westerlies are the storms' own, the zonal-mean wind at 925 hPa is 0.28 to 0.43 of that at 250 hPa through the year, 0.38 on average (NCEP/NCAR Reanalysis 1, long-term monthly means 1991–2020, NOAA PSL). 925 hPa lies at the top of the mixed layer, so this is the free wind there, the surface's a sea ratio less. The thermal wind is the shear from the ground to the top, u₂₅₀ − u₉₂₅, so the free wind at 925 hPa is 0.38 / 0.62 of it. The upper wind is the thermal wind of the climate's own temperature over the troposphere where the lows grow fastest. The eddies bring their momentum down where they are active, so away from that latitude the westerlies follow the Eady rate of the eddies there, not the thermal wind, which only grows toward the equator as the planet's turning weakens, and the trades rise and fall as sin φ sin(π φ / φ_H) across the cell; both shapes are not from data. The trades take the rest, as the air can't speed the planet's spin up or slow it, so the ground's drag under the easterlies and the westerlies cancels over each hemisphere. A latitude's surface wind gives its pressure, f u ρ across each 5° of latitude",
+            "hadleyDepthMetres": "The depth of the troposphere the Hadley cell turns over: the tropical tropopause stands at 16 to 17 km (Hoinka 1998, MWR 126), H in Held and Hou's width (1980), Y = (5 g H Δθ / (3 Ω² θ₀))^½, Δθ the climate's own contrast from the equator to the pole at the date, θ₀ its hemisphere's mean: the contrast the air has already flattened, the closest the world offers to Held and Hou's radiative one",
+            "tropopauseMetres": "The troposphere's depth where the lows grow, between the midlatitudes' 11 to 12 km and the poles' 8 to 9 (Hoinka 1998, MWR 126), over which the climate's contrast gives the thermal wind",
+            "samplesAlongLatitude": "A latitude's climate is the mean of the game's own temperature at 16 places spread round the world"
+        }
+    },
+    "thermal": {
+        "nodeBlocks": 4096,
+        "smoothingKm": 1000,
+        "depthMetres": 3000,
+        "surfacePascals": 101325,
+        "sources": {
+            "smoothingKm": "A high or low smaller than the Rossby radius of deformation, about 1000 km in midlatitudes (Gill 1982, Atmosphere–Ocean Dynamics), spreads its pressure away: the land's warmth and cold are taken over a Gaussian of that width",
+            "depthMetres": "Air colder or warmer than the sea at its latitude through 3 km: a cold continental high is confined below 500 hPa (D'Arrigo et al. 2005, GRL), a heat low reaches the depth of the mixed layer, 3 to 4 km (after Rácz and Smith 1999, QJRMS 125); the surface pressure follows by hydrostatics, p g h ΔT / (R T²)"
         }
     },
     "vanilla": {
@@ -177,6 +184,6 @@
         "cellBlocks": 32,
         "updateSeconds": 5,
         "staleSeconds": 60,
-        "tickBudgetMilliseconds": 8
+        "builders": 2
     }
 }

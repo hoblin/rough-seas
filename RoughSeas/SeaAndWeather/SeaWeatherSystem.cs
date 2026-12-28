@@ -42,6 +42,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         api.Network.RegisterChannel(Channel).RegisterMessageType<SeaMapSnapshot>();
         new VanillaWind(this, api).Follow();
         VanillaWeatherPatches.Attach(this, api.Side);
+        VanillaAirTemperature.Attach(this, api.Side);
     }
 
     public override void StartServerSide(ICoreServerAPI sapi)
@@ -50,7 +51,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         model = new Lazy<SeaModel>(() => CreateModel(sapi));
         climate.Calibrated += () =>
         {
-            if (model is { IsValueCreated: true }) model.Value.Forget();
+            if (model is { IsValueCreated: true }) ForgetWeather();
         };
         sapi.Event.SaveGameLoaded += () => MigrateSettings(sapi);
         new VanillaRain(this, sapi).Follow();
@@ -73,16 +74,22 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     public override void Dispose()
     {
         VanillaWeatherPatches.Detach(api.Side);
+        VanillaAirTemperature.Detach(api.Side);
         if (api.Side == EnumAppSide.Client) WindOnCoordinates.Detach();
     }
 
     public SeaWeatherConfig Config => config.Value;
 
+    public ClimateModSystem Climate => climate;
+
     public SeaClock Clock { get; private set; } = null!;
+    /// <summary>Clears what the server's model worked out, once no snapshot is being built from it.</summary>
+    public void ForgetWeather() => server?.Forget();
+
     /// <summary>The model, on the server; a client reads the map the server sends instead.</summary>
     public SeaModel Model => model?.Value ?? throw new InvalidOperationException("The sea model runs on the server alone");
 
-    public ISeaSource Source => map ?? (ISeaSource)Model;
+    public ISeaSource Source => Map;
 
     /// <summary>The sea map as clients hold it, which they draw the sea from: on a client the one it reads, on the server the one it sends.</summary>
     public SeaMap Map => (SeaMap?)map ?? server?.Sent ?? throw new InvalidOperationException("The sea map exists once a side has started");
@@ -101,6 +108,8 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     }
 
     public SeaState At(double x, double z) => Source.At(x, z);
+
+    public double? AirWarmthAt(double x, double z, double totalDays) => Map.AirWarmth(x, z, totalDays);
 
     public double WindSpeedAt(double x, double z)
     {
@@ -129,19 +138,25 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         var world = sapi.World;
         var calendar = world.Calendar;
         var basins = new OceanBasins(climate.Ocean, climate.Calibration, Config.Currents);
-        var blockMetres = Config.Waves.RealPolarEquatorMetres / world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
+        var polarEquator = world.Config.GetString("polarEquatorDistance", "50000").ToInt(50000);
+        var blockMetres = Config.Waves.RealPolarEquatorMetres / polarEquator;
         var worldClimate = climate.WorldClimate;
         var weather = new SeaWeatherModel(
             world.Seed,
             Config,
             worldClimate,
+            climate.Map,
             basins,
             z => calendar.OnGetLatitude?.Invoke(z) ?? 0.5,
+            calendar.HoursPerDay,
             calendar.DaysPerYear * calendar.HoursPerDay,
             blockMetres,
             (x, z, hours) => climate.Map.SeaSurfaceCelsius(x, z, hours / calendar.HoursPerDay),
             climate.SeawaterFreezingCelsius,
-            (x, z, hours) => SeasonalCelsius(sapi, worldClimate, x, z, hours));
+            (x, z, hours) => SeasonalCelsius(sapi, worldClimate, x, z, hours),
+            sapi.WorldManager.MapSizeX,
+            sapi.WorldManager.MapSizeZ / 2.0,
+            polarEquator);
         return new SeaModel(this, sapi, weather, new WaterBody(sapi, basins, Config.Waves, blockMetres, () => Clock.Hours));
     }
 
@@ -150,9 +165,12 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         var (celsius, rainfall) = climate.At(x, z);
         var condition = new ClimateCondition { WorldGenTemperature = (float)celsius, Temperature = (float)celsius, Rainfall = (float)rainfall, WorldgenRainfall = (float)rainfall };
         var days = Math.Floor(hours / sapi.World.Calendar.HoursPerDay) + DiurnalMeanHour / 24;
-        ((ServerMain)sapi.World).EventManager.TriggerOnGetClimate(ref condition, new BlockPos((int)x, sapi.World.SeaLevel, (int)z, Dimensions.NormalWorld),
-            EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, days);
-        return condition.Temperature;
+        return VanillaAirTemperature.ClimateAlone(() =>
+        {
+            ((ServerMain)sapi.World).EventManager.TriggerOnGetClimate(ref condition, new BlockPos((int)x, sapi.World.SeaLevel, (int)z, Dimensions.NormalWorld),
+                EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, days);
+            return condition.Temperature;
+        });
     }
 
 }

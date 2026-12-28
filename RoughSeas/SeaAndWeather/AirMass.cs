@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+
+namespace RoughSeas.SeaAndWeather;
+
+public readonly record struct Surface(double Celsius, double Wetness, double SeaShare);
+
+public interface IAirSurface
+{
+    Surface At(double x, double z, double hours);
+
+    double UsualCelsius(double x, double z, double hours);
+}
+
+/// <param name="WarmthCelsius">The air's temperature less the place's usual one.</param>
+/// <param name="Humidity">Specific humidity, kg of vapour a kg of air.</param>
+public readonly record struct AirSample(double WarmthCelsius, double Humidity);
+
+public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Globe globe, int cellBlocks,
+    Func<double, double, double, (double X, double Z)> wind, Func<double, double> surfaceRatio, Func<double, double, double, double> rising,
+    Func<double, double, double, double> risingHere)
+{
+    private const double BoltonPascals = 611.2;
+    private const double BoltonSlope = 17.67;
+    private const double BoltonCelsius = 243.5;
+    private const double VapourToDryAir = 0.622;
+
+    private const int CacheLimit = 16384;
+    private const double SecondsPerHour = 3600;
+
+    private readonly ConcurrentDictionary<(int X, int Z, long Slot), AirSample> traced = new(Environment.ProcessorCount, 0);
+
+    public AirSample At(double x, double z, double hours)
+    {
+        var at = hours / config.StepHours;
+        var slot = (long)Math.Floor(at);
+        var later = at - slot;
+        var before = Blended(x, z, slot);
+        if (later == 0) return before;
+        var after = Blended(x, z, slot + 1);
+        return new AirSample(before.WarmthCelsius + (after.WarmthCelsius - before.WarmthCelsius) * later, before.Humidity + (after.Humidity - before.Humidity) * later);
+    }
+
+    public double RainMmPerHour(double x, double z, double hours)
+    {
+        var up = risingHere(x, z, hours);
+        return up > 0 ? config.AirDensity * up * At(x, z, hours).Humidity * SecondsPerHour : 0;
+    }
+
+    public void Forget() => traced.Clear();
+
+    private AirSample Blended(double x, double z, long slot)
+    {
+        var (cellX, cellZ) = (x / cellBlocks - 0.5, z / cellBlocks - 0.5);
+        var (westX, northZ) = ((int)Math.Floor(cellX), (int)Math.Floor(cellZ));
+        var (east, south) = (cellX - westX, cellZ - northZ);
+        double warmth = 0, humidity = 0;
+        for (var dz = 0; dz <= 1; dz++)
+        for (var dx = 0; dx <= 1; dx++)
+        {
+            var weight = (dx == 0 ? 1 - east : east) * (dz == 0 ? 1 - south : south);
+            if (weight == 0) continue;
+            var sample = Traced(westX + dx, northZ + dz, slot);
+            warmth += weight * sample.WarmthCelsius;
+            humidity += weight * sample.Humidity;
+        }
+        return new AirSample(warmth, humidity);
+    }
+
+    private AirSample Traced(int cellX, int cellZ, long slot)
+    {
+        if (traced.TryGetValue((cellX, cellZ, slot), out var sample)) return sample;
+        if (traced.Count > CacheLimit) traced.Clear();
+        return traced.GetOrAdd((cellX, cellZ, slot), static (key, air) => air.Trace(key.X, key.Z, key.Slot), this);
+    }
+
+    private AirSample Trace(int cellX, int cellZ, long slot)
+    {
+        var step = config.StepHours;
+        var seconds = step * SecondsPerHour;
+        var blocks = globe.Blocks(seconds);
+        var (x, z, hours) = ((cellX + 0.5) * cellBlocks, (cellZ + 0.5) * cellBlocks, slot * step);
+        var usualHere = here.UsualCelsius(x, z, hours);
+        var path = new List<(Surface Under, double Taken, double Up)>();
+        var left = 1.0;
+        for (var i = 0; i < config.MemoryHours / step && left > config.ForgottenShare; i++)
+        {
+            var (firstX, firstZ) = wind(x, z, hours);
+            var (midX, midZ, midHours) = (x - firstX * blocks / 2, z - firstZ * blocks / 2, hours - step / 2);
+            var (windX, windZ) = wind(midX, midZ, midHours);
+            var under = surface.At(midX, midZ, midHours);
+            var tenMetre = surfaceRatio(under.SeaShare) * Math.Sqrt(windX * windX + windZ * windZ);
+            var taken = 1 - Math.Exp(-Mixing(under) * Math.Sqrt(tenMetre * tenMetre + config.GustMps * config.GustMps) * seconds);
+            path.Add((under, taken, rising(midX, midZ, midHours)));
+            left *= 1 - taken;
+            (x, z, hours) = (x - windX * blocks, z - windZ * blocks, hours - step);
+        }
+        var air = surface.UsualCelsius(x, z, hours);
+        var start = surface.At(x, z, hours);
+        var humidity = Math.Min(Saturation(air), Available(start) * Saturation(start.Celsius));
+        for (var i = path.Count - 1; i >= 0; i--)
+        {
+            var (under, taken, up) = path[i];
+            air += taken * (under.Celsius - air);
+            humidity += taken * (Available(under) * Saturation(under.Celsius) - humidity);
+            if (up > 0) humidity *= Math.Exp(-up * seconds / config.BoundaryLayerMetres);
+        }
+        return new AirSample(air - usualHere, Math.Min(humidity, Saturation(air)));
+    }
+
+    private double Mixing(Surface under) =>
+        under.SeaShare * config.SeaTransfer / config.BoundaryLayerMetres + (1 - under.SeaShare) / (config.LandMixingKm * 1000);
+
+    private static double Available(Surface under) => under.SeaShare + (1 - under.SeaShare) * under.Wetness;
+
+    public double Saturation(double celsius)
+    {
+        var vapour = BoltonPascals * Math.Exp(BoltonSlope * celsius / (celsius + BoltonCelsius));
+        return VapourToDryAir * vapour / (config.SurfacePascals - (1 - VapourToDryAir) * vapour);
+    }
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
@@ -19,12 +20,12 @@ public sealed class AshoreRoll
     private readonly double reach;
     private readonly double slept;
     private readonly double hoursPerSample;
-    private readonly List<SeaState> states = [];
-    private readonly int searchBlocks;
+    private readonly Task<List<SeaState>> reading;
+    private List<SeaState> states = [];
+    private int searchBlocks;
 
     public AshoreRoll(StormsModSystem storms, ISeaModel sea, Entity vessel, double mooredX, double mooredZ, double sleptSince, double reach)
     {
-        using var _ = storms.Budget.Measure();
         this.storms = storms;
         this.sea = sea;
         this.vessel = vessel;
@@ -33,12 +34,16 @@ public sealed class AshoreRoll
         this.reach = reach;
         slept = sea.Clock.Hours - sleptSince;
         hoursPerSample = Math.Max(1, slept / Config.MaxSamples);
-        for (var hours = sleptSince; hours < sea.Clock.Hours; hours += hoursPerSample)
+        var (now, x, z) = (sea.Clock.Hours, vessel.Pos.X, vessel.Pos.Z);
+        reading = Task.Run(() =>
         {
-            states.Add(sea.At(vessel.Pos.X, vessel.Pos.Z, hours));
-        }
-        searchBlocks = (int)Math.Min(Config.ShoreSearchBlocks, Math.Ceiling(reach + Config.SurfReachPerMetre * Highest));
+            var read = new List<SeaState>();
+            for (var hours = sleptSince; hours < now; hours += hoursPerSample) read.Add(sea.At(x, z, hours));
+            return read;
+        });
     }
+
+    public bool Ready => reading.IsCompleted;
 
     private AshoreConfig Config => storms.Config.Ashore;
 
@@ -49,6 +54,13 @@ public sealed class AshoreRoll
     public void Roll(EntityBehaviorVesselIntegrity? hull)
     {
         using var _ = storms.Budget.Measure();
+        if (reading.IsFaulted)
+        {
+            vessel.Api.Logger.Error(reading.Exception!);
+            return;
+        }
+        states = reading.Result;
+        searchBlocks = (int)Math.Min(Config.ShoreSearchBlocks, Math.Ceiling(reach + Config.SurfReachPerMetre * Highest));
         var shore = ShoreDistance();
         if (double.IsPositiveInfinity(shore))
         {

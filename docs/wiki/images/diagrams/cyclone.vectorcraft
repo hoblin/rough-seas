@@ -4294,7 +4294,7 @@
                 ],
                 "runs": [
                   {
-                    "text": "clockwise south of it. Squalls just blow",
+                    "text": "clockwise south of it.",
                     "style": {
                       "font_family": "Georgia",
                       "font_style": "false false",
@@ -4353,7 +4353,7 @@
                 ],
                 "runs": [
                   {
-                    "text": "along their path.",
+                    "text": "",
                     "style": {
                       "font_family": "Georgia",
                       "font_style": "false false",

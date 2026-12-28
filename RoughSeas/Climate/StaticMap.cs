@@ -32,6 +32,9 @@ public class StaticMap(StaticMapConfig config, WorldClimate climate, SeaShares s
 
     public double SeaShare(int cellX, int cellZ) => SeaShare((cellX, cellZ, calibration()));
 
+    public (double Celsius, double SeaShare) CelsiusAndSeaShare(int cellX, int cellZ) =>
+        (climate.At((cellX + 0.5) * CellBlocks, (cellZ + 0.5) * CellBlocks).Celsius, SeaShare(cellX, cellZ));
+
     public double SeaShareAt(double x, double z)
     {
         var read = calibration();

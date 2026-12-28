@@ -11,7 +11,7 @@ namespace RoughSeas.Climate;
 /// </summary>
 public class RegionMaps(Func<int, int, IntDataMap2D?> loaded, Func<MapLayerBase?> generator, int pixelsPerRegion, int padding)
 {
-    private const int CacheLimit = 2048;
+    private const int CacheLimit = 16384;
 
     private readonly ConcurrentDictionary<(int X, int Z), IntDataMap2D> generated = new(Environment.ProcessorCount, 0);
     private MapLayerBase? layer;
