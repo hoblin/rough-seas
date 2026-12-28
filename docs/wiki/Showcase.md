@@ -9,6 +9,13 @@ Rough Seas in motion: every animation of its mechanics in this wiki, each with a
 | ![A strong breeze over the open sea](images/sea/beaufort-6.webp) | ![A gale over the open sea](images/sea/beaufort-8.webp) |
 | A strong breeze, force 6: waves of 3 to 4 m and white foam crests everywhere: [The look of the sea](The-Look-of-the-Sea#tuned-against-the-real-sea) | A gale, force 8: waves of 5.5 to 7.5 m and foam in streaks along the wind: [The look of the sea](The-Look-of-the-Sea#tuned-against-the-real-sea) |
 
+## The weather
+
+| |
+| --- |
+| ![A year of sea-level pressure and wind over 8000 km around a world's spawn, a frame every six hours: the westerlies' lows sweeping east across the north, deep in winter and shallow in summer, highs drifting between them, and the trade winds blowing from the east across the south](images/weather/pressure-year.webp) |
+| A year of the weather, 8000 km across, a frame every six game hours: lows and highs drifting east on the westerlies, deep in winter and quiet in summer, over the steady trades in the south. The pressure runs from 970 hPa in red to 1040 in blue, isobars every 4 hPa, the arrows the wind: [Wind and waves](Wind-and-Waves#wind), [Storms](Storms) |
+
 ## Driving a vessel
 
 | | |
