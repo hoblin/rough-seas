@@ -75,7 +75,7 @@ public class SeaMapTests
     public void BlowsAndChillsBehindAGustFrontItsSnapshotCarries()
     {
         hours = 0.1;
-        map.Receive(Snapshot(Thunderstorm with { GustConstant = 170.99759466766969, ColdKelvin = 6 }));
+        map.Receive(Snapshot(new ConvectiveCell(X, Z, 0, 0, 0, 5000, 12000, 0.1, 1, 1.5, 80, 10 * Math.Cbrt(5000), 0, 6, 0, 10000, 0)));
 
         var behind = map.Sample(X + 10, Z);
 

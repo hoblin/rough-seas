@@ -45,6 +45,9 @@ public sealed record ConvectiveCell(
 
     public bool IsAlive(double hours) => hours >= StartHours && hours < EndHours;
 
+    /// <summary>Its stage at an hour, by Byers and Braham: its tower growing, its rain falling under its updraft, or its rain running out once the gust front has cut the updraft off.</summary>
+    public CellStage Stage(double hours) => hours < RainHours ? CellStage.Growing : hours < CutHours ? CellStage.Mature : CellStage.RainingOut;
+
     /// <summary>The share of its rain and lightning that falls at a distance from its middle, a Gaussian over its own radius.</summary>
     public double Footprint(double metres) => Math.Exp(-metres * metres / (RadiusMetres * RadiusMetres));
 
@@ -112,6 +115,28 @@ public sealed record CellChain((int X, int Z, long Slot, int Index) Key, double 
 
     public bool Thunders => Cells.Sum(cell => cell.Strikes) >= 1;
 
-    /// <summary>The name a player knows it by, from what it grew into: a thunderstorm if it is expected to strike, a squall if its gust front raises the wind as a squall does (WMO), else a shower.</summary>
-    public string Name(ConvectionConfig config) => Thunders ? "thunderstorm" : StrongestGustMps >= config.SquallRiseMps ? "squall" : "shower";
+    /// <summary>What a player knows it as, from what it grew into: a thunderstorm if it is expected to strike, a squall if its gust front raises the wind as a squall does (WMO), else a shower.</summary>
+    public ConvectiveKind Kind(ConvectionConfig config) =>
+        Thunders ? ConvectiveKind.Thunderstorm : StrongestGustMps >= config.SquallRiseMps ? ConvectiveKind.Squall : ConvectiveKind.Shower;
+}
+
+public enum ConvectiveKind
+{
+    Shower,
+    Thunderstorm,
+    Squall
+}
+
+public enum CellStage
+{
+    Growing,
+    Mature,
+    RainingOut
+}
+
+public static class ConvectiveWords
+{
+    public static string Of(ConvectiveKind kind) => kind.ToString().ToLowerInvariant();
+
+    public static string Of(CellStage stage) => stage == CellStage.RainingOut ? "raining out" : stage.ToString().ToLowerInvariant();
 }

@@ -122,8 +122,13 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
             using var label = new SKPaint { Color = SKColors.White, IsAntialias = true };
             foreach (var chain in model.Cells.Alive(view.CentreX, view.CentreZ, hours, reach))
             {
-                var name = model.Cells.Name(chain);
-                edge.Color = name switch { "thunderstorm" => new SKColor(255, 210, 0), "squall" => new SKColor(255, 120, 40), _ => new SKColor(120, 200, 255) };
+                var kind = model.Cells.Kind(chain);
+                edge.Color = kind switch
+                {
+                    ConvectiveKind.Thunderstorm => new SKColor(255, 210, 0),
+                    ConvectiveKind.Squall => new SKColor(255, 120, 40),
+                    _ => new SKColor(120, 200, 255)
+                };
                 foreach (var cell in chain.Cells.Where(cell => cell.IsAlive(hours)))
                 {
                     var (x, z) = cell.At(hours);
@@ -132,8 +137,8 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
                     view.Canvas.DrawCircle(middle, radius, edge);
                     if (cell.GustFrontMetres(hours) is > 0 and var gust) view.Canvas.DrawCircle(middle, (float)model.Globe.Blocks(gust) * view.PixelsPerBlock, front);
                     if (cell.Flashes(0, hours) > 0) Bolt(view.Canvas, middle, strike);
-                    var stage = hours < cell.RainHours ? "growing" : hours < cell.CutHours ? "mature" : "raining out";
-                    view.Canvas.DrawText($"{name}, {stage}", middle.X + radius + 3, middle.Y + 4, SKTextAlign.Left, font, label);
+
+                    view.Canvas.DrawText($"{ConvectiveWords.Of(kind)}, {ConvectiveWords.Of(cell.Stage(hours))}", middle.X + radius + 3, middle.Y + 4, SKTextAlign.Left, font, label);
                 }
             }
         }

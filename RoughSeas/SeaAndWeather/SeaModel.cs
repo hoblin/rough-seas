@@ -113,14 +113,15 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     public string WaterHere(double x, double z) => water.Describe(x, z);
 
     /// <summary>
-    /// A region's wind for vanilla's region state: the strongest of five samples, so that readers of the region alone
-    /// (wind sound, windmills, clouds) feel a storm's edge anywhere in it.
+    /// A region's wind for vanilla's region state: the strongest of five samples of the large weather, so that readers of
+    /// the region alone (wind sound, windmills, clouds) feel a low's edge anywhere in it. A shower's gust front, far smaller
+    /// than the region, reaches a player through the wind at the player's own point.
     /// </summary>
     public double RegionMps(int regionX, int regionZ, double now)
     {
         if (regions.TryGetValue((regionX, regionZ), out var cached) && Math.Abs(now - cached.Hours) < sea.Config.Vanilla.RegionRefreshHours) return cached.Mps;
         if (regions.Count > CacheLimit) regions.Clear();
-        var mps = SamplesOf(regionX, regionZ, sapi.WorldManager.RegionSize).Max(at => model.Wind(at.X, at.Z, now).Speed);
+        var mps = SamplesOf(regionX, regionZ, sapi.WorldManager.RegionSize).Max(at => model.LargeWind(at.X, at.Z, now).Speed);
         regions[(regionX, regionZ)] = (now, mps);
         return mps;
     }

@@ -31,9 +31,6 @@ public readonly record struct Sounding(
     double Dcape)
 {
     public bool Deep => Cape > 0 && ElMetres > LfcMetres;
-
-    /// <summary>How much colder than the surface air the sinking air reaches the ground.</summary>
-    public double DowndraftKelvin => Math.Max(0, ParcelCelsius - WetBulbCelsius);
 }
 
 public class SoundingConfig

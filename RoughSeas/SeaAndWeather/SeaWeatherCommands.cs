@@ -262,9 +262,8 @@ public static class SeaWeatherCommands
         {
             var cell = chain.Cells.First(cell => cell.IsAlive(now));
             var (x, z) = cell.At(now);
-            var stage = now < cell.RainHours ? "growing" : now < cell.CutHours ? "mature" : "raining out";
-            return $"{chain.Name(config)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
-                + $"cell {Array.IndexOf(chain.Cells, cell) + 1} of {chain.Cells.Length}, {stage}, top {cell.TopMetres / 1000:0.0} km, {2 * cell.RadiusMetres / 1000:0.0} km across its rain, "
+            return $"{ConvectiveWords.Of(chain.Kind(config))}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
+                + $"cell {Array.IndexOf(chain.Cells, cell) + 1} of {chain.Cells.Length}, {ConvectiveWords.Of(cell.Stage(now))}, top {cell.TopMetres / 1000:0.0} km, {2 * cell.RadiusMetres / 1000:0.0} km across its rain, "
                 + $"rain {cell.PeakMmPerHour:0} mm/h, gust front {cell.GustFrontMps(now):0.0} m/s at {cell.GustFrontMetres(now) / 1000:0.0} km, {cell.FlashesPerMinute:0.00} strikes a minute, "
                 + $"heading {Compass.TowardDegrees(cell.VelocityX, cell.VelocityZ):0}° at {Math.Sqrt(cell.VelocityX * cell.VelocityX + cell.VelocityZ * cell.VelocityZ):0} blocks/h, "
                 + $"born {now - chain.BornHours:0.0} h ago, {chain.DiesHours - now:0.0} h left";

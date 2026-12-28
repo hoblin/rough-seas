@@ -15,11 +15,12 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="CoolingKelvin">How much colder the outflow of a cell here has made the air.</param>
 public readonly record struct ConvectionHere(double RainMmPerHour, double GustX, double GustZ, double Flashes, double CoolingKelvin)
 {
-    public static ConvectionHere Of(IEnumerable<ConvectiveCell> cells, double x, double z, double hours, double blockMetres)
+    public static ConvectionHere Of(ConvectiveCell[] cells, double x, double z, double hours, double blockMetres)
     {
         double rain = 0, gustX = 0, gustZ = 0, flashes = 0, cooling = 0;
-        foreach (var cell in cells)
+        for (var i = 0; i < cells.Length; i++)
         {
+            var cell = cells[i];
             if (!cell.IsAlive(hours)) continue;
             var (cellX, cellZ) = cell.At(hours);
             var (east, south) = ((x - cellX) * blockMetres, (z - cellZ) * blockMetres);
@@ -37,9 +38,10 @@ public readonly record struct ConvectionHere(double RainMmPerHour, double GustX,
 }
 
 /// <summary>
-/// The world's showers and thunderstorms: a seed in every fuel area each slot, at a place and a moment the world's
-/// seed draws, which grows into a chain where the food there sets it off and fades where it doesn't. The same seed
-/// gives the same chain whoever asks; chains are worked out only where something asks for them, near players.
+/// The world's showers, thunderstorms and squalls: seeds drawn in every square each slot, as many as the weather
+/// rebuilds for, each at a place and a moment the world's seed draws, which grows into a chain of cells where the food
+/// there sets it off and fades where it doesn't. The same seed gives the same chain whoever asks; chains are worked out
+/// only where something asks for them, near players.
 /// </summary>
 public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, CellLife life)
 {
@@ -63,7 +65,7 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
     {
         var (middleX, middleZ) = ((westX + eastX) / 2, (northZ + southZ) / 2);
         var half = Math.Sqrt((eastX - westX) * (eastX - westX) + (southZ - northZ) * (southZ - northZ)) / 2;
-        return Candidates(middleX, middleZ, fromHours, toHours, half).Distinct().SelectMany(chain => chain.Cells).Where(cell =>
+        return Candidates(middleX, middleZ, fromHours, toHours, half).SelectMany(chain => chain.Cells).Where(cell =>
         {
             if (cell.EndHours < fromHours || cell.StartHours > toHours) return false;
             var from = Math.Max(fromHours, cell.StartHours);
@@ -80,10 +82,9 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
     public IEnumerable<CellChain> Alive(double x, double z, double hours, double range) =>
         Candidates(x, z, hours, hours, range)
             .Where(chain => chain.Cells.Any(cell => cell.IsAlive(hours) && Distance(cell, x, z, hours) <= range))
-            .Distinct()
             .OrderBy(chain => chain.Cells.Where(cell => cell.IsAlive(hours)).Min(cell => Distance(cell, x, z, hours)));
 
-    public string Name(CellChain chain) => chain.Name(config);
+    public ConvectiveKind Kind(CellChain chain) => chain.Kind(config);
 
     public void Forget()
     {
@@ -110,7 +111,7 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
 
     private IEnumerable<CellChain> Candidates(double x, double z, double fromHours, double toHours, double range)
     {
-        var cell = globe.Blocks(config.SeedKm * 1000);
+        var square = globe.Blocks(config.SeedKm * 1000);
         var firstSlot = (long)Math.Floor((fromHours - config.LongestLifeHours) / config.SlotHours);
         var lastSlot = (long)Math.Floor(toHours / config.SlotHours);
         if (Volatile.Read(ref seeded) > Volatile.Read(ref seedLimit)) ForgetOldSeeds();
@@ -125,13 +126,13 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
             var (fromX, fromZ) = back.At(bornHours);
             var band = globe.Blocks(life.BandMetres(age) + life.WidestReachMetres) + range + window;
             var (centreX, centreZ, half) = (fromX, fromZ, band + Drift(fromX, fromZ, bornHours, band, age));
-            for (var cellX = (int)Math.Floor((centreX - half) / cell); cellX <= (int)Math.Floor((centreX + half) / cell); cellX++)
-            for (var cellZ = (int)Math.Floor((centreZ - half) / cell); cellZ <= (int)Math.Floor((centreZ + half) / cell); cellZ++)
+            for (var squareX = (int)Math.Floor((centreX - half) / square); squareX <= (int)Math.Floor((centreX + half) / square); squareX++)
+            for (var squareZ = (int)Math.Floor((centreZ - half) / square); squareZ <= (int)Math.Floor((centreZ + half) / square); squareZ++)
             {
-                var chains = born.GetOrAdd((cellX, cellZ, slot), static (key, cells) =>
+                var chains = born.GetOrAdd((squareX, squareZ, slot), static (key, field) =>
                 {
-                    Interlocked.Increment(ref cells.seeded);
-                    return new Lazy<CellChain[]>(() => cells.Brew(key.X, key.Z, key.Slot));
+                    Interlocked.Increment(ref field.seeded);
+                    return new Lazy<CellChain[]>(() => field.Brew(key.X, key.Z, key.Slot));
                 }, this).Value;
                 foreach (var chain in chains) yield return chain;
             }
@@ -182,21 +183,21 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
     }
 
     /// <summary>The chains a square grows in a slot, each at its own place and moment, as many as the most the weather rebuilds for anywhere its draws fall.</summary>
-    private CellChain[] Brew(int cellX, int cellZ, long slot)
+    private CellChain[] Brew(int squareX, int squareZ, long slot)
     {
         var rand = new LCGRandom(seed + 15485863);
-        rand.InitPositionSeed(cellX, (int)slot, cellZ);
-        var cell = globe.Blocks(config.SeedKm * 1000);
+        rand.InitPositionSeed(squareX, (int)slot, squareZ);
+        var square = globe.Blocks(config.SeedKm * 1000);
         var chains = new List<CellChain>();
         var most = 1.0;
         for (var index = 0; index < most; index++)
         {
-            var x = (cellX + rand.NextDouble()) * cell;
-            var z = (cellZ + rand.NextDouble()) * cell;
+            var x = (squareX + rand.NextDouble()) * square;
+            var z = (squareZ + rand.NextDouble()) * square;
             var bornHours = (slot + rand.NextDouble()) * config.SlotHours;
             var calm = rand.NextDouble() * GameMath.TWOPI;
             var (renewal, kept) = (index + rand.NextDouble(), rand.NextDouble());
-            var (chain, hosts) = life.Live((cellX, cellZ, slot, index), x, z, bornHours, calm, renewal, kept);
+            var (chain, hosts) = life.Live((squareX, squareZ, slot, index), x, z, bornHours, calm, renewal, kept);
             most = Math.Max(most, hosts);
             if (chain != null) chains.Add(chain);
         }

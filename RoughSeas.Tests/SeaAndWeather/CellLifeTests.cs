@@ -1,3 +1,4 @@
+using RoughSeas.SeaAndWeather;
 using static RoughSeas.Tests.SeaAndWeather.ConvectionPlace;
 
 namespace RoughSeas.Tests.SeaAndWeather;
@@ -74,7 +75,7 @@ public class CellLifeTests
     [Fact]
     public void GrowsFromASeedThatFindsFoodIntoAThunderstorm()
     {
-        Assert.Equal("thunderstorm", MuggyAfternoon.Chain()!.Name(Config));
+        Assert.Equal(ConvectiveKind.Thunderstorm, MuggyAfternoon.Chain()!.Kind(Config));
     }
 
     [Fact]
@@ -97,12 +98,12 @@ public class CellLifeTests
     }
 
     [Fact]
-    public void GrowsSeveralShallowShowersInASquareUnderACoolColumn()
+    public void GrowsSeveralChainsInASquareUnderACoolColumn()
     {
         var cool = MuggyAfternoon with { ColumnCelsius = 10, Humidity = 0.006 };
 
-        Assert.NotNull(cool.Chain(renewal: 6));
-        Assert.Null(cool.Chain(renewal: 7));
+        Assert.NotNull(cool.Chain(renewal: 1.5));
+        Assert.Null(cool.Chain(renewal: 2.5));
     }
 
     [Fact]
@@ -134,11 +135,22 @@ public class CellLifeTests
     }
 
     [Fact]
+    public void NamesAChainThatStrikesAThunderstormOneWhoseGustFrontRisesBy8MpsASquallAndAnyOtherAShower()
+    {
+        ConvectiveCell Cell(double gustMps, double flashesPerMinute) =>
+            new(0, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 80, gustMps * Math.Cbrt(5000), 0, 6, flashesPerMinute, 10000, 0);
+        ConvectiveKind Kind(ConvectiveCell cell) => new CellChain((0, 0, 0, 0), 0, [cell]).Kind(Config);
+
+        Assert.Equal(ConvectiveKind.Thunderstorm, Kind(Cell(10, 1)));
+        Assert.Equal(ConvectiveKind.Squall, Kind(Cell(10, 0)));
+        Assert.Equal(ConvectiveKind.Shower, Kind(Cell(5, 0)));
+    }
+
+    [Fact]
     public void LetsAChainGoAfterSixHours()
     {
         var chain = MuggyAfternoon.Chain()!;
 
-        Assert.True(chain.Cells[^1].StartHours < 6);
-        Assert.InRange(chain.DiesHours, 5, 7);
+        Assert.InRange(chain.DiesHours, 5, 6);
     }
 }

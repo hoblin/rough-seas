@@ -7,6 +7,9 @@ public class ConvectiveCellsTests
 {
     private const double X = 5000, Z = 7000, Hours = 30.5, Range = 1000;
 
+    /// <summary>The gust constant of a front blowing 10 m/s as it leaves a 5 km cell's rain.</summary>
+    private static readonly double TenMpsAtFiveKm = 10 * Math.Cbrt(5000);
+
     /// <summary>A steady day with no lift: the fuel comes back slowly, so few seeds grow.</summary>
     private static readonly ConvectionPlace Settled = MuggyAfternoon with { Daytime = _ => 5, LiftMps = 0 };
 
@@ -34,7 +37,10 @@ public class ConvectiveCellsTests
         var neighbourFirst = Settled.Cells();
         neighbourFirst.At(x + 600, z - 600, Hours);
 
-        Assert.Equal(Settled.Cells().At(x, z, Hours), neighbourFirst.At(x, z, Hours));
+        var alone = Settled.Cells().At(x, z, Hours);
+
+        Assert.True(alone.RainMmPerHour > 0);
+        Assert.Equal(alone, neighbourFirst.At(x, z, Hours));
     }
 
     [Fact]
@@ -50,14 +56,23 @@ public class ConvectiveCellsTests
     [Fact]
     public void AddsTheRainAndGustsOfCellsSideBySideAndFeelsTheColdestChill()
     {
-        ConvectiveCell overhead = new(0, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 80, 170.99759466766969, 0, 6, 0, 10000, 0);
-        var beside = overhead with { X = 10, PeakMmPerHour = 40, ColdKelvin = 4 };
+        ConvectiveCell west = new(0, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 80, TenMpsAtFiveKm, 0, 6, 0, 10000, 0);
+        ConvectiveCell east = new(10, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 40, TenMpsAtFiveKm, 0, 4, 0, 10000, 0);
 
-        var here = ConvectionHere.Of([overhead, beside], 0, 0, 1, 200);
+        var between = ConvectionHere.Of([west, east], 3, 0, 1, 200);
 
-        Assert.Equal(114.0858, here.RainMmPerHour, 4);
-        Assert.Equal(-4, here.GustX, 6);
-        Assert.Equal(0, here.GustZ, 6);
-        Assert.Equal(6, here.CoolingKelvin, 6);
+        Assert.Equal(115.8400, between.RainMmPerHour, 4);
+        Assert.Equal(-1.6, between.GustX, 6);
+        Assert.Equal(0, between.GustZ, 6);
+        Assert.Equal(5.28, between.CoolingKelvin, 6);
+    }
+
+    [Fact]
+    public void StrikesUnderAMatureCellAsOftenAsItsFlashesSpreadOverItsRain()
+    {
+        ConvectiveCell cell = new(0, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 80, 0, 0, 0, 1, 10000, 0);
+
+        Assert.Equal(0.763944, ConvectionHere.Of([cell], 0, 0, 1.5, 200).Flashes, 6);
+        Assert.Equal(0, ConvectionHere.Of([cell], 0, 0, 2.5, 200).Flashes);
     }
 }

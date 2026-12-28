@@ -62,7 +62,7 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
     /// </param>
     /// <param name="kept">
     /// The draw that keeps a chain of several cells once its first has found the weather rebuilt for it: its daughters
-    /// spend fuel areas of their own, so it is kept only by the share its first cell spends of all its cells spend.
+    /// spend fuel areas of their own, so it is kept only by the share its first cell spends of what all its cells spend.
     /// </param>
     /// <returns>The chain, if it grows, and how many chains a square holding food like the seed's hosts in a slot.</returns>
     public (CellChain? Chain, double Hosts) Live((int X, int Z, long Slot, int Index) key, double x, double z, double bornHours, double calmRadians,
@@ -76,7 +76,7 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         {
             var food = convection.At(x, z, hours);
             var set = food.Triggered || (cells.Count > 0 && food.Sounding.Deep && lifted >= food.Sounding.LfcMetres);
-            if (!set || !Rains(food)) break;
+            if (!set || !Deep(food)) break;
             var cell = Cell(food, x, z, hours);
             if (cells.Count == 0)
             {
@@ -111,10 +111,8 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
 
     private double SeedArea => config.SeedKm * config.SeedKm * 1e6;
 
-    /// <summary>Whether its cloud is a cell of its own: deep convection, deep enough to rain.</summary>
-    private bool Rains(Food food) =>
-        food.Sounding.LclPascals - food.Sounding.ElPascals > config.DeepPascals
-        && food.Sounding.ElMetres - food.Sounding.LclMetres >= config.RainOnset.Metres(food.SeaShare);
+    /// <summary>Whether its cloud is a cell of its own: deep convection.</summary>
+    private bool Deep(Food food) => food.Sounding.LclPascals - food.Sounding.ElPascals > config.DeepPascals;
 
     public ConvectiveCell Cell(Food food, double x, double z, double hours)
     {
@@ -130,8 +128,9 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var layerPascals = sounding.SurfacePascals - convection.Column.Pascals(sounding.SurfacePascals, food.ColumnCelsius, air.BoundaryLayerMetres);
         var fuel = radius * Math.Sqrt(cloudPascals / layerPascals);
 
-        var kelvin = Moisture.Kelvin + sounding.ParcelCelsius;
-        var cold = sounding.DowndraftKelvin;
+        var airCelsius = food.SeaShare * food.ColumnCelsius + (1 - food.SeaShare) * sounding.ParcelCelsius;
+        var kelvin = Moisture.Kelvin + airCelsius;
+        var cold = Math.Max(0, airCelsius - sounding.WetBulbCelsius);
         var downburst = config.DowndraftShare * Math.Sqrt(2 * sounding.Dcape);
         var gust = Math.Cbrt(config.GustFront.SpeedConstant * radius * radius * downburst * Moisture.Gravity * cold / kelvin);
         var cut = gust > 0 ? rain + (Math.Pow(fuel, 4.0 / 3) - Math.Pow(radius, 4.0 / 3)) / (4.0 / 3 * gust) / SecondsPerHour : rain + falls;

@@ -39,7 +39,6 @@ public class ConvectionConfig
     public double PrecipitationEfficiency;
     public GustFrontLaw GustFront = new();
     public FlashLaw Lightning = new();
-    public RainOnsetLaw RainOnset = new();
     public double DeepPascals;
     public double SquallRiseMps;
     public double SeedKm;
@@ -69,16 +68,6 @@ public class GustFrontLaw
 {
     public double SpeedConstant;
     public double DepthConstant;
-}
-
-public class RainOnsetLaw
-{
-    public double MetresPerDropPerCm3;
-    public double MarineDropsPerCm3;
-    public double ContinentalDropsPerCm3;
-
-    /// <summary>How deep above its base a cloud grows before its drops are big enough to rain, over land and sea mixed by the share of sea.</summary>
-    public double Metres(double seaShare) => MetresPerDropPerCm3 * (seaShare * MarineDropsPerCm3 + (1 - seaShare) * ContinentalDropsPerCm3);
 }
 
 public class FlashLaw
@@ -133,7 +122,7 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, G
         var up = lift(x, z, hours);
         var (steerX, steerZ) = steering(x, z, hours);
         var (windX, windZ) = surfaceWind(x, z, hours);
-        var rebuild = Rebuilding(x, z, hours, up, windX, windZ, sounding.ParcelCelsius, humidity);
+        var rebuild = Rebuilding(x, z, hours, windX, windZ, sounding, columnCelsius, humidity);
         return new Food(sounding, columnCelsius, humidity, up, config.Trigger.Kelvin(up, sounding.LclMetres), steerX, steerZ, steerX - windX, steerZ - windZ, share, rebuild);
     }
 
@@ -147,17 +136,18 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, G
     }
 
     /// <summary>
-    /// The column's destabilising, K an hour: the troposphere cooling to space, the large-scale lift cooling it
-    /// adiabatically against the standard lapse rate, and the surface air's moist static energy gained over the last hour
-    /// as it came on the wind, as heat or as vapour (Arakawa and Schubert 1974). Sinking air, and air cooling or drying on
-    /// its way, take it away.
+    /// The column's destabilising, K of the cloud's depth an hour (Arakawa and Schubert 1974): the troposphere cooling to
+    /// space, and the moist static energy the surface air has gained over the last hour on its way, against the air above
+    /// it, as heat or as vapour, spread from the boundary layer it warms over the depth of the cloud. Air cooling or drying
+    /// against the air above it takes it away. What rising air condenses falls as the large weather's rain.
     /// </summary>
-    private double Rebuilding(double x, double z, double hours, double up, double windX, double windZ, double celsius, double humidity)
+    private double Rebuilding(double x, double z, double hours, double windX, double windZ, Sounding sounding, double columnCelsius, double humidity)
     {
         var radiative = air.RadiativeCoolingKelvinPerDay / 24;
-        var lifted = up * (Moisture.DryLapse - config.Column.LapseKelvinPerKm / 1000) * SecondsPerHour;
         var before = Parcel(x - globe.Blocks(windX * SecondsPerHour), z - globe.Blocks(windZ * SecondsPerHour), hours - 1);
-        var gained = celsius - before.Celsius + Moisture.LatentHeat / Moisture.SpecificHeat * (humidity - before.Humidity);
-        return radiative + lifted + gained;
+        var gained = sounding.ParcelCelsius - columnCelsius - (before.Celsius - before.ColumnCelsius)
+                     + Moisture.LatentHeat / Moisture.SpecificHeat * (humidity - before.Humidity);
+        var layer = sounding.SurfacePascals - column.Pascals(sounding.SurfacePascals, columnCelsius, air.BoundaryLayerMetres);
+        return radiative + gained * layer / (sounding.LclPascals - sounding.ElPascals);
     }
 }
