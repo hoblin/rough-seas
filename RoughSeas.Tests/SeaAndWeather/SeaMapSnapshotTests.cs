@@ -65,4 +65,13 @@ public class SeaMapSnapshotTests
 
         Assert.Equal(storms, sent.StormCells());
     }
+
+    [Fact]
+    public void CarriesARegionWithNoStormsOrWaves()
+    {
+        var sent = SerializerUtil.Deserialize<SeaMapSnapshot>(SerializerUtil.Serialize(SeaMapSnapshot.Of(0, 0, 0, 0, 1, [Gale])));
+
+        Assert.Empty(sent.StormCells());
+        Assert.Empty(sent.Generations());
+    }
 }

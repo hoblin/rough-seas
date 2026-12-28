@@ -93,9 +93,9 @@ public class SeaMapSnapshot
     }
 
     public ConvectiveCell[] StormCells() =>
-        StormCellValues.Chunk(CellFields.Length).Select(v => new ConvectiveCell(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12],
+        (StormCellValues ?? []).Chunk(CellFields.Length).Select(v => new ConvectiveCell(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12],
             v[13], v[14], v[15], v[16])).ToArray();
 
     public WaveGeneration[] Generations() =>
-        WaveTowards.Zip(WavePeriods, (toward, period) => new WaveGeneration(toward, period)).ToArray();
+        (WaveTowards ?? []).Zip(WavePeriods ?? [], (toward, period) => new WaveGeneration(toward, period)).ToArray();
 }
