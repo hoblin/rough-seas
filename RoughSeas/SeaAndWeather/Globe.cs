@@ -14,6 +14,7 @@ public class Globe(Func<double, double> latitude, double blockMetres)
 
     public bool Northern(double z) => latitude(z) >= 0;
 
+    /// <summary>Signed by the hemisphere and taken against the game's up, so it holds whichever way Z runs north there.</summary>
     public double Coriolis(double z) => 2 * RotationPerSecond * Math.Sin(Degrees(z) * Math.PI / 180);
 
     public int PolewardZ(double z) => Math.Abs(latitude(z + 1)) >= Math.Abs(latitude(z - 1)) ? 1 : -1;

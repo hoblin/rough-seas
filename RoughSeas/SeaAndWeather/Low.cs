@@ -4,6 +4,10 @@ namespace RoughSeas.SeaAndWeather;
 
 public readonly record struct LowState(double X, double Z, double BroadPascals, double TightMps);
 
+/// <summary>
+/// A low's or a high's whole life, worked out when its seed is brewed: positions in blocks, times in total game hours,
+/// the broad part's depth in pascals and the warm core's wind in m/s.
+/// </summary>
 public sealed record Low
 {
     private const double E = Math.E;

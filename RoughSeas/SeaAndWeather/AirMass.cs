@@ -12,6 +12,8 @@ public interface IAirSurface
     double UsualCelsius(double x, double z, double hours);
 }
 
+/// <param name="WarmthCelsius">The air's temperature less the place's usual one.</param>
+/// <param name="Humidity">Specific humidity, kg of vapour a kg of air.</param>
 public readonly record struct AirSample(double WarmthCelsius, double Humidity);
 
 public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Globe globe, int cellBlocks,

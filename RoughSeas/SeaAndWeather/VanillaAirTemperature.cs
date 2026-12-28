@@ -7,6 +7,10 @@ using Vintagestory.GameContent;
 
 namespace RoughSeas.SeaAndWeather;
 
+/// <summary>
+/// Adds the warmth the wind brought to vanilla's temperature, on both sides. What the weather itself reads of the climate
+/// goes through <see cref="ClimateAlone{T}"/>, which leaves that warmth out.
+/// </summary>
 public static class VanillaAirTemperature
 {
     private const string HarmonyId = "roughseas.seaandweather.airtemperature";

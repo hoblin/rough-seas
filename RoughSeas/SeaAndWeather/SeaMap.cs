@@ -66,6 +66,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
 
     public double? AirWarmth(double x, double z, double totalDays) => Covers(x, z) && Near(totalDays) ? Sample(x, z).AirWarmth : null;
 
+    // Older dates get vanilla's: a known limitation, see docs/sea-and-weather.md, "The weather".
     private bool Near(double totalDays) => Math.Abs(totalDays * HoursPerDay - Now) <= config.Air.InPlayDays * HoursPerDay;
 
     public string? StormCode(double rank)
