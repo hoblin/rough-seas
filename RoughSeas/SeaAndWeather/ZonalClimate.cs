@@ -68,6 +68,24 @@ public class ZonalClimate
         return Math.Min(90, width / PlanetRadiusMetres * 180 / Math.PI);
     }
 
+    /// <summary>The tropics' mean temperature: over both hemispheres' rows inside the Hadley cell, by their area.</summary>
+    public double TropicalCelsius(double hours)
+    {
+        double weighed = 0, weights = 0;
+        foreach (var north in new[] { true, false })
+        {
+            var profile = Profile(north, hours);
+            var within = (int)Math.Min(Rows - 1, HadleyDegrees(north, hours) / RowDegrees);
+            for (var row = 0; row <= within; row++)
+            {
+                var weight = Math.Cos(row * RowDegrees * Math.PI / 180) * (row == 0 ? 0.5 : 1);
+                weighed += weight * profile[row];
+                weights += weight;
+            }
+        }
+        return weighed / weights;
+    }
+
     public void Forget() => profiles.Clear();
 
     private double[] Read(bool north, long day)

@@ -50,6 +50,13 @@ public class Seasons
     public double Correction(double latitude, double yearRel, float? seasonOverride, double seaShare) =>
         seaShare * (Sea(latitude, yearRel, seasonOverride) - Land(latitude, yearRel, seasonOverride));
 
+    /// <summary>The day's mean sun above the air; a season override gives both hemispheres its season, as vanilla's does.</summary>
+    public double SunWattsPerSquareMetre(double latitude, double yearRel, float? seasonOverride)
+    {
+        var summer = Math.Cos(2 * Math.PI * ((seasonOverride ?? yearRel) - LongestDayYearRel)) * (seasonOverride != null && latitude < 0 ? -1 : 1);
+        return DailySun(latitude * Math.PI / 2, config.AxialTiltDegrees * GameMath.DEG2RAD_DOUBLE * summer);
+    }
+
     private double SunSwingAt(double latitude)
     {
         var degrees = Math.Min(90, Math.Abs(latitude) * 90);

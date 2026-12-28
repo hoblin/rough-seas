@@ -12,7 +12,7 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="Cape">Its buoyancy summed from the LFC to the EL.</param>
 /// <param name="Cin">The buoyancy against it below the LFC, as a positive number.</param>
 /// <param name="LclExcessKelvin">How much warmer than the column it is at its cloud base.</param>
-/// <param name="WetBulbCelsius">The surface air's wet-bulb temperature: what saturated air sinking from the cloud base reaches the ground at.</param>
+/// <param name="WetBulbCelsius">The lowest air's wet-bulb temperature: what rain-cooled air sinking through it reaches the ground at.</param>
 /// <param name="Dcape">The buoyancy of that sinking air summed from the cloud base to the ground, as a positive number.</param>
 public readonly record struct Sounding(
     double ParcelCelsius,
@@ -33,8 +33,12 @@ public readonly record struct Sounding(
     public bool Deep => Cape > 0 && ElMetres > LfcMetres;
 }
 
+/// <param name="Humidity">Specific humidity, kg/kg.</param>
+public readonly record struct SurfaceAir(double Celsius, double Humidity);
+
 public class SoundingConfig
 {
+    public double TropicalHumidityShare;
     public double LapseKelvinPerKm;
     public double TropopauseMetres;
     public double TropicalTropopauseMetres;

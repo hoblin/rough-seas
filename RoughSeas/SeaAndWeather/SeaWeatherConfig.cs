@@ -33,6 +33,7 @@ public class AirConfig
     public double GustMps;
     public double EntrainmentMps;
     public double FreeAirMoistureShare;
+    public EvaporationLaw Evaporation = new();
     public int DivergenceStepBlocks;
     public int CoarseNodeBlocks;
     public double TraceRainMmPerHour;

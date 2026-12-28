@@ -65,6 +65,15 @@ public class SeasonsTests
         Assert.Equal(0, Year.Average(yearRel => Seasons.Air(Northern, yearRel, null, seaShare)), 6);
     }
 
+    [Theory]
+    [InlineData(Northern, 0.4726, 499)]
+    [InlineData(Southern, 0.4726, 116)]
+    [InlineData(0.9, 0.9726, 0)]
+    public void ShinesTheSunByTheLatitudeAndTheDate(double latitude, double yearRel, double watts)
+    {
+        Assert.Equal(watts, Seasons.SunWattsPerSquareMetre(latitude, yearRel, null), 0);
+    }
+
     [Fact]
     public void HoldsAFixedSeasonsSwingWhereverTheCalendarStands()
     {

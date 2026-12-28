@@ -25,6 +25,12 @@ public class ZonalClimateTests
     }
 
     [Fact]
+    public void MeansTheTropicsTemperatureOverTheHadleyCell()
+    {
+        Assert.Equal(31, Zonal(latitude => 40 - 60 * Math.Abs(latitude)).TropicalCelsius(0), 0);
+    }
+
+    [Fact]
     public void ReadsTheClimateAlongALatitude()
     {
         Assert.Equal(10, Zonal(latitude => 40 - 60 * Math.Abs(latitude)).CelsiusAt(north: false, -45, 0), 0);

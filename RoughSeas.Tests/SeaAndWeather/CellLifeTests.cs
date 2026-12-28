@@ -48,6 +48,14 @@ public class CellLifeTests
     }
 
     [Fact]
+    public void BlowsAColdGustFrontFromAShowerInColdAirOverAWarmSea()
+    {
+        var cell = new ConvectionPlace(ColumnCelsius: 2, Humidity: 0.0031, SeaShare: 1, WaterCelsius: 12).Cell();
+
+        Assert.True(cell.StrongestGustMps > 3);
+    }
+
+    [Fact]
     public void RainsLessAsItRainsOut()
     {
         var cell = MuggyAfternoon.Cell();

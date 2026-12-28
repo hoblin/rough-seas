@@ -128,9 +128,8 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var layerPascals = sounding.SurfacePascals - convection.Column.Pascals(sounding.SurfacePascals, food.ColumnCelsius, air.BoundaryLayerMetres);
         var fuel = radius * Math.Sqrt(cloudPascals / layerPascals);
 
-        var airCelsius = food.SeaShare * food.ColumnCelsius + (1 - food.SeaShare) * sounding.ParcelCelsius;
-        var kelvin = Moisture.Kelvin + airCelsius;
-        var cold = Math.Max(0, airCelsius - sounding.WetBulbCelsius);
+        var kelvin = Moisture.Kelvin + food.AirCelsius;
+        var cold = food.AirCelsius - sounding.WetBulbCelsius;
         var downburst = config.DowndraftShare * Math.Sqrt(2 * sounding.Dcape);
         var gust = Math.Cbrt(config.GustFront.SpeedConstant * radius * radius * downburst * Moisture.Gravity * cold / kelvin);
         var cut = gust > 0 ? rain + (Math.Pow(fuel, 4.0 / 3) - Math.Pow(radius, 4.0 / 3)) / (4.0 / 3 * gust) / SecondsPerHour : rain + falls;
