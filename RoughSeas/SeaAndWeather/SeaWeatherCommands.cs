@@ -25,7 +25,6 @@ public static class SeaWeatherCommands
     private static readonly TextCommandResult NoDays = TextCommandResult.Error("Days must be more than 0");
     private const int ForecastBearings = 12;
     private static readonly double[] ForecastReaches = [0.08, 0.15, 0.25, 0.4, 0.6, 0.8];
-    private const int DefaultPictureRadius = 20000;
     private const double DefaultFilmDays = 108;
     private const double DefaultSeriesDays = 10;
     private const double DefaultSeriesStepHours = 3;
@@ -98,7 +97,7 @@ public static class SeaWeatherCommands
                 .HandleWith(args => TextCommandResult.Success(Stage(sea, sapi, args.Caller.Pos, (string)args[0], (double)args[1], (double)args[2])))
             .EndSubCommand()
             .BeginSubCommand("rain")
-                .WithDescription("The worldgen climate here as the model reads it and as the world gives it, and the share of hours the model rains here over the coming days, from showers and from the air's own rain")
+                .WithDescription("The worldgen climate here as the model reads it and as the world gives it, and the share of the time the model rains here over the coming days, from the large weather and from showers and thunderstorms")
                 .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultForecastDays),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
@@ -120,10 +119,10 @@ public static class SeaWeatherCommands
                 })
             .EndSubCommand()
             .BeginSubCommand("draw")
-                .WithDescription("Draws the weather round a place as a picture, a pixel square for each climate cell, some hours from now: " + LayerCodes)
+                .WithDescription("Draws the weather round a place as a picture, a pixel square for each climate cell, or finer for the showers, some hours from now; radius 0 is the layer's own: " + LayerCodes)
                 .WithArgs(sapi.ChatCommands.Parsers.Word("layer", LayerNames),
                     sapi.ChatCommands.Parsers.OptionalDouble("hours", 0),
-                    sapi.ChatCommands.Parsers.OptionalInt("radius", DefaultPictureRadius),
+                    sapi.ChatCommands.Parsers.OptionalInt("radius", 0),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
                 {
@@ -132,11 +131,11 @@ public static class SeaWeatherCommands
                 })
             .EndSubCommand()
             .BeginSubCommand("film")
-                .WithDescription("Draws the weather round a place as a picture every few hours over the coming days, a frame a picture in one folder: " + LayerCodes)
+                .WithDescription("Draws the weather round a place as a picture every few hours over the coming days, a frame a picture in one folder; radius 0 is the layer's own: " + LayerCodes)
                 .WithArgs(sapi.ChatCommands.Parsers.Word("layer", LayerNames),
                     sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultFilmDays),
                     sapi.ChatCommands.Parsers.OptionalDouble("step", DefaultFilmStepHours),
-                    sapi.ChatCommands.Parsers.OptionalInt("radius", DefaultPictureRadius),
+                    sapi.ChatCommands.Parsers.OptionalInt("radius", 0),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
                 {
@@ -180,16 +179,18 @@ public static class SeaWeatherCommands
 
     private static string Rain(SeaWeatherSystem sea, Vec3d pos, double span, ClimateCondition? world)
     {
+        const double stepHours = 0.1;
         var weather = sea.Model.Weather;
         var (celsius, rainfall) = weather.Climate.At(pos.X, pos.Z);
         var now = sea.Clock.Hours;
-        var hours = Enumerable.Range(0, (int)Math.Ceiling(span)).Select(hour => now + hour).ToArray();
-        var raining = hours.Count(hour => SeaWeatherModel.Rains(weather.RainCloudness(pos.X, pos.Z, hour)));
-        var rising = hours.Count(hour => SeaWeatherModel.Rains(weather.AirCloudness(pos.X, pos.Z, hour)));
+        var hours = Enumerable.Range(0, (int)Math.Ceiling(span / stepHours)).Select(step => now + step * stepHours).ToArray();
+        double Share(System.Func<double, double> rain) => (double)hours.Count(hour => SeaWeatherModel.Rains(weather.Cloudness(rain(hour)))) / hours.Length;
+        var all = Share(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
+        var large = Share(hour => weather.Air.RainMmPerHour(pos.X, pos.Z, hour));
+        var cells = Share(hour => weather.Cells.At(pos.X, pos.Z, hour).RainMmPerHour);
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
-            + $"Over the next {span:0} hours it rains {(double)raining / hours.Length:P1} of the hours, from rising air {(double)rising / hours.Length:P1}; "
-            + $"showers alone would rain {sea.Config.Showers.ShareAt(rainfall):P1} of them";
+            + $"Over the next {span:0} hours it rains {all:P1} of the time: the large weather {large:P1}, showers and thunderstorms {cells:P1}";
     }
 
     private static string Storms(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)

@@ -7,7 +7,13 @@ namespace RoughSeas.SeaAndWeather;
 
 public abstract class WeatherLayer(string code, string unit, double low, double high) : PictureScale(code, unit, low, high)
 {
-    public static readonly WeatherLayer[] All = [new Pressure(), new LandHeat(), new Wind(), new Warmth(), new Rain(), new Humidity()];
+    public static readonly WeatherLayer[] All = [new Pressure(), new LandHeat(), new Wind(), new Warmth(), new Rain(), new Humidity(), new Cape(), new Showers(), new Lightning()];
+
+    /// <summary>The grid it is drawn on, in blocks; the climate map's cells unless it says otherwise.</summary>
+    public virtual int? StepBlocks => null;
+
+    /// <summary>How far round a place it is drawn unless asked otherwise.</summary>
+    public virtual int RadiusBlocks => 20000;
 
     public abstract double Value(SeaWeatherModel model, double x, double z, double hours);
 
@@ -70,15 +76,47 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
     {
         public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Air.At(x, z, hours).Humidity * 1000;
     }
+
+    /// <summary>The food showers and thunderstorms grow on: the buoyancy the surface air would find if lifted.</summary>
+    private class Cape() : WeatherLayer("cape", "J/kg the surface air finds rising", 0, 4000)
+    {
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Convection.Sounding(x, z, hours).Sounding.Cape;
+    }
+
+    /// <summary>The showers' and thunderstorms' own rain, and their gust fronts' wind, on a grid fine enough to show each.</summary>
+    private class Showers() : WeatherLayer("showers", "mm/h of showers and thunderstorms, their gust fronts' wind", 0, 50)
+    {
+        public override int? StepBlocks => 16;
+
+        public override int RadiusBlocks => 3000;
+
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Cells.At(x, z, hours).RainMmPerHour;
+
+        public override (double X, double Z)? Arrow(SeaWeatherModel model, double x, double z, double hours)
+        {
+            var here = model.Cells.At(x, z, hours);
+            return (here.GustX, here.GustZ);
+        }
+
+        public override double ArrowFullScale => 15;
+    }
+
+    private class Lightning() : WeatherLayer("lightning", "ground strikes a km² an hour", 0, 2)
+    {
+        public override int? StepBlocks => 16;
+
+        public override int RadiusBlocks => 3000;
+
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Flashes(x, z, hours);
+    }
 }
 
 public class WeatherPicture(SeaWeatherModel model, StaticMap map)
 {
     public string Draw(WeatherLayer layer, double centreX, double centreZ, int radiusBlocks, double hours, string when, string path)
     {
-        double Middle(int cell) => (cell + 0.5) * map.CellBlocks;
-        return new MapPicture(map).Draw(layer, centreX, centreZ, radiusBlocks, cell => layer.Value(model, Middle(cell.X), Middle(cell.Z), hours), when, path,
-            cell => layer.Arrow(model, Middle(cell.X), Middle(cell.Z), hours) ?? (0, 0), arrowFullScale: layer.ArrowFullScale);
+        return new MapPicture(map).Draw(layer, centreX, centreZ, radiusBlocks, (x, z) => layer.Value(model, x, z, hours), when, path,
+            (x, z) => layer.Arrow(model, x, z, hours) ?? (0, 0), arrowFullScale: layer.ArrowFullScale, stepBlocks: layer.StepBlocks);
     }
 
     public static string Frame(string folder, WeatherLayer layer, int index) => Path.Combine(folder, $"{layer.Code}-{index:0000}.png");

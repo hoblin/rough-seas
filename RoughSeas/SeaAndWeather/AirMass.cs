@@ -21,11 +21,6 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
     Func<double, double, double, (double X, double Z)> wind, Func<double, double> surfaceRatio, Func<double, double, double, double> rising,
     Func<double, double, double, double> risingHere)
 {
-    private const double BoltonPascals = 611.2;
-    private const double BoltonSlope = 17.67;
-    private const double BoltonCelsius = 243.5;
-    private const double VapourToDryAir = 0.622;
-
     private const int CacheLimit = 16384;
     private const double SecondsPerHour = 3600;
 
@@ -114,9 +109,5 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
 
     private static double Available(Surface under) => under.SeaShare + (1 - under.SeaShare) * under.Wetness;
 
-    public double Saturation(double celsius)
-    {
-        var vapour = BoltonPascals * Math.Exp(BoltonSlope * celsius / (celsius + BoltonCelsius));
-        return VapourToDryAir * vapour / (config.SurfacePascals - (1 - VapourToDryAir) * vapour);
-    }
+    public double Saturation(double celsius) => Moisture.Saturation(celsius, config.SurfacePascals);
 }

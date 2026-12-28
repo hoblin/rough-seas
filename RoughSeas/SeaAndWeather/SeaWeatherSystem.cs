@@ -156,15 +156,20 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
             (x, z, hours) => SeasonalCelsius(sapi, worldClimate, x, z, hours),
             sapi.WorldManager.MapSizeX,
             sapi.WorldManager.MapSizeZ / 2.0,
-            polarEquator);
+            polarEquator,
+            (x, z, hours) => ClimateCelsius(sapi, worldClimate, x, z, hours / calendar.HoursPerDay) - SeasonalCelsius(sapi, worldClimate, x, z, hours));
         return new SeaModel(this, sapi, weather, new WaterBody(sapi, basins, Config.Waves, blockMetres, () => Clock.Hours));
     }
 
-    private static double SeasonalCelsius(ICoreServerAPI sapi, WorldClimate climate, double x, double z, double hours)
+    /// <summary>The game's temperature of a day without the swing of the day: at the hour vanilla's daily swing passes nought.</summary>
+    private static double SeasonalCelsius(ICoreServerAPI sapi, WorldClimate climate, double x, double z, double hours) =>
+        ClimateCelsius(sapi, climate, x, z, Math.Floor(hours / sapi.World.Calendar.HoursPerDay) + DiurnalMeanHour / 24);
+
+    /// <summary>The game's own temperature at a place and moment, through its climate chain, without the wind's part.</summary>
+    private static double ClimateCelsius(ICoreServerAPI sapi, WorldClimate climate, double x, double z, double days)
     {
         var (celsius, rainfall) = climate.At(x, z);
         var condition = new ClimateCondition { WorldGenTemperature = (float)celsius, Temperature = (float)celsius, Rainfall = (float)rainfall, WorldgenRainfall = (float)rainfall };
-        var days = Math.Floor(hours / sapi.World.Calendar.HoursPerDay) + DiurnalMeanHour / 24;
         return VanillaAirTemperature.ClimateAlone(() =>
         {
             ((ServerMain)sapi.World).EventManager.TriggerOnGetClimate(ref condition, new BlockPos((int)x, sapi.World.SeaLevel, (int)z, Dimensions.NormalWorld),
