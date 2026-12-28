@@ -109,14 +109,8 @@ public class PressureField(LowsConfig config, BoundaryLayer layer, Globe globe, 
 
     private (double X, double Z) Ekman(double windX, double windZ, double z, double share)
     {
-        var drag = share * config.SeaDrag + (1 - share) * config.LandDrag;
-        var speed = Math.Sqrt(windX * windX + windZ * windZ);
-        if (speed <= 0) return (0, 0);
-        var friction = layer.FrictionPerSecond(share, speed / Ratio(share));
-        var coriolis = globe.Coriolis(z);
-        var turning = Math.Abs(coriolis) >= friction ? coriolis : (coriolis >= 0 ? friction : -friction);
-        var scale = drag * speed / turning;
-        return (scale * windZ, -scale * windX);
+        var ratio = Ratio(share);
+        return layer.Transport(windX / ratio, windZ / ratio, globe.Coriolis(z), share);
     }
 
     private double Ratio(double share) => config.Surface.Ratio(share);

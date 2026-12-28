@@ -19,6 +19,16 @@ public class BoundaryLayer(LowsConfig config, double depthMetres)
         return (scale * (friction * pushX - coriolis * pushZ), scale * (friction * pushZ + coriolis * pushX));
     }
 
+    /// <summary>The layer's flow across the isobars, m²/s, for its slab wind: h r (r V + f k×V) / (r² + f²), the ground's stress over the planet's turning (Ekman) where the turning rules, and along the wind where friction does.</summary>
+    public (double X, double Z) Transport(double windX, double windZ, double coriolis, double seaShare)
+    {
+        var friction = FrictionPerSecond(seaShare, Math.Sqrt(windX * windX + windZ * windZ));
+        var held = friction * friction + coriolis * coriolis;
+        if (held <= 0) return (0, 0);
+        var scale = depthMetres * friction / held;
+        return (scale * (friction * windX + coriolis * windZ), scale * (friction * windZ - coriolis * windX));
+    }
+
     public double InflowRadians(double seaShare, double freeMps, double coriolis) => Math.Atan2(FrictionPerSecond(seaShare, freeMps), Math.Abs(coriolis));
 
     /// <summary>The share of a free wind that blows along the isobars at 10 m where the turning is <paramref name="coriolis"/>.</summary>
