@@ -41,6 +41,28 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
         return (wind.X / ratio, wind.Z / ratio);
     }
 
+    /// <summary>The boundary layer's flow across the isobars, m²/s: the ground's stress over the planet's turning, τ / (ρ f) (Ekman), turned by friction alone where the turning fades at the equator.</summary>
+    public (double X, double Z) Transport(double x, double z, double hours)
+    {
+        var wind = At(x, z, hours);
+        return Ekman(wind.X, wind.Z, z, seaShare(x, z));
+    }
+
+    public (double X, double Z) BackgroundTransport(double x, double z, double hours, double share, double stepBlocks)
+    {
+        var (windX, windZ) = CoarseBackground(x, z, hours, share, stepBlocks);
+        return Ekman(windX, windZ, z, share);
+    }
+
+    /// <summary>The wind above the friction layer: the background's along the isobars and each low's and high's gradient wind.</summary>
+    public (double X, double Z) Free(double x, double z, double hours)
+    {
+        var share = seaShare(x, z);
+        var (windX, windZ) = CoarseFree(x, z, hours, share, NodeBlocks / 2.0);
+        var (lowsX, lowsZ) = lows.FreeWind(x, z, hours);
+        return (windX + lowsX, windZ + lowsZ);
+    }
+
     public (double X, double Z) Background(double x, double z, double hours) => Background(x, z, hours, seaShare(x, z));
 
     public (double X, double Z) Background(double x, double z, double hours, double share)
@@ -87,6 +109,16 @@ public class PressureField(LowsConfig config, Globe globe, Lows lows, Func<doubl
         var coriolis = globe.Coriolis(z);
         var scale = Ratio(share) / Math.Cos(inflow) / (friction * friction + coriolis * coriolis);
         return (scale * (friction * pushX - coriolis * pushZ), scale * (friction * pushZ + coriolis * pushX));
+    }
+
+    private (double X, double Z) Ekman(double windX, double windZ, double z, double share)
+    {
+        var drag = share * config.SeaDrag + (1 - share) * config.LandDrag;
+        var friction = 2 * Globe.RotationPerSecond * Math.Sin(ReferenceDegrees * GameMath.DEG2RAD_DOUBLE) * Math.Tan(Inflow(share));
+        var coriolis = globe.Coriolis(z);
+        var turning = Math.Abs(coriolis) >= friction ? coriolis : (coriolis >= 0 ? friction : -friction);
+        var scale = drag * Math.Sqrt(windX * windX + windZ * windZ) / turning;
+        return (scale * windZ, -scale * windX);
     }
 
     private double Ratio(double share) => config.Surface.Ratio(share);

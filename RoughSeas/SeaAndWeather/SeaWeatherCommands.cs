@@ -55,7 +55,11 @@ public static class SeaWeatherCommands
                 .WithDescription("The lows and highs alive within a range of you, nearest first")
                 .RequiresPlayer()
                 .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("range", DefaultStormRange))
-                .HandleWith(args => TextCommandResult.Success(Storms(sea, sapi, args.Caller.Pos, (double)args[0])))
+                .HandleWith(args =>
+                {
+                    var (pos, range) = (args.Caller.Pos.Clone(), (double)args[0]);
+                    return Later(sea, sapi, args, () => Storms(sea, sapi, pos, range));
+                })
             .EndSubCommand()
             .BeginSubCommand("forecast")
                 .WithDescription("The strongest storms of a type, or of any, born within a range of a position over the coming days, with where and when each peaks; limit 0 lists them all")

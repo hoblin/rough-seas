@@ -51,19 +51,15 @@ public class SeaWeatherModel
             var (steerX, steerZ) = Steering(x, z, hours);
             return [steerX, steerZ];
         });
-        backgroundRising = new Rising(config.Air, climateMap.Static, Globe, (x, z, hours) =>
-        {
-            var share = surroundings.At(x, z, hours).SeaShare;
-            var (windX, windZ) = Pressure!.CoarseBackground(x, z, hours, share, config.Air.CoarseNodeBlocks / 2.0);
-            var ratio = config.Lows.Surface.Ratio(share);
-            return (windX / ratio, windZ / ratio);
-        }, config.Air.CoarseNodeBlocks / 2);
+        backgroundRising = new Rising(climateMap.Static, Globe, (_, _, _) => (0, 0),
+            (x, z, hours) => Pressure!.BackgroundTransport(x, z, hours, surroundings.At(x, z, hours).SeaShare, config.Air.CoarseNodeBlocks / 2.0),
+            config.Air.CoarseNodeBlocks / 2);
         ascent = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) => [BackgroundRising(x, z, hours)]);
         Lows = new Lows(config.Lows, seed, Globe, surroundings, (x, z, hours) => { var at = steering.At(x, z, hours); return (at[0], at[1]); },
             SeaShareAt, (x, z, hours) => ascent.At(x, z, hours)[0], (_, z, hours) => Belts.ShearMps(Globe.Degrees(z), hours), air);
         Pressure = new PressureField(config.Lows, Globe, Lows, BackgroundPascals, SeaShareAt, air);
-        Rising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.DivergenceStepBlocks);
-        var coarseRising = new Rising(config.Air, climateMap.Static, Globe, Pressure.BoundaryLayer, config.Air.CoarseNodeBlocks / 2);
+        Rising = new Rising(climateMap.Static, Globe, Pressure.BoundaryLayer, Pressure.Transport, config.Air.DivergenceStepBlocks);
+        var coarseRising = new Rising(climateMap.Static, Globe, Pressure.BoundaryLayer, Pressure.Transport, config.Air.CoarseNodeBlocks / 2);
         coarse = new Lattice(config.Air.CoarseNodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
         {
             var wind = Pressure.At(x, z, hours);
@@ -71,7 +67,7 @@ public class SeaWeatherModel
         });
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
-        Upglide = new Upglide(Globe, config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Pressure.BoundaryLayer,
+        Upglide = new Upglide(Globe, config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Pressure.Free,
             (x, z, hours) => surroundings.At(x, z, hours).Celsius, config.Air.CoarseNodeBlocks);
         Air = new AirMass(config.Air, coarseSurface, surface, Globe, climateMap.Static.CellBlocks,
             (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind[0], wind[1]); },

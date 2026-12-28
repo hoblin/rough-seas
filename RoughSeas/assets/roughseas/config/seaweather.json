@@ -57,7 +57,7 @@
             "landMixingKm": "Over land the sea's air gives way to the land's over 3,100 to 4,900 km of its way, an e-folding fitted to the seasons' ranges of Plymouth 10 °C, Prague 18, Vienna 20 and Moscow 29 from the Atlantic (IPCC regional tables, in #416's handover): the ground has little heat of its own and follows the air, so the air sheds its warmth by radiation, far slower than over water",
             "gustMps": "In a calm, convection still stirs the air over the ground: the bulk formulas add a gust velocity of 1.25 times the convective velocity (Fairall et al. 1996, JGR 101), half a metre a second where COARE starts it",
             "coarseNodeBlocks": "The air's path is followed over the coarse weather, the wind and the rising air every 2048 blocks, about 400 km, a tenth of a low's wave; the rain that falls at a place reads its own rising air",
-            "divergenceStepBlocks": "The rising air is the boundary layer's convergence, mass by mass, read over 32 blocks either side, under the smallest eye's radius",
+            "divergenceStepBlocks": "The rising air is the convergence of the boundary layer's flow across the isobars, the ground's stress over the planet's turning, τ / (ρ f) (Ekman; Holton and Hakim), with the same drag that fills the lows, and friction's own turning where that fades at the equator, read over 32 blocks either side, under the smallest eye's radius",
             "traceRainMmPerHour": "Rain counts from 0.1 mm an hour, the threshold of the hourly records the showers' shares come from (Trenberth and Zhang 2018)",
             "heavyRainMmPerHour": "Heavy rain is above 0.76 cm an hour (AMS Glossary, Rain); vanilla's heaviest rain stands for it, which has no measure of its own"
         }

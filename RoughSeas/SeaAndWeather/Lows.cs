@@ -86,6 +86,26 @@ public class Lows
         return new LowsHere(pascals, windX, windZ, presence, storm, code);
     }
 
+    public (double X, double Z) FreeWind(double x, double z, double hours)
+    {
+        double windX = 0, windZ = 0;
+        var coriolis = globe.Coriolis(z);
+        foreach (var system in Near(x, z, hours))
+        {
+            if (!system.IsAlive(hours)) continue;
+            var state = system.StateAt(hours);
+            var shape = system.Shape(state, airDensity);
+            var (dx, dz) = (globe.Metres(x - state.X), globe.Metres(z - state.Z));
+            var metres = Math.Sqrt(dx * dx + dz * dz);
+            if (metres >= shape.ReachMetres || metres <= 1e-6) continue;
+            var speed = shape.GradientWind(metres, coriolis, airDensity);
+            var spin = system.Sense * (coriolis >= 0 ? 1 : -1);
+            windX += speed * dz / metres * spin;
+            windZ -= speed * dx / metres * spin;
+        }
+        return (windX, windZ);
+    }
+
     public StormName? Name(Low low, LowState state) => config.NameOf(state.PeakMps);
 
     public IEnumerable<PressureSystem> Alive(double x, double z, double hours, double range) =>

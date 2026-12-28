@@ -54,6 +54,11 @@ public sealed class AshoreRoll
     public void Roll(EntityBehaviorVesselIntegrity? hull)
     {
         using var _ = storms.Budget.Measure();
+        if (reading.IsFaulted)
+        {
+            vessel.Api.Logger.Error(reading.Exception!);
+            return;
+        }
         states = reading.Result;
         searchBlocks = (int)Math.Min(Config.ShoreSearchBlocks, Math.Ceiling(reach + Config.SurfReachPerMetre * Highest));
         var shore = ShoreDistance();
