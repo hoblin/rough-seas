@@ -7,7 +7,8 @@ namespace RoughSeas.SeaAndWeather;
 
 /// <summary>The sea map a client reads: the snapshots the server sends it, and those stored with the map regions it loads.</summary>
 public class SeaMapClient(SeaWeatherSystem sea, ICoreClientAPI capi)
-    : SeaMap(sea.Config, sea.Clock, () => capi.World.BlockAccessor.RegionSize, () => capi.InWorldEllapsedMilliseconds / 1000.0, () => capi.World.Calendar?.HoursPerDay ?? 24)
+    : SeaMap(sea.Config, sea.Clock, () => capi.World.BlockAccessor.RegionSize, () => capi.InWorldEllapsedMilliseconds / 1000.0, () => sea.BlockMetres,
+        () => capi.World.Calendar?.HoursPerDay ?? 24)
 {
     public void Start()
     {

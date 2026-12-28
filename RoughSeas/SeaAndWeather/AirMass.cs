@@ -100,8 +100,9 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
             var (under, taken, up) = path[i];
             air += taken * (under.Celsius - air);
             var uptake = -Math.Log(1 - taken) / seconds;
-            var settled = uptake * Available(under) * Saturation(under.Celsius) / (uptake + drying);
-            humidity = settled + (humidity - settled) * Math.Exp(-(uptake + drying) * seconds);
+            var dried = drying * under.SeaShare;
+            var settled = uptake * Available(under) * Saturation(under.Celsius) / (uptake + dried);
+            humidity = settled + (humidity - settled) * Math.Exp(-(uptake + dried) * seconds);
             if (up > 0) humidity *= Math.Exp(-up * seconds / config.BoundaryLayerMetres);
         }
         return new AirSample(air - usualHere, Math.Min(humidity, Saturation(air)));

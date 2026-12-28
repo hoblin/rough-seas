@@ -59,6 +59,11 @@ public sealed record ConvectiveCell(
     public double GustFrontMetres(double hours)
     {
         if (hours < RainHours || hours >= EndHours || GustConstant <= 0) return 0;
+        return FrontMetres(hours);
+    }
+
+    private double FrontMetres(double hours)
+    {
         return Math.Pow(Math.Pow(RadiusMetres, 4.0 / 3) + 4.0 / 3 * GustConstant * (hours - RainHours) * SecondsPerHour, 0.75);
     }
 
@@ -71,6 +76,9 @@ public sealed record ConvectiveCell(
     public double Strikes => FlashesPerMinute * (CutHours - RainHours) * 60;
 
     public double FuelArea => Math.PI * FuelMetres * FuelMetres;
+
+    /// <summary>The farthest from its middle its rain, gust front or chill reaches over its life.</summary>
+    public double ReachMetres => Math.Max(3 * RadiusMetres, GustConstant > 0 ? FrontMetres(EndHours) : 0);
 
     /// <summary>How much colder its outflow makes the air at a place: none ahead of its gust front, growing to all of its chill over its own radius behind it.</summary>
     public double Cooling(double metres, double hours) =>

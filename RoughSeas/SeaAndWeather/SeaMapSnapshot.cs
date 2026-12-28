@@ -9,14 +9,14 @@ namespace RoughSeas.SeaAndWeather;
 public class SeaMapSnapshot
 {
     public const string ModdataKey = "roughseas:seamap";
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     private static readonly (Func<SeaSample, double> Read, double Scale)[] Fields =
     [
         (sample => sample.WindX, 100),
         (sample => sample.WindZ, 100),
         (sample => sample.StormPresence, 10000),
-        (sample => sample.RainCloudness, 10000),
+        (sample => sample.RainMmPerHour, 100),
         (sample => sample.WaveHeight, 100),
         (sample => sample.WavePeriod, 100),
         (sample => sample.CurrentX, 1000),
@@ -26,8 +26,15 @@ public class SeaMapSnapshot
         (sample => sample.AirWarmth, 100),
         (sample => sample.StormRank, 1),
         (sample => sample.EverydayWaveHeight, 100),
-        (sample => sample.EverydayWavePeriod, 100),
-        (sample => sample.Flashes, 1000)
+        (sample => sample.EverydayWavePeriod, 100)
+    ];
+
+    private static readonly Func<ConvectiveCell, double>[] CellFields =
+    [
+        cell => cell.X, cell => cell.Z, cell => cell.StartHours, cell => cell.VelocityX, cell => cell.VelocityZ, cell => cell.RadiusMetres,
+        cell => cell.FuelMetres, cell => cell.RainHours, cell => cell.CutHours, cell => cell.EndHours, cell => cell.PeakMmPerHour,
+        cell => cell.GustConstant, cell => cell.GustDepthMetres, cell => cell.ColdKelvin, cell => cell.FlashesPerMinute, cell => cell.TopMetres,
+        cell => cell.StabilisesKelvin
     ];
 
     [ProtoMember(1)] public int Version = CurrentVersion;
@@ -40,11 +47,14 @@ public class SeaMapSnapshot
     [ProtoMember(8)] public long FirstWaveSlot;
     [ProtoMember(9)] public double[] WaveTowards = [];
     [ProtoMember(10)] public double[] WavePeriods = [];
+    /// <summary>The showers and thunderstorms reaching the region before the snapshot goes stale, each cell's numbers in a row.</summary>
+    [ProtoMember(11)] public double[] StormCellValues = [];
 
     public static SeaMapSnapshot Of(int regionX, int regionZ, double totalHours, double regionMps, int cellsPerSide, SeaSample[] samples,
-        long firstWaveSlot = 0, WaveGeneration[]? generations = null)
+        long firstWaveSlot = 0, WaveGeneration[]? generations = null, ConvectiveCell[]? convective = null)
     {
         generations ??= [];
+        convective ??= [];
         var cells = new byte[samples.Length * Fields.Length * sizeof(short)];
         for (var i = 0; i < samples.Length; i++)
         for (var field = 0; field < Fields.Length; field++)
@@ -62,7 +72,8 @@ public class SeaMapSnapshot
             Cells = cells,
             FirstWaveSlot = firstWaveSlot,
             WaveTowards = generations.Select(generation => generation.TowardRadians).ToArray(),
-            WavePeriods = generations.Select(generation => generation.Period).ToArray()
+            WavePeriods = generations.Select(generation => generation.Period).ToArray(),
+            StormCellValues = convective.SelectMany(cell => CellFields.Select(read => read(cell))).ToArray()
         };
     }
 
@@ -76,10 +87,14 @@ public class SeaMapSnapshot
             {
                 values[field] = BinaryPrimitives.ReadInt16LittleEndian(Cells.AsSpan((i * Fields.Length + field) * sizeof(short))) / Fields[field].Scale;
             }
-            samples[i] = new SeaSample(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13], values[14]);
+            samples[i] = new SeaSample(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13]);
         }
         return samples;
     }
+
+    public ConvectiveCell[] StormCells() =>
+        StormCellValues.Chunk(CellFields.Length).Select(v => new ConvectiveCell(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12],
+            v[13], v[14], v[15], v[16])).ToArray();
 
     public WaveGeneration[] Generations() =>
         WaveTowards.Zip(WavePeriods, (toward, period) => new WaveGeneration(toward, period)).ToArray();

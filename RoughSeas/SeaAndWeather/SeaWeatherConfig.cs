@@ -38,6 +38,13 @@ public class AirConfig
     public double TraceRainMmPerHour;
     public double HeavyRainMmPerHour;
     public double InPlayDays;
+
+    /// <summary>
+    /// Rain on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain falls above 0.5,
+    /// its rainfall the excess, heaviest at heavy rain.
+    /// </summary>
+    public double Cloudness(double rainMmPerHour) =>
+        rainMmPerHour >= TraceRainMmPerHour ? 0.5 + Math.Min(1, rainMmPerHour / HeavyRainMmPerHour) : 0.5 * rainMmPerHour / TraceRainMmPerHour;
 }
 
 public class LowsConfig

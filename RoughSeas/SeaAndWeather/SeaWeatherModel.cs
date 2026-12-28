@@ -158,16 +158,6 @@ public class SeaWeatherModel
     public double RainMmPerHour(double x, double z, double hours, ConvectionHere? cells = null) =>
         Air.RainMmPerHour(x, z, hours) + (cells ?? Cells.At(x, z, hours)).RainMmPerHour;
 
-    /// <summary>
-    /// Rain on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain falls above 0.5,
-    /// its rainfall the excess, heaviest at heavy rain.
-    /// </summary>
-    public double Cloudness(double rain)
-    {
-        var trace = config.Air.TraceRainMmPerHour;
-        return rain >= trace ? 0.5 + Math.Min(1, rain / config.Air.HeavyRainMmPerHour) : 0.5 * rain / trace;
-    }
-
     public void Forget()
     {
         Zonal.Forget();
@@ -212,7 +202,7 @@ public class SeaWeatherModel
         return means.ToArray();
     }
 
-    public double RainCloudness(double x, double z, double hours, ConvectionHere? cells = null) => Cloudness(RainMmPerHour(x, z, hours, cells));
+    public double RainCloudness(double x, double z, double hours, ConvectionHere? cells = null) => config.Air.Cloudness(RainMmPerHour(x, z, hours, cells));
 
     public static bool Rains(double cloudness) => cloudness > 0.5;
 

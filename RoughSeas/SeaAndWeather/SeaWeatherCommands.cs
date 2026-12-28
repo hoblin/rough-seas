@@ -192,7 +192,7 @@ public static class SeaWeatherCommands
         var current = sea.CurrentAt(pos.X, pos.Z);
         return $"{api.Side} at {Coordinates(api, pos.X, pos.Z)}, latitude {Latitude(api, pos.Z):0.0}°, hour {sea.Clock.Hours:0.00}: "
             + $"wind from {state.WindFromDegrees:0}° at {state.WindSpeed:0.0} m/s, Beaufort {state.Beaufort} ({force.Name}); "
-            + $"waves {state.WaveHeight:0.0} m every {state.WavePeriod:0.0} s; {storm}, rain {Rainfall(api, pos):P0}; "
+            + $"waves {state.WaveHeight:0.0} m every {state.WavePeriod:0.0} s; {storm}, rain {Rainfall(api, pos):P0} ({sea.Source.Sample(pos.X, pos.Z).RainMmPerHour:0.0} mm/h on the map); "
             + $"current toward {current.TowardDegrees:0}° at {current.Speed:0.00} m/s, water {current.WaterCelsius:0.0} °C{FromCurrent(current)}; "
             + $"vanilla wind ({vanilla.X:0.00}, {vanilla.Z:0.00})";
     }
@@ -204,7 +204,7 @@ public static class SeaWeatherCommands
         var (celsius, rainfall) = weather.Climate.At(pos.X, pos.Z);
         var now = sea.Clock.Hours;
         var hours = Enumerable.Range(0, (int)Math.Ceiling(span / stepHours)).Select(step => now + step * stepHours).ToArray();
-        double Share(System.Func<double, double> rain) => (double)hours.Count(hour => SeaWeatherModel.Rains(weather.Cloudness(rain(hour)))) / hours.Length;
+        double Share(System.Func<double, double> rain) => (double)hours.Count(hour => SeaWeatherModel.Rains(sea.Config.Air.Cloudness(rain(hour)))) / hours.Length;
         var all = Share(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
         var large = Share(hour => weather.Air.RainMmPerHour(pos.X, pos.Z, hour));
         var cells = Share(hour => weather.Cells.At(pos.X, pos.Z, hour).RainMmPerHour);

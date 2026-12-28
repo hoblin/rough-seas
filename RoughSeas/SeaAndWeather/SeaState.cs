@@ -28,7 +28,7 @@ public readonly record struct SeaSample(
     double WindX,
     double WindZ,
     double StormPresence,
-    double RainCloudness,
+    double RainMmPerHour,
     double WaveHeight,
     double WavePeriod,
     double CurrentX,

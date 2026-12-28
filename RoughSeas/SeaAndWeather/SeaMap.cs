@@ -7,13 +7,15 @@ using Vintagestory.API.MathTools;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// The sea map as a client holds it: the snapshots the server sends, each region eased from its last snapshot to its
-/// newest over the map's update interval. A client reads the sea through it (<see cref="SeaMapClient"/>), and the server
+/// The sea map as a client holds it: the snapshots the server sends, each region's grid of the large weather eased from
+/// its last snapshot to its newest over the map's update interval, and the showers and thunderstorms reaching it, whose
+/// rain, gusts, chill and strikes it works out at any point and time from their cells, as the server's model does. A client reads the sea through it (<see cref="SeaMapClient"/>), and the server
 /// keeps a copy of what it sent (<see cref="SeaMapServer.Sent"/>), so it reads the same numbers its clients draw from,
 /// save for a region a client takes for the first time: the client reads that snapshot at once, while the copy still
 /// eases from the one before.
 /// </summary>
-public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSize, Func<double> unpausedSeconds, Func<double>? hoursPerDay = null) : ISeaSource
+public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSize, Func<double> unpausedSeconds, Func<double> blockMetres, Func<double>? hoursPerDay = null)
+    : ISeaSource
 {
     private readonly ConcurrentDictionary<(int X, int Z), Region> regions = new(Environment.ProcessorCount, 0);
     private readonly BeaufortScale beaufort = new(config.Beaufort);
@@ -27,7 +29,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var topZ = (int)Math.Floor(cellZ);
         var (tx, tz) = (cellX - leftX, cellZ - topZ);
 
-        Span<double> sum = stackalloc double[15];
+        Span<double> sum = stackalloc double[14];
         var (weight, heaviest, rank) = (0.0, 0.0, 0.0);
         for (var dx = 0; dx <= 1; dx++)
         for (var dz = 0; dz <= 1; dz++)
@@ -40,8 +42,10 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             (heaviest, rank) = (w, cell.StormRank);
         }
         if (weight <= 0) return default;
-        return new SeaSample(sum[0] / weight, sum[1] / weight, sum[2] / weight, sum[3] / weight, sum[4] / weight,
-            sum[5] / weight, sum[6] / weight, sum[7] / weight, sum[8] / weight, sum[9] / weight, sum[10] / weight, rank, sum[12] / weight, sum[13] / weight, sum[14] / weight);
+        var storms = Fresh(RegionOf(x, z)) is { } region ? ConvectionHere.Of(region.Cells, x, z, Now, blockMetres()) : default;
+        return new SeaSample(sum[0] / weight + storms.GustX, sum[1] / weight + storms.GustZ, sum[2] / weight, sum[3] / weight + storms.RainMmPerHour,
+            sum[4] / weight, sum[5] / weight, sum[6] / weight, sum[7] / weight, sum[8] / weight, sum[9] / weight, sum[10] / weight - storms.CoolingKelvin, rank,
+            sum[12] / weight, sum[13] / weight, storms.Flashes);
     }
 
     public (double X, double Z) Wind(double x, double z)
@@ -66,7 +70,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     }
 
     public float? RainCloudness(double x, double z, double totalDays) =>
-        Covers(x, z) && Near(totalDays) ? (float)Sample(x, z).RainCloudness : null;
+        Covers(x, z) && Near(totalDays) ? (float)config.Air.Cloudness(Sample(x, z).RainMmPerHour) : null;
 
     public double? AirWarmth(double x, double z, double totalDays) => Covers(x, z) && Near(totalDays) ? Sample(x, z).AirWarmth : null;
 
@@ -87,13 +91,14 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var key = (snapshot.RegionX, snapshot.RegionZ);
         var samples = snapshot.Samples();
         var generations = snapshot.Generations();
+        var cells = snapshot.StormCells();
         var received = unpausedSeconds();
         regions.AddOrUpdate(key,
-            _ => new Region(samples, samples, snapshot.TotalHours, received, 0, snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations),
+            _ => new Region(samples, samples, snapshot.TotalHours, received, 0, snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations, cells),
             (_, old) => snapshot.TotalHours < old.SnapshotHours
                 ? old
                 : new Region(old.Side == snapshot.CellsPerSide ? old.To : samples, samples, snapshot.TotalHours, received,
-                    Span(received - old.ReceivedSeconds), snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations));
+                    Span(received - old.ReceivedSeconds), snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations, cells));
         foreach (var stale in regions.Keys) Fresh(stale);
     }
 
@@ -151,7 +156,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         sum[0] += cell.WindX * w;
         sum[1] += cell.WindZ * w;
         sum[2] += cell.StormPresence * w;
-        sum[3] += cell.RainCloudness * w;
+        sum[3] += cell.RainMmPerHour * w;
         sum[4] += cell.WaveHeight * w;
         sum[5] += cell.WavePeriod * w;
         sum[6] += cell.CurrentX * w;
@@ -161,11 +166,10 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         sum[10] += cell.AirWarmth * w;
         sum[12] += cell.EverydayWaveHeight * w;
         sum[13] += cell.EverydayWavePeriod * w;
-        sum[14] += cell.Flashes * w;
     }
 
     private sealed record Region(SeaSample[] From, SeaSample[] To, double SnapshotHours, double ReceivedSeconds, double SpanHours, int Side, double Mps,
-        long FirstWaveSlot, WaveGeneration[] Generations)
+        long FirstWaveSlot, WaveGeneration[] Generations, ConvectiveCell[] Cells)
     {
         public SeaSample At(int cellX, int cellZ, double now)
         {
@@ -181,7 +185,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             a.WindX + (b.WindX - a.WindX) * t,
             a.WindZ + (b.WindZ - a.WindZ) * t,
             a.StormPresence + (b.StormPresence - a.StormPresence) * t,
-            a.RainCloudness + (b.RainCloudness - a.RainCloudness) * t,
+            a.RainMmPerHour + (b.RainMmPerHour - a.RainMmPerHour) * t,
             a.WaveHeight + (b.WaveHeight - a.WaveHeight) * t,
             a.WavePeriod + (b.WavePeriod - a.WavePeriod) * t,
             a.CurrentX + (b.CurrentX - a.CurrentX) * t,
@@ -191,7 +195,6 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             a.AirWarmth + (b.AirWarmth - a.AirWarmth) * t,
             t < 0.5 ? a.StormRank : b.StormRank,
             a.EverydayWaveHeight + (b.EverydayWaveHeight - a.EverydayWaveHeight) * t,
-            a.EverydayWavePeriod + (b.EverydayWavePeriod - a.EverydayWavePeriod) * t,
-            a.Flashes + (b.Flashes - a.Flashes) * t);
+            a.EverydayWavePeriod + (b.EverydayWavePeriod - a.EverydayWavePeriod) * t);
     }
 }
