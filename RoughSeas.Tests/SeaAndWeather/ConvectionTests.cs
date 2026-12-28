@@ -32,4 +32,13 @@ public class ConvectionTests
 
         Assert.True(morning > evening);
     }
+
+    [Fact]
+    public void RebuildsFuelFromTheMoistureTheAirTookUpOnItsWay()
+    {
+        var flat = MuggyAfternoon.Convection().At(0, 0, 0).RebuildKelvinPerHour;
+        var moistening = (MuggyAfternoon with { MoisteningPerBlock = 1e-5 }).Convection().At(0, 0, 0).RebuildKelvinPerHour;
+
+        Assert.Equal(1.7935, moistening - flat, 3);
+    }
 }

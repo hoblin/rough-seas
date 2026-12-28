@@ -120,11 +120,11 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
             using var strike = new SKPaint { Color = new SKColor(255, 255, 160), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
             using var font = new SKFont(SKTypeface.Default, 12);
             using var label = new SKPaint { Color = SKColors.White, IsAntialias = true };
-            foreach (var storm in model.Cells.Alive(view.CentreX, view.CentreZ, hours, reach))
+            foreach (var chain in model.Cells.Alive(view.CentreX, view.CentreZ, hours, reach))
             {
-                var name = model.Cells.Name(storm);
+                var name = model.Cells.Name(chain);
                 edge.Color = name switch { "thunderstorm" => new SKColor(255, 210, 0), "squall" => new SKColor(255, 120, 40), _ => new SKColor(120, 200, 255) };
-                foreach (var cell in storm.Cells.Where(cell => cell.IsAlive(hours)))
+                foreach (var cell in chain.Cells.Where(cell => cell.IsAlive(hours)))
                 {
                     var (x, z) = cell.At(hours);
                     var middle = view.Pixel(x, z);

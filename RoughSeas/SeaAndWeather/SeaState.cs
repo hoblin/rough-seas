@@ -25,6 +25,7 @@ public readonly record struct SeaState(
 }
 
 /// <param name="Flashes">Ground strikes from showers and thunderstorms, a square kilometre an hour.</param>
+/// <param name="ChillKelvin">How much colder a storm's outflow has made the air here, already taken from <see cref="AirWarmth"/>.</param>
 public readonly record struct SeaSample(
     double WindX,
     double WindZ,
@@ -40,7 +41,8 @@ public readonly record struct SeaSample(
     double StormRank = 0,
     double EverydayWaveHeight = 0,
     double EverydayWavePeriod = 0,
-    double Flashes = 0)
+    double Flashes = 0,
+    double ChillKelvin = 0)
 {
     public double WindSpeed => Math.Sqrt(WindX * WindX + WindZ * WindZ);
 }

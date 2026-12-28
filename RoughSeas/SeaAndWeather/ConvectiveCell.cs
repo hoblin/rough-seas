@@ -4,7 +4,7 @@ using System.Linq;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// One cell of a shower or a thunderstorm, from its tower rising to its rain running out (Byers and Braham's three stages).
+/// One convective cell, a cloud of deep convection from its tower rising to its rain running out (Byers and Braham's three stages).
 /// Positions are blocks, times game hours, sizes metres.
 /// </summary>
 /// <param name="VelocityX">How fast it moves, blocks an hour toward east.</param>
@@ -80,6 +80,9 @@ public sealed record ConvectiveCell(
 
     public double FuelArea => Math.PI * FuelMetres * FuelMetres;
 
+    /// <summary>The instability it takes from the air it draws on, K m²: the warming of its rain over its fuel area.</summary>
+    public double Spends => StabilisesKelvin * FuelArea;
+
     /// <summary>The farthest from its middle its rain, gust front or chill reaches over its life.</summary>
     public double ReachMetres { get; } = Math.Max(FootprintRadii * RadiusMetres, GustConstant > 0 ? FrontMetres(RadiusMetres, GustConstant, EndHours - RainHours) : 0);
 
@@ -98,8 +101,8 @@ public sealed record ConvectiveCell(
     }
 }
 
-/// <summary>A shower or a thunderstorm: a cell, and the daughters its gust fronts set off, as long as they find food.</summary>
-public sealed record ConvectiveStorm((int X, int Z, long Slot, int Index) Key, double BornHours, ConvectiveCell[] Cells)
+/// <summary>A chain of convective cells: a cell, and the daughters its gust fronts set off, as long as they find food. By what it grows into it is a shower, a thunderstorm or a squall.</summary>
+public sealed record CellChain((int X, int Z, long Slot, int Index) Key, double BornHours, ConvectiveCell[] Cells)
 {
     public double DiesHours => Cells.Max(cell => cell.EndHours);
 

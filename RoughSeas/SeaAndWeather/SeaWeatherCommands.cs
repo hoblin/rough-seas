@@ -258,16 +258,16 @@ public static class SeaWeatherCommands
     {
         var now = sea.Clock.Hours;
         var config = sea.Config.Convection;
-        var found = sea.Model.Weather.Cells.Alive(pos.X, pos.Z, now, range).Select(storm =>
+        var found = sea.Model.Weather.Cells.Alive(pos.X, pos.Z, now, range).Select(chain =>
         {
-            var cell = storm.Cells.First(cell => cell.IsAlive(now));
+            var cell = chain.Cells.First(cell => cell.IsAlive(now));
             var (x, z) = cell.At(now);
             var stage = now < cell.RainHours ? "growing" : now < cell.CutHours ? "mature" : "raining out";
-            return $"{storm.Name(config)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
-                + $"cell {Array.IndexOf(storm.Cells, cell) + 1} of {storm.Cells.Length}, {stage}, top {cell.TopMetres / 1000:0.0} km, {2 * cell.RadiusMetres / 1000:0.0} km across its rain, "
+            return $"{chain.Name(config)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
+                + $"cell {Array.IndexOf(chain.Cells, cell) + 1} of {chain.Cells.Length}, {stage}, top {cell.TopMetres / 1000:0.0} km, {2 * cell.RadiusMetres / 1000:0.0} km across its rain, "
                 + $"rain {cell.PeakMmPerHour:0} mm/h, gust front {cell.GustFrontMps(now):0.0} m/s at {cell.GustFrontMetres(now) / 1000:0.0} km, {cell.FlashesPerMinute:0.00} strikes a minute, "
                 + $"heading {Compass.TowardDegrees(cell.VelocityX, cell.VelocityZ):0}° at {Math.Sqrt(cell.VelocityX * cell.VelocityX + cell.VelocityZ * cell.VelocityZ):0} blocks/h, "
-                + $"born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";
+                + $"born {now - chain.BornHours:0.0} h ago, {chain.DiesHours - now:0.0} h left";
         }).ToArray();
         return found.Length == 0 ? $"No showers or thunderstorms within {range:0} blocks" : string.Join("\n", found);
     }

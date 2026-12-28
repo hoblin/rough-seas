@@ -66,16 +66,16 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
     private void StrikeUnderThunderstorms(Vec3d pos, double hours, string near)
     {
         var rand = sapi.World.Rand;
-        var spots = new (double X, double Z, double Flashes)[ThunderstormSamples];
+        var spots = new (double X, double Z, double Flashes, double Chill)[ThunderstormSamples];
         var total = 0.0;
         for (var i = 0; i < spots.Length; i++)
         {
             var angle = rand.NextDouble() * GameMath.TWOPI;
             var distance = Math.Sqrt(rand.NextDouble()) * Config.RangeBlocks;
             var (x, z) = (pos.X + Math.Cos(angle) * distance, pos.Z + Math.Sin(angle) * distance);
-            var flashes = sea.Source.Sample(x, z).Flashes;
-            spots[i] = (x, z, flashes);
-            total += flashes;
+            var sample = sea.Source.Sample(x, z);
+            spots[i] = (x, z, sample.Flashes, sample.ChillKelvin);
+            total += sample.Flashes;
         }
         if (total <= 0) return;
         var rangeKm = Config.RangeBlocks * sea.BlockMetres / 1000;
@@ -83,13 +83,13 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
         {
             var spot = Drawn(spots, rand.NextDouble() * total);
             var ground = Math.Max(sapi.World.SeaLevel, sapi.World.BlockAccessor.GetRainMapHeightAt((int)spot.X, (int)spot.Z));
-            if (!WarmEnough(new BlockPos((int)spot.X, ground, (int)spot.Z, Dimensions.NormalWorld))) continue;
+            if (!WarmEnough(new BlockPos((int)spot.X, ground, (int)spot.Z, Dimensions.NormalWorld), spot.Chill)) continue;
             storms.Log("lightning from a thunderstorm, {0:F2} strikes a km² an hour, near {1}, at {2:F0} {3} {4:F0}", spot.Flashes, near, spot.X, ground, spot.Z);
             weather.SpawnLightningFlash(new Vec3d(spot.X, ground, spot.Z));
         }
     }
 
-    private static (double X, double Z, double Flashes) Drawn((double X, double Z, double Flashes)[] spots, double pick)
+    private static (double X, double Z, double Flashes, double Chill) Drawn((double X, double Z, double Flashes, double Chill)[] spots, double pick)
     {
         foreach (var spot in spots)
         {
@@ -123,8 +123,9 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
         return null;
     }
 
-    private bool WarmEnough(BlockPos pos) =>
-        sapi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.NowValues)?.Temperature >= Config.MinCelsius;
+    /// <summary>Whether the air is warm enough for vanilla's lightning, read before the chill of the storm that strikes.</summary>
+    private bool WarmEnough(BlockPos pos, double chillKelvin = 0) =>
+        sapi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.NowValues)?.Temperature + chillKelvin >= Config.MinCelsius;
 
     private void DrawToMast(ref Vec3d impactPos, ref EnumHandling handling)
     {

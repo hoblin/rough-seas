@@ -73,7 +73,7 @@ public class SeaWeatherModel
             (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind[0], wind[1]); }, config.Lows.Surface.Ratio,
             (x, z, hours) => coarse.At(x, z, hours)[2], RisingHere);
         var daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) => [daytimeCelsius(x, z, hours)]);
-        Convection = new Convection(config.Convection, config.Air, new Column(config.Convection.Column),
+        Convection = new Convection(config.Convection, config.Air, new Column(config.Convection.Column), Globe,
             airAt: Air.At,
             usualCelsius: surface.UsualCelsius,
             seaShare: SeaShareAt,

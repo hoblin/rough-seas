@@ -45,7 +45,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var storms = Fresh(RegionOf(x, z)) is { } region ? ConvectionHere.Of(region.Cells, x, z, Now, blockMetres()) : default;
         return new SeaSample(sum[0] / weight + storms.GustX, sum[1] / weight + storms.GustZ, sum[2] / weight, sum[3] / weight + storms.RainMmPerHour,
             sum[4] / weight, sum[5] / weight, sum[6] / weight, sum[7] / weight, sum[8] / weight, sum[9] / weight, sum[10] / weight - storms.CoolingKelvin, rank,
-            sum[12] / weight, sum[13] / weight, storms.Flashes);
+            sum[12] / weight, sum[13] / weight, storms.Flashes, storms.CoolingKelvin);
     }
 
     public (double X, double Z) Wind(double x, double z)

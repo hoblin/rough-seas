@@ -12,16 +12,16 @@ public class ConvectiveCellsTests
 
     private static (double X, double Z) UnderARainingCell(ConvectiveCells cells)
     {
-        var cell = cells.Alive(X, Z, Hours, Range).SelectMany(storm => storm.Cells).First(cell => cell.RainMmPerHour(0, Hours) > 0);
+        var cell = cells.Alive(X, Z, Hours, Range).SelectMany(chain => chain.Cells).First(cell => cell.RainMmPerHour(0, Hours) > 0);
         var (cellX, cellZ) = cell.At(Hours);
         return (cellX + World.Blocks(cell.RadiusMetres) / 2, cellZ);
     }
 
     [Fact]
-    public void GrowsTheSameStormsFromTheSameSeedWhoeverAsks()
+    public void GrowsTheSameChainsFromTheSameSeedWhoeverAsks()
     {
-        var first = Settled.Cells().Alive(X, Z, Hours, Range).Select(storm => (storm.Key, storm.BornHours, storm.Cells.Length)).ToArray();
-        var second = Settled.Cells().Alive(X, Z, Hours, Range).Select(storm => (storm.Key, storm.BornHours, storm.Cells.Length)).ToArray();
+        var first = Settled.Cells().Alive(X, Z, Hours, Range).Select(chain => (chain.Key, chain.BornHours, chain.Cells.Length)).ToArray();
+        var second = Settled.Cells().Alive(X, Z, Hours, Range).Select(chain => (chain.Key, chain.BornHours, chain.Cells.Length)).ToArray();
 
         Assert.NotEmpty(first);
         Assert.Equal(first, second);
@@ -38,7 +38,17 @@ public class ConvectiveCellsTests
     }
 
     [Fact]
-    public void AddsTheRainAndGustsOfStormsSideBySideAndFeelsTheColdestChill()
+    public void FindsAChainInAFastWindWhereItHasTravelled()
+    {
+        var windy = Settled with { SteerX = 20, LiftMps = 0.02 };
+        var chain = windy.Cells().Alive(X, Z, Hours, Range).First(chain => chain.DiesHours > Hours + 2);
+        var (laterX, laterZ) = chain.Cells.First(cell => cell.IsAlive(Hours + 2)).At(Hours + 2);
+
+        Assert.Contains(chain.Key, windy.Cells().Alive(laterX, laterZ, Hours + 2, 10).Select(found => found.Key));
+    }
+
+    [Fact]
+    public void AddsTheRainAndGustsOfCellsSideBySideAndFeelsTheColdestChill()
     {
         ConvectiveCell overhead = new(0, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 80, 170.99759466766969, 0, 6, 0, 10000, 0);
         var beside = overhead with { X = 10, PeakMmPerHour = 40, ColdKelvin = 4 };

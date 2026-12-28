@@ -74,26 +74,26 @@ public class CellLifeTests
     [Fact]
     public void GrowsFromASeedThatFindsFoodIntoAThunderstorm()
     {
-        Assert.Equal("thunderstorm", MuggyAfternoon.Storm()!.Name(Config));
+        Assert.Equal("thunderstorm", MuggyAfternoon.Chain()!.Name(Config));
     }
 
     [Fact]
     public void FadesFromASeedInDryAir()
     {
-        Assert.Null((MuggyAfternoon with { Humidity = 0.006 }).Storm());
+        Assert.Null((MuggyAfternoon with { Humidity = 0.006 }).Chain());
     }
 
     [Fact]
-    public void GrowsNoStormWhereTheAirSinks()
+    public void GrowsNoCellWhereTheAirSinks()
     {
-        Assert.Null((MuggyAfternoon with { LiftMps = -0.05 }).Storm());
+        Assert.Null((MuggyAfternoon with { LiftMps = -0.05 }).Chain());
     }
 
     [Fact]
     public void GrowsOnlyAsOftenAsTheWeatherRebuildsItsFuel()
     {
-        Assert.NotNull(MuggyAfternoon.Storm(renewal: 0));
-        Assert.Null(MuggyAfternoon.Storm(renewal: 0.99));
+        Assert.NotNull(MuggyAfternoon.Chain(renewal: 0));
+        Assert.Null(MuggyAfternoon.Chain(renewal: 0.99));
     }
 
     [Fact]
@@ -101,14 +101,21 @@ public class CellLifeTests
     {
         var cool = MuggyAfternoon with { ColumnCelsius = 10, Humidity = 0.006 };
 
-        Assert.NotNull(cool.Storm(renewal: 6));
-        Assert.Null(cool.Storm(renewal: 7));
+        Assert.NotNull(cool.Chain(renewal: 6));
+        Assert.Null(cool.Chain(renewal: 7));
+    }
+
+    [Fact]
+    public void GrowsAChainOfManyCellsMoreRarelyThanItsFirstCellAlone()
+    {
+        Assert.True(MuggyAfternoon.Chain(kept: 0)!.Cells.Length > 1);
+        Assert.Null(MuggyAfternoon.Chain(kept: 0.5));
     }
 
     [Fact]
     public void SetsOffADaughterAtItsGustFrontDownshear()
     {
-        var cells = MuggyAfternoon.Storm()!.Cells;
+        var cells = MuggyAfternoon.Chain()!.Cells;
         var (cutX, cutZ) = cells[0].At(cells[0].CutHours);
 
         Assert.True(cells.Length > 1);
@@ -118,11 +125,20 @@ public class CellLifeTests
     }
 
     [Fact]
-    public void LetsAStormGoAfterSixHours()
+    public void KeepsItsDaughtersAndItsSpeedInAFastWind()
     {
-        var storm = MuggyAfternoon.Storm()!;
+        var cells = (MuggyAfternoon with { SteerX = 20 }).Chain()!.Cells;
 
-        Assert.True(storm.Cells[^1].StartHours < 6);
-        Assert.InRange(storm.DiesHours, 5, 7);
+        Assert.True(cells.Length > 1);
+        Assert.Equal(360, cells[0].VelocityX, 6);
+    }
+
+    [Fact]
+    public void LetsAChainGoAfterSixHours()
+    {
+        var chain = MuggyAfternoon.Chain()!;
+
+        Assert.True(chain.Cells[^1].StartHours < 6);
+        Assert.InRange(chain.DiesHours, 5, 7);
     }
 }
