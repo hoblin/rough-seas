@@ -107,7 +107,7 @@ public class BridgeCommands : ModSystem
                 .HandleWith(args => Force((IServerPlayer)args.Caller.Player, (int)args[0], (double)args[1]))
             .EndSubCommand()
             .BeginSubCommand("approach")
-                .WithDescription("Fly the caller over open sea a distance outside the rim of the strongest storm in range, of a type when given, and say the yaw that faces its centre")
+                .WithDescription("Fly the caller over open sea a distance outside the reach of the strongest storm in range, of a type when given, and say the yaw that faces its centre")
                 .RequiresPlayer()
                 .WithArgs(parsers.OptionalDouble("distance", 500), parsers.OptionalWord("type"))
                 .HandleWith(args => Approach((IServerPlayer)args.Caller.Player, (double)args[0], (string?)args[1]))

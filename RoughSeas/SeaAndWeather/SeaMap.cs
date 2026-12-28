@@ -26,7 +26,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var (tx, tz) = (cellX - leftX, cellZ - topZ);
 
         Span<double> sum = stackalloc double[14];
-        var weight = 0.0;
+        var (weight, heaviest, rank) = (0.0, 0.0, 0.0);
         for (var dx = 0; dx <= 1; dx++)
         for (var dz = 0; dz <= 1; dz++)
         {
@@ -34,10 +34,12 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             var w = (dx == 0 ? 1 - tx : tx) * (dz == 0 ? 1 - tz : tz);
             Accumulate(sum, cell, w);
             weight += w;
+            if (w <= heaviest) continue;
+            (heaviest, rank) = (w, cell.StormRank);
         }
         if (weight <= 0) return default;
         return new SeaSample(sum[0] / weight, sum[1] / weight, sum[2] / weight, sum[3] / weight, sum[4] / weight,
-            sum[5] / weight, sum[6] / weight, sum[7] / weight, sum[8] / weight, sum[9] / weight, sum[10] / weight, sum[11] / weight, sum[12] / weight, sum[13] / weight);
+            sum[5] / weight, sum[6] / weight, sum[7] / weight, sum[8] / weight, sum[9] / weight, sum[10] / weight, rank, sum[12] / weight, sum[13] / weight);
     }
 
     public (double X, double Z) Wind(double x, double z)
@@ -52,7 +54,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     {
         var sample = Sample(x, z);
         return new SeaState(sample.WindX, sample.WindZ, beaufort.ForceAt(sample.WindSpeed).Force, sample.WaveHeight, sample.WavePeriod,
-            sample.StormPresence, StormCode(sample.StormRank));
+            sample.StormPresence, config.Lows.CodeOf(sample.StormRank));
     }
 
     public SeaCurrent CurrentAt(double x, double z)
@@ -68,12 +70,6 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
 
     // Older dates get vanilla's: a known limitation, see docs/sea-and-weather.md, "The weather".
     private bool Near(double totalDays) => Math.Abs(totalDays * HoursPerDay - Now) <= config.Air.InPlayDays * HoursPerDay;
-
-    public string? StormCode(double rank)
-    {
-        var index = (int)Math.Round(rank) - 1;
-        return index >= 0 && index < config.Lows.Names.Length ? config.Lows.Names[index].Code : null;
-    }
 
     public double RegionMps(int regionX, int regionZ) => Fresh((regionX, regionZ))?.Mps ?? 0;
 
@@ -147,7 +143,6 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         sum[8] += cell.WaterCelsius * w;
         sum[9] += cell.Depth * w;
         sum[10] += cell.AirWarmth * w;
-        sum[11] += cell.StormRank * w;
         sum[12] += cell.EverydayWaveHeight * w;
         sum[13] += cell.EverydayWavePeriod * w;
     }

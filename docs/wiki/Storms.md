@@ -8,7 +8,7 @@ Storms are the deep lows of the world's weather. Lows and highs drift across the
 
 A storm takes its name from its wind, by Beaufort's own names: a low whose wind reaches 17.2 m/s is a **gale**, and one whose wind reaches 32.7 m/s a **hurricane**. Its shape comes from what fed it:
 
-- **A gale** grew on warm air against cold, and is broad: 1400 to 2800 km across, half the wavelength of the weather's waves. Its strongest wind blows in a broad band well out from a wide, quiet centre.
+- **A gale** grew on warm air against cold, and is broad: 1750 to 2850 km across, half the wavelength of the weather's waves. Its strongest wind blows in a broad band well out from a wide, quiet centre.
 - **A hurricane** grew a warm core over warm sea, and is tight: its strongest wind rings a small calm eye 20 to 60 km out, and fades fast beyond.
 
 Around a low the wind circles counter-clockwise north of the equator and clockwise south of it, spiralling in toward the centre. Around a high it circles the other way and spirals out.
@@ -26,7 +26,7 @@ The thunder is the game's own weather, played where it can play: thunder needs w
 Weak lows and highs start everywhere, all the time. What a low meets on its way decides whether it grows into a storm or fills and is gone:
 
 - **Warm air against cold** feeds a low. The steeper the temperature falls toward the pole, the faster it grows, so lows deepen most in winter, and most of all where a cold land meets a warm sea. A mod that changes the world's temperatures changes where they grow.
-- **Warm sea** builds a warm core. Over water of 26.5 °C and more, where the air rises, a low grows a tight core, as strong as the sea's warmth can drive it. Under a high's sinking dry air no core forms. A world of the game's own climate keeps its tropical sea warm all year, so hurricanes come there in every season.
+- **Warm sea** builds a warm core. Over water of 26.5 °C and more, at least 5° from the equator, where the air rises, a low grows a tight core, as strong as the sea's warmth can drive it, over a day or two. Under a high's sinking dry air no core forms, nor on the equator itself, where the planet's spin gives the inflow no turn. Over cooler water or land the core loses its fuel and spins down. A world of the game's own climate keeps its tropical sea warm all year, so hurricanes come there in every season.
 - **The ground** fills every low by its drag, over land faster than over the sea. So storms grow strongest at sea, and weaken as they come ashore.
 
 So the edge of a cold winter continent is where gales deepen, and warm tropical seas are where hurricanes come from.

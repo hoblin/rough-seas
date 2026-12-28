@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace RoughSeas.SeaAndWeather;
 
@@ -57,7 +58,8 @@ public class LowsConfig
     public double SeaDrag;
     public double LandDrag;
     public double EnthalpyTransfer;
-    public double WarmCoreMetres;
+    public double SeaShareForWarmCore;
+    public double GenesisLatitudeDegrees;
     public double GenesisCelsius;
     public PotentialIntensity PotentialIntensity = new();
     public double BetaDriftMps;
@@ -65,6 +67,16 @@ public class LowsConfig
     public SurfaceWind Surface = new();
     public StormName[] Names = [];
     public double WeatherEventPresence;
+
+    public StormName? NameOf(double peakMps) => Names.LastOrDefault(name => peakMps >= name.MinMps);
+
+    public int RankOf(string? code) => Array.FindIndex(Names, name => name.Code == code) + 1;
+
+    public string? CodeOf(double rank)
+    {
+        var index = (int)Math.Round(rank) - 1;
+        return index >= 0 && index < Names.Length ? Names[index].Code : null;
+    }
 }
 
 public class PotentialIntensity
@@ -84,6 +96,10 @@ public class SurfaceWind
     public double SeaInflowDegrees;
     public double LandRatio;
     public double LandInflowDegrees;
+
+    public double Ratio(double seaShare) => seaShare * SeaRatio + (1 - seaShare) * LandRatio;
+
+    public double InflowRadians(double seaShare) => (seaShare * SeaInflowDegrees + (1 - seaShare) * LandInflowDegrees) * Math.PI / 180;
 }
 
 public class StormName
@@ -130,6 +146,7 @@ public class SeaMapConfig
     public int CellBlocks;
     public double UpdateSeconds;
     public double StaleSeconds;
+    public int Builders;
 }
 
 public class CurrentsConfig

@@ -100,11 +100,66 @@ public class SeaWeatherModelTests
     {
         var model = Fixtures.Model(seed: 42);
         var z = ZAt(45);
-        var gale = model.Lows.Stage(X, z, 1000, broadPascals: 7000, broadKm: 300, tightMps: 0, tightKm: 40, isLow: true);
+        var gale = model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
         var wind = model.Wind(X + model.Globe.Blocks(gale.BroadMetres), z, 1000);
 
         Assert.Equal("gale", wind.StormCode);
         Assert.InRange(new BeaufortScale(Fixtures.Config().Beaufort).ForceAt(wind.Speed).Force, 8, 11);
+    }
+
+    [Theory]
+    [InlineData(45, 1)]
+    [InlineData(-45, -1)]
+    public void SpinsALowAgainstTheClockInTheNorthAndWithItInTheSouth(double degrees, int northward)
+    {
+        var model = Fixtures.Model(seed: 42);
+        var z = ZAt(degrees);
+        var gale = model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
+        var east = -model.Globe.NorthZ(z) * model.Globe.Blocks(gale.BroadMetres);
+        var wind = model.Wind(X + east, z, 1000);
+
+        Assert.Equal(northward, Math.Sign(wind.Z * model.Globe.NorthZ(z)));
+    }
+
+    [Theory]
+    [InlineData(45, -1)]
+    [InlineData(-45, 1)]
+    public void VeersAsALowPassesPolewardInTheNorthAndBacksInTheSouth(double degrees, int turn)
+    {
+        var model = Fixtures.Model(seed: 42);
+        var z = ZAt(degrees);
+        var gale = model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
+        var (north, reach) = (model.Globe.NorthZ(z), model.Globe.Blocks(gale.BroadMetres));
+        var equatorward = z + (degrees > 0 ? -north : north) * reach;
+        (double East, double North) Heading(double eastOfCentre)
+        {
+            var wind = model.Wind(X - north * eastOfCentre, equatorward, 1000);
+            return (-north * wind.X, north * wind.Z);
+        }
+        var (ahead, behind) = (Heading(reach), Heading(-reach));
+
+        Assert.Equal(turn, Math.Sign(ahead.East * behind.North - ahead.North * behind.East));
+    }
+
+    [Fact]
+    public void RaisesTheAirAndRainsUnderALow()
+    {
+        var model = Fixtures.Model(seed: 42);
+        var z = ZAt(45);
+        model.Lows.Stage(X, z, 1000, peakMps: 22, radiusKm: 300, warmCore: false);
+
+        Assert.True(model.Rising.MetresPerSecond(X, z, 1000) > 0);
+        Assert.True(model.RainMmPerHour(X, z, 1000) > 0);
+    }
+
+    [Fact]
+    public void SinksTheAirAndHoldsTheRainUnderAHigh()
+    {
+        var high = Model.Lows.Alive(X, ZAt(35), 2000, 20000).Where(low => !low.IsLow).MaxBy(low => low.StateAt(2000).BroadPascals)!;
+        var (x, z) = high.CentreAt(2000);
+
+        Assert.True(Model.Rising.MetresPerSecond(x, z, 2000) < 0);
+        Assert.Equal(0, Model.RainMmPerHour(x, z, 2000));
     }
 
     [Fact]

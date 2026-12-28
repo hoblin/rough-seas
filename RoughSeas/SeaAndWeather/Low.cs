@@ -2,7 +2,7 @@ using System;
 
 namespace RoughSeas.SeaAndWeather;
 
-public readonly record struct LowState(double X, double Z, double BroadPascals, double TightMps);
+public readonly record struct LowState(double X, double Z, double BroadPascals, double TightMps, double PeakMps);
 
 /// <summary>
 /// A low's or a high's whole life, worked out when its seed is brewed: positions in blocks, times in total game hours,
@@ -40,7 +40,7 @@ public sealed record Low
         if (step < 0) return Track[0];
         var (from, to, t) = (Track[step], Track[step + 1], at - step);
         return new LowState(from.X + (to.X - from.X) * t, from.Z + (to.Z - from.Z) * t, from.BroadPascals + (to.BroadPascals - from.BroadPascals) * t,
-            from.TightMps + (to.TightMps - from.TightMps) * t);
+            from.TightMps + (to.TightMps - from.TightMps) * t, from.PeakMps + (to.PeakMps - from.PeakMps) * t);
     }
 
     public VortexShape ShapeAt(double hours, double airDensity) => Shape(StateAt(hours), airDensity);

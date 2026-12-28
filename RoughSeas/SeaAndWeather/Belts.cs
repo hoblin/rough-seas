@@ -60,7 +60,7 @@ public class Belts(BeltsConfig config, LowsConfig lows, Globe globe, ZonalClimat
         var westerlies = eddies.Select((eddy, row) => eddies[strongest] > 0 ? config.SurfaceShareOfUpperWind * thermalWinds[row] * eddy / eddies[strongest] : 0).ToArray();
         var trades = Enumerable.Range(0, Rows).Select(row => Trade(row * RowDegrees, hadley)).ToArray();
         var tradeStrength = Balance(westerlies, trades);
-        var surface = westerlies.Zip(trades, (w, t) => w - tradeStrength * t).ToArray();
+        var free = westerlies.Zip(trades, (w, t) => w - tradeStrength * t).ToArray();
 
         var pascals = new double[Rows];
         double weighed = 0, weights = 0;
@@ -69,8 +69,7 @@ public class Belts(BeltsConfig config, LowsConfig lows, Globe globe, ZonalClimat
             var (from, to) = (row - 1, row);
             var middle = (from + to) / 2.0 * RowDegrees * Math.PI / 180;
             var coriolis = 2 * Globe.RotationPerSecond * Math.Sin(middle);
-            var free = (surface[from] + surface[to]) / 2 / lows.Surface.SeaRatio;
-            pascals[to] = pascals[from] - airDensity * coriolis * free * rowMetres;
+            pascals[to] = pascals[from] - airDensity * coriolis * (free[from] + free[to]) / 2 * rowMetres;
         }
         for (var row = 0; row < Rows; row++)
         {
@@ -78,7 +77,7 @@ public class Belts(BeltsConfig config, LowsConfig lows, Globe globe, ZonalClimat
             weighed += weight * pascals[row];
             weights += weight;
         }
-        return (new Belt(pascals, surface, hadley), weighed / weights);
+        return (new Belt(pascals, free.Select(wind => wind * lows.Surface.SeaRatio).ToArray(), hadley), weighed / weights);
     }
 
     private static double Trade(double degrees, double hadley) =>

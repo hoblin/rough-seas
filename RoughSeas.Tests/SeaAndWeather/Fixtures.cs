@@ -11,8 +11,6 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public static class Fixtures
 {
-    public const double NorthernLatitude = 0.5;
-    public const double TropicalLatitude = 15.0 / 90;
     public const double HoursPerDay = 24;
     public const double HoursPerYear = 12 * 9 * HoursPerDay;
     public const double BlockMetres = 200;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using RoughSeas.Logging;
+using Vintagestory.API.Common;
 using Vintagestory.API.Server;
 using Vintagestory.API.Util;
 
@@ -15,7 +16,7 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
     internal static readonly (double X, double Z)[] CellSamples = [(0.5, 0.5), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)];
 
     private readonly Dictionary<(int X, int Z), DateTime> sent = [];
-    private Task<SeaMapSnapshot>? building;
+    private readonly List<Task<SeaMapSnapshot>> building = [];
     private IServerNetworkChannel channel = null!;
 
     private SeaMapConfig Config => sea.Config.Map;
@@ -30,6 +31,7 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
     {
         channel = sapi.Network.GetChannel(SeaWeatherSystem.Channel);
         sapi.Event.RegisterGameTickListener(_ => Send(), TickMilliseconds);
+        sapi.Event.MapRegionLoaded += (_, region) => Restore(region);
     }
 
     public SeaMapSnapshot Snapshot(int regionX, int regionZ)
@@ -37,31 +39,33 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
         var regionSize = sapi.WorldManager.RegionSize;
         var side = regionSize / Config.CellBlocks;
         var samples = new SeaSample[side * side];
+        var now = sea.Clock.Hours;
+        var started = DateTime.UtcNow;
         for (var cellZ = 0; cellZ < side; cellZ++)
         for (var cellX = 0; cellX < side; cellX++)
         {
-            samples[cellZ * side + cellX] = Cell(regionX * regionSize + cellX * Config.CellBlocks, regionZ * regionSize + cellZ * Config.CellBlocks);
+            samples[cellZ * side + cellX] = Cell(regionX * regionSize + cellX * Config.CellBlocks, regionZ * regionSize + cellZ * Config.CellBlocks, now);
         }
-        var now = sea.Clock.Hours;
         var firstSlot = (long)Math.Floor(now / sea.Config.SeaSampleHours) - 1;
         var wettest = Enumerable.Range(0, samples.Length).MaxBy(i => samples[i].WaveHeight);
         var (wetX, wetZ) = (regionX * regionSize + wettest % side * Config.CellBlocks, regionZ * regionSize + wettest / side * Config.CellBlocks);
         var water = samples[wettest].WaveHeight > 0 ? CellSamples.Select(at => (wetX + at.X * Config.CellBlocks, wetZ + at.Z * Config.CellBlocks)).ToArray() : [];
         var generations = Enumerable.Range(0, 3).Select(i => Model.GenerationOf(regionX, regionZ, firstSlot + i, water)).ToArray();
+        sea.Log("snapshot of region {0} {1} at hour {2:F2}: {3:F0} ms", regionX, regionZ, now, (DateTime.UtcNow - started).TotalMilliseconds);
         return SeaMapSnapshot.Of(regionX, regionZ, now, Model.RegionMps(regionX, regionZ), side, samples, firstSlot, generations);
     }
 
-    private SeaSample Cell(double x, double z)
+    private SeaSample Cell(double x, double z, double hours)
     {
-        var centre = Model.Sample(x + 0.5 * Config.CellBlocks, z + 0.5 * Config.CellBlocks);
+        var centre = Model.Sample(x + 0.5 * Config.CellBlocks, z + 0.5 * Config.CellBlocks, hours);
         if (centre.EverydayWaveHeight <= 0)
         {
-            var (everydayHeight, everydayPeriod) = Model.EverydayWavesIn(x, z, Config.CellBlocks);
+            var (everydayHeight, everydayPeriod) = Model.EverydayWavesIn(x, z, Config.CellBlocks, hours);
             centre = centre with { EverydayWaveHeight = everydayHeight, EverydayWavePeriod = everydayPeriod };
         }
         if (centre.WaveHeight > 0) return centre;
         var (height, period) = CellSamples.Skip(1)
-            .Select(at => Model.WavesAt(x + at.X * Config.CellBlocks, z + at.Z * Config.CellBlocks))
+            .Select(at => Model.WavesAt(x + at.X * Config.CellBlocks, z + at.Z * Config.CellBlocks, hours))
             .FirstOrDefault(waves => waves.Height > 0);
         return height > 0 ? centre with { WaveHeight = height, WavePeriod = period } : centre;
     }
@@ -73,23 +77,36 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
         var wanted = players.SelectMany(player => Around(player)).ToHashSet();
         foreach (var gone in sent.Keys.Where(region => !wanted.Contains(region)).ToArray()) sent.Remove(gone);
 
-        if (building is { IsCompleted: true } done)
+        foreach (var done in building.Where(task => task.IsCompleted).ToArray())
         {
-            building = null;
+            building.Remove(done);
             if (done.IsFaulted) sea.Logs().Error(done.Exception!);
             else Deliver(done.Result, players);
         }
-        if (building != null) return;
 
         var due = DateTime.UtcNow - TimeSpan.FromSeconds(Config.UpdateSeconds);
         var next = wanted.Where(region => !sent.TryGetValue(region, out var at) || at < due)
             .Where(region => sapi.WorldManager.GetMapRegion(region.X, region.Z) != null)
             .OrderBy(region => sent.GetValueOrDefault(region))
-            .Cast<(int X, int Z)?>()
-            .FirstOrDefault();
-        if (next is not { } region) return;
-        sent[region] = DateTime.UtcNow;
-        building = Task.Run(() => Snapshot(region.X, region.Z));
+            .Take(Config.Builders - building.Count);
+        foreach (var region in next)
+        {
+            sent[region] = DateTime.UtcNow;
+            building.Add(Task.Run(() => Snapshot(region.X, region.Z)));
+        }
+    }
+
+    private void Restore(IMapRegion region)
+    {
+        if (region.GetModdata(SeaMapSnapshot.ModdataKey) is not { } data) return;
+        try
+        {
+            Sent.Restore(SerializerUtil.Deserialize<SeaMapSnapshot>(data));
+        }
+        catch (Exception exception)
+        {
+            sea.Log("unreadable sea map in a map region: {0}", exception.Message);
+        }
     }
 
     private void Deliver(SeaMapSnapshot snapshot, IServerPlayer[] players)

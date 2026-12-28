@@ -21,6 +21,7 @@ public class SeaWeatherModel
     private readonly Lattice coarse;
     private readonly CoarseSurface coarseSurface;
     private readonly Lattice steering;
+    private readonly Rising backgroundRising;
     private readonly Lattice ascent;
     private readonly double[] lags;
     private readonly Func<double, double, double, double> waterCelsius;
@@ -51,6 +52,13 @@ public class SeaWeatherModel
             var (steerX, steerZ) = Steering(x, z, hours);
             return [steerX, steerZ];
         });
+        backgroundRising = new Rising(config.Air, climateMap.Static, Globe, (x, z, hours) =>
+        {
+            var share = surroundings.At(x, z, hours).SeaShare;
+            var (windX, windZ) = Pressure!.CoarseBackground(x, z, hours, share, config.Air.CoarseNodeBlocks / 2.0);
+            var ratio = config.Lows.Surface.Ratio(share);
+            return (windX / ratio, windZ / ratio);
+        }, config.Air.CoarseNodeBlocks / 2);
         ascent = new Lattice(config.Lows.NodeBlocks, config.Air.StepHours, true, (x, z, hours) => [BackgroundRising(x, z, hours)]);
         Lows = new Lows(config.Lows, seed, Globe, surroundings, (x, z, hours) => { var at = steering.At(x, z, hours); return (at[0], at[1]); },
             SeaShareAt, (x, z, hours) => ascent.At(x, z, hours)[0], air);
@@ -100,7 +108,7 @@ public class SeaWeatherModel
         var here = surroundings.At(x, z, hours);
         var share = here.SeaShare;
         var (windX, windZ) = Pressure.CoarseBackground(x, z, hours, share, config.Lows.NodeBlocks / 2.0);
-        var ratio = share * config.Lows.Surface.SeaRatio + (1 - share) * config.Lows.Surface.LandRatio;
+        var ratio = config.Lows.Surface.Ratio(share);
         var (steerX, steerZ) = (windX / ratio, windZ / ratio);
         var degrees = Math.Abs(Globe.Degrees(z));
         var hadley = Belts.HadleyDegrees(Globe.Degrees(z), hours);
@@ -111,19 +119,7 @@ public class SeaWeatherModel
         return (steerX + shear * here.GradientZ, steerZ - shear * here.GradientX);
     }
 
-    public double BackgroundRising(double x, double z, double hours)
-    {
-        var step = config.Air.CoarseNodeBlocks / 2.0;
-        (double X, double Z) Flow(double atX, double atZ)
-        {
-            var share = surroundings.At(atX, atZ, hours).SeaShare;
-            var ratio = share * config.Lows.Surface.SeaRatio + (1 - share) * config.Lows.Surface.LandRatio;
-            var (windX, windZ) = Pressure.CoarseBackground(atX, atZ, hours, share, step);
-            return (windX / ratio, windZ / ratio);
-        }
-        var divergence = (Flow(x + step, z).X - Flow(x - step, z).X + Flow(x, z + step).Z - Flow(x, z - step).Z) / Globe.Metres(2 * step);
-        return -config.Air.BoundaryLayerMetres * divergence;
-    }
+    public double BackgroundRising(double x, double z, double hours) => backgroundRising.Converging(x, z, hours);
 
     public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius;
 
@@ -207,7 +203,7 @@ public class SeaWeatherModel
     public (double X, double Z) EverydayWind(double x, double z, double hours) => Pressure.Background(x, z, hours);
 }
 
-/// <summary>Wind in m/s towards east (X) and south (Z), with the storms' presence, the strongest storm and its name, and the pressure from the belts.</summary>
+/// <summary>Wind in m/s towards east (X) and south (Z), with the lows' presence, the storm here and its name, and the sea-level pressure departure in Pa.</summary>
 public readonly record struct WindSample(double X, double Z, double Presence, Low? Storm, string? StormCode, double Pascals)
 {
     public double Speed => Math.Sqrt(X * X + Z * Z);

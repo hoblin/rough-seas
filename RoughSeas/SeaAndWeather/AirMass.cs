@@ -19,6 +19,11 @@ public readonly record struct AirSample(double WarmthCelsius, double Humidity);
 public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Globe globe, int cellBlocks,
     Func<double, double, double, (double X, double Z)> wind, Func<double, double, double, double> rising, Func<double, double, double, double> risingHere)
 {
+    private const double BoltonPascals = 611.2;
+    private const double BoltonSlope = 17.67;
+    private const double BoltonCelsius = 243.5;
+    private const double VapourToDryAir = 0.622;
+
     private const int CacheLimit = 16384;
     private const double SecondsPerHour = 3600;
 
@@ -105,7 +110,7 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
 
     public double Saturation(double celsius)
     {
-        var vapour = 611.2 * Math.Exp(17.67 * celsius / (celsius + 243.5));
-        return 0.622 * vapour / (config.SurfacePascals - 0.378 * vapour);
+        var vapour = BoltonPascals * Math.Exp(BoltonSlope * celsius / (celsius + BoltonCelsius));
+        return VapourToDryAir * vapour / (config.SurfacePascals - (1 - VapourToDryAir) * vapour);
     }
 }

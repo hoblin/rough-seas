@@ -11,6 +11,7 @@ public class LowsTests
     private const double EyewallMetres = 40 * Kilo;
     private const double SeedPascals = 200;
     private const double Day = 24;
+    private static readonly double SeaRatio = Fixtures.Config().Lows.Surface.SeaRatio;
 
     private sealed class Even(double gradientPer1000Km, double celsius, double seaShare, double seaCelsius) : ISurroundings
     {
@@ -30,7 +31,7 @@ public class LowsTests
     public void DeepensOnASharpContrastOfWarmAndColdAir()
     {
         var low = Live(Field(Midlatitude, new Even(gradientPer1000Km: 12, celsius: 5, seaShare: 1, seaCelsius: 8)));
-        Assert.Equal(69, Deepest(low).BroadPascals / 100, 0);
+        Assert.Equal(76, Deepest(low).BroadPascals / 100, 0);
     }
 
     [Fact]
@@ -51,7 +52,22 @@ public class LowsTests
     public void GrowsAWarmCoreToTheSeasPotentialIntensity()
     {
         var low = Live(Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29)));
-        Assert.Equal(74.7, low.Track.Max(state => state.TightMps), 1);
+        Assert.Equal(74.6, low.Track.Max(state => state.TightMps) * SeaRatio, 1);
+    }
+
+    [Fact]
+    public void IntensifiesAWarmCoreNoFasterThanTheFastestOnRecord()
+    {
+        var low = Live(Field(Tropics, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29)));
+        var fastest = low.Track.Zip(low.Track.Skip(1), (from, to) => (to.TightMps - from.TightMps) * SeaRatio / low.StepHours).Max();
+        Assert.InRange(fastest, 0.5, 2);
+    }
+
+    [Fact]
+    public void BuildsNoWarmCoreOnTheEquator()
+    {
+        var low = Live(Field(2.0 / 90, new Even(gradientPer1000Km: 0, celsius: 28, seaShare: 1, seaCelsius: 29)));
+        Assert.Equal(0, low.Track.Max(state => state.TightMps));
     }
 
     [Fact]
@@ -62,10 +78,10 @@ public class LowsTests
     }
 
     [Fact]
-    public void RaisesAHighOnTheSameContrast()
+    public void RaisesAHighOnTheSameContrastOnlyAsFarAsBalanceHolds()
     {
         var high = Live(Field(Midlatitude, new Even(gradientPer1000Km: 12, celsius: 5, seaShare: 1, seaCelsius: 8)), isLow: false);
-        Assert.Equal(76, Deepest(high).BroadPascals / 100, 0);
+        Assert.Equal(8, Deepest(high).BroadPascals / 100, 0);
     }
 
     [Fact]

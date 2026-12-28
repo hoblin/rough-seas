@@ -7,7 +7,7 @@ public class StormSurveyTests
     private static Low Storm(int key) => new()
     {
         Key = (key, 0, 0), IsLow = true, BornHours = 0, StepHours = 3, BroadMetres = 300000, TightMetres = 40000, Peakedness = 1.5,
-        Track = [new LowState(0, 0, 2000, 0), new LowState(0, 0, 2000, 0)]
+        Track = [new LowState(0, 0, 2000, 0, 0), new LowState(0, 0, 2000, 0, 0)]
     };
 
     private static readonly Low Gale = Storm(1);
