@@ -151,6 +151,7 @@ public class BeltsConfig
 {
     public int SamplesAlongLatitude;
     public double RowSearchBlocks;
+    public double HadleyDepthMetres;
     public double TropopauseMetres;
     public double SurfaceShareOfUpperWind;
     public double WeakGradientEdgeDegrees;

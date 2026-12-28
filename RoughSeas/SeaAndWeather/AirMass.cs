@@ -18,7 +18,8 @@ public interface IAirSurface
 public readonly record struct AirSample(double WarmthCelsius, double Humidity);
 
 public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Globe globe, int cellBlocks,
-    Func<double, double, double, (double X, double Z)> wind, Func<double, double, double, double> rising, Func<double, double, double, double> risingHere)
+    Func<double, double, double, (double X, double Z)> wind, Func<double, double> surfaceRatio, Func<double, double, double, double> rising,
+    Func<double, double, double, double> risingHere)
 {
     private const double BoltonPascals = 611.2;
     private const double BoltonSlope = 17.67;
@@ -89,7 +90,8 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
             var (midX, midZ, midHours) = (x - firstX * blocks / 2, z - firstZ * blocks / 2, hours - step / 2);
             var (windX, windZ) = wind(midX, midZ, midHours);
             var under = surface.At(midX, midZ, midHours);
-            var taken = 1 - Math.Exp(-Mixing(under) * Math.Sqrt(windX * windX + windZ * windZ + config.GustMps * config.GustMps) * seconds);
+            var tenMetre = surfaceRatio(under.SeaShare) * Math.Sqrt(windX * windX + windZ * windZ);
+            var taken = 1 - Math.Exp(-Mixing(under) * Math.Sqrt(tenMetre * tenMetre + config.GustMps * config.GustMps) * seconds);
             path.Add((under, taken, rising(midX, midZ, midHours)));
             left *= 1 - taken;
             (x, z, hours) = (x - windX * blocks, z - windZ * blocks, hours - step);

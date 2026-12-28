@@ -64,7 +64,7 @@ public class ZonalClimate
             weights += weight;
         }
         var mean = weighed / weights;
-        var width = Math.Sqrt(5 * Gravity * config.TropopauseMetres * contrast / (3 * Globe.RotationPerSecond * Globe.RotationPerSecond * mean));
+        var width = Math.Sqrt(5 * Gravity * config.HadleyDepthMetres * contrast / (3 * Globe.RotationPerSecond * Globe.RotationPerSecond * mean));
         return Math.Min(90, width / PlanetRadiusMetres * 180 / Math.PI);
     }
 

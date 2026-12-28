@@ -15,13 +15,13 @@ public class ZonalClimateTests
     [Fact]
     public void WidensTheHadleyCellToTheVanillaWorldsContrast()
     {
-        Assert.Equal(22.6, Zonal(latitude => 40 - 60 * Math.Abs(latitude)).HadleyDegrees(north: true, 0), 1);
+        Assert.Equal(28.6, Zonal(latitude => 40 - 60 * Math.Abs(latitude)).HadleyDegrees(north: true, 0), 1);
     }
 
     [Fact]
     public void NarrowsTheHadleyCellWithASmallerContrast()
     {
-        Assert.Equal(13.2, Zonal(latitude => 20 - 20 * Math.Abs(latitude)).HadleyDegrees(north: true, 0), 1);
+        Assert.Equal(16.7, Zonal(latitude => 20 - 20 * Math.Abs(latitude)).HadleyDegrees(north: true, 0), 1);
     }
 
     [Fact]
