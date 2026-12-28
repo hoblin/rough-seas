@@ -114,9 +114,8 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
     /// A region's wind for vanilla's region state: the strongest of five samples, so that readers of the region alone
     /// (wind sound, windmills, clouds) feel a storm's edge anywhere in it.
     /// </summary>
-    public double RegionMps(int regionX, int regionZ)
+    public double RegionMps(int regionX, int regionZ, double now)
     {
-        var now = Now;
         if (regions.TryGetValue((regionX, regionZ), out var cached) && Math.Abs(now - cached.Hours) < sea.Config.Vanilla.RegionRefreshHours) return cached.Mps;
         if (regions.Count > CacheLimit) regions.Clear();
         var mps = SamplesOf(regionX, regionZ, sapi.WorldManager.RegionSize).Max(at => model.Wind(at.X, at.Z, now).Speed);
