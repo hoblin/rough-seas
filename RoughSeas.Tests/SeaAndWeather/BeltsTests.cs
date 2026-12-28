@@ -19,7 +19,7 @@ public class BeltsTests
     [Fact]
     public void BlowsTheTradesFromTheEastInTheTropics()
     {
-        Assert.InRange(Vanilla.Value.SurfaceMps(12, 0), -13, -3);
+        Assert.InRange(Vanilla.Value.SurfaceMps(12, 0), -Fixtures.Config().Lows.Names[0].MinMps, -3);
     }
 
     [Fact]

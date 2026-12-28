@@ -61,7 +61,7 @@ public class Belts(BeltsConfig config, LowsConfig lows, BoundaryLayer layer, Zon
             thermalWinds[row] = Gravity * config.TropopauseMetres * gradient / (coriolis * kelvin);
         }
         var strongest = Array.IndexOf(eddies, eddies.Max());
-        var westerlies = eddies.Select((eddy, row) => eddies[strongest] > 0 ? config.SurfaceShareOfUpperWind / (1 - config.SurfaceShareOfUpperWind) * thermalWinds[row] * eddy / eddies[strongest] : 0).ToArray();
+        var westerlies = eddies.Select((eddy, row) => eddies[strongest] > 0 ? config.SurfaceShareOfUpperWind / (1 - config.SurfaceShareOfUpperWind) * thermalWinds[strongest] * eddy / eddies[strongest] : 0).ToArray();
         var trades = Enumerable.Range(0, Rows).Select(row => Trade(row * RowDegrees, hadley)).ToArray();
         var tradeStrength = Balance(westerlies, trades, AlongIsobars);
         var free = westerlies.Zip(trades, (w, t) => w - tradeStrength * t).ToArray();
