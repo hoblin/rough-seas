@@ -31,7 +31,7 @@ public static class Fixtures
             climate.At(x, z).Celsius + seasons.Air(latitude(z), map.YearRel(Math.Floor(hours / HoursPerDay)), null, map.Static.SeaShareAt(x, z));
         return new(seed, Config(), climate, map, Basins(seed), latitude, HoursPerDay, HoursPerYear, BlockMetres,
             (x, z, _) => climate.At(x, z).Celsius, ClimateFixtures.Config().Seasons.SeawaterFreezingCelsius, Seasonal, ClimateFixtures.MapSize,
-            ClimateFixtures.MapSize / 2.0, ClimateFixtures.PolarEquator, (x, z, hours) => Daytime(climate.At(x, z).Rainfall, hours));
+            ClimateFixtures.MapSize / 2.0, ClimateFixtures.PolarEquator, (x, z, hours) => new DaysHeat(Daytime(climate.At(x, z).Rainfall, hours), Daytime(0, hours)));
     }
 
     /// <summary>Vanilla's daily swing (<c>ModTemperature.updateTemperature</c>): 18 − 13 × rainfall from end to end, coldest at 4:00 and warmest at 16:00.</summary>

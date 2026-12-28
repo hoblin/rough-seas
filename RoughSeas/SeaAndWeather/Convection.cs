@@ -28,6 +28,15 @@ public readonly record struct Food(
     public bool Triggered => Sounding.Deep && Sounding.LclExcessKelvin + TriggerKelvin >= 0;
 }
 
+/// <summary>What the day has given the lowest air over land since the hour its swing passes nought, K.</summary>
+/// <param name="Celsius">The warmth it gave here.</param>
+/// <param name="DryGroundCelsius">The warmth it would give over bone-dry ground, which spends all of the sun's heat on the air.</param>
+public readonly record struct DaysHeat(double Celsius, double DryGroundCelsius)
+{
+    /// <summary>The vapour the ground gave the air with the rest of that heat, kg/kg: what doesn't warm the air evaporates water, c_p ΔT = L Δq.</summary>
+    public double Vapour => Math.Max(0, DryGroundCelsius - Celsius) * Moisture.SpecificHeat / Moisture.LatentHeat;
+}
+
 public class ConvectionConfig
 {
     public SoundingConfig Column = new();
@@ -97,7 +106,7 @@ public class FlashLaw
 /// <summary>Reads the food a place offers: the surface air over its ground or sea against the column of the air above it.</summary>
 public class Convection(ConvectionConfig config, AirConfig air, Column column, Globe globe, Func<double, double, double, AirSample> airAt,
     Func<double, double, double, double> usualCelsius, Func<double, double, double> seaShare, Func<double, double, double, double> waterCelsius,
-    Func<double, double, double, double> daytimeCelsius, Func<double, double, double, double> tropics, Func<double, double, double, double> lift,
+    Func<double, double, double, DaysHeat> daysHeat, Func<double, double, double, double> tropics, Func<double, double, double, double> lift,
     Func<double, double, double, (double X, double Z)> steering, Func<double, double, double, (double X, double Z)> surfaceWind)
 {
     private const double SecondsPerHour = 3600;
@@ -131,21 +140,23 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, G
         var sample = airAt(x, z, hours);
         var columnCelsius = usualCelsius(x, z, hours) + sample.WarmthCelsius;
         var share = seaShare(x, z);
-        var celsius = share * waterCelsius(x, z, hours) + (1 - share) * (columnCelsius + daytimeCelsius(x, z, hours));
-        return (celsius, Math.Min(sample.Humidity, Moisture.Saturation(celsius, air.SurfacePascals)), columnCelsius, sample.Humidity, share);
+        var heat = daysHeat(x, z, hours);
+        var celsius = share * waterCelsius(x, z, hours) + (1 - share) * (columnCelsius + heat.Celsius);
+        var humidity = sample.Humidity + (1 - share) * heat.Vapour;
+        return (celsius, Math.Min(humidity, Moisture.Saturation(celsius, air.SurfacePascals)), columnCelsius, sample.Humidity, share);
     }
 
     /// <summary>
     /// The column's destabilising, K of the cloud's depth an hour (Arakawa and Schubert 1974): the troposphere cooling to
-    /// space, and the moist static energy the surface air has gained over the last hour on its way, against the air above
-    /// it, as heat or as vapour, spread from the boundary layer it warms over the depth of the cloud. Air cooling or drying
-    /// against the air above it takes it away. What rising air condenses falls as the large weather's rain.
+    /// space, and the moist static energy the surface air has gained over the last hour on its way, as heat or as vapour,
+    /// spread from the boundary layer it warms over the depth of the cloud. Air cooling or drying takes it away. What rising
+    /// air condenses falls as the large weather's rain.
     /// </summary>
     private double Rebuilding(double x, double z, double hours, double windX, double windZ, Sounding sounding, double columnCelsius, double humidity)
     {
         var radiative = air.RadiativeCoolingKelvinPerDay / 24;
         var before = Parcel(x - globe.Blocks(windX * SecondsPerHour), z - globe.Blocks(windZ * SecondsPerHour), hours - 1);
-        var gained = sounding.ParcelCelsius - columnCelsius - (before.Celsius - before.ColumnCelsius)
+        var gained = sounding.ParcelCelsius - before.Celsius
                      + Moisture.LatentHeat / Moisture.SpecificHeat * (humidity - before.Humidity);
         var layer = sounding.SurfacePascals - column.Pascals(sounding.SurfacePascals, columnCelsius, air.BoundaryLayerMetres);
         return radiative + gained * layer / (sounding.LclPascals - sounding.ElPascals);

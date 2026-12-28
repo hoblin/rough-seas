@@ -4,28 +4,38 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class UpglideTests
 {
-    private const int StepBlocks = 500;
+    /// <summary>A country a kelvin colder every 100 km to the east.</summary>
+    private sealed class ColderEast : ISurroundings
+    {
+        public Around At(double x, double z, double hours) => new(-1e-5, 0, 10, 1, 10);
 
-    private static double CelsiusFallingEast(double x, double z, double hours) => 10 - Fixtures.BlockMetres * x / 100000;
+        public void Forget() { }
+    }
 
-    private static Upglide Glide(double eastMps, double heating = 0) =>
-        new(new Globe(_ => 0.5, Fixtures.BlockMetres), 0.01, heating, (_, _, _) => (eastMps, 0), CelsiusFallingEast, StepBlocks);
+    private static double Glide(double passingEastMps, double heating = 0, double tropics = 0) =>
+        new Upglide(0.01, heating, (_, _, _) => (passingEastMps, 0), new ColderEast(), (_, _) => tropics).MetresPerSecond(0, 0, 0);
 
     [Fact]
-    public void LiftsAirBlownTowardColderAir()
+    public void LiftsAirAPassingLowBlowsTowardColderAir()
     {
-        Assert.Equal(0.0346, Glide(eastMps: 10).MetresPerSecond(0, 0, 0), 4);
+        Assert.Equal(0.0346, Glide(passingEastMps: 10), 4);
     }
 
     [Fact]
-    public void SinksStillAirAsItCoolsToSpace()
+    public void SinksAirAPassingLowBlowsTowardWarmerAir()
     {
-        Assert.Equal(-0.0060, Glide(eastMps: 0, heating: -1.5 / 86400).MetresPerSecond(0, 0, 0), 4);
+        Assert.Equal(-0.0346, Glide(passingEastMps: -10), 4);
     }
 
     [Fact]
-    public void SinksAirBlownTowardWarmerAir()
+    public void SinksTheAirAsItCoolsToSpaceWhereNoLowPasses()
     {
-        Assert.Equal(-0.0346, Glide(eastMps: -10).MetresPerSecond(0, 0, 0), 4);
+        Assert.Equal(-0.0060, Glide(passingEastMps: 0, heating: -1.5 / 86400), 4);
+    }
+
+    [Fact]
+    public void LiftsNothingAlongTheTropicsEvenAir()
+    {
+        Assert.Equal(0, Glide(passingEastMps: 10, tropics: 1), 4);
     }
 }

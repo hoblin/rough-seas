@@ -162,18 +162,28 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
             sapi.WorldManager.MapSizeX,
             sapi.WorldManager.MapSizeZ / 2.0,
             polarEquator,
-            (x, z, hours) => ClimateCelsius(sapi, worldClimate, x, z, hours / calendar.HoursPerDay) - SeasonalCelsius(sapi, worldClimate, x, z, hours));
+            (x, z, hours) => TodaysHeat(sapi, worldClimate, x, z, hours));
         return new SeaModel(this, sapi, weather, new WaterBody(sapi, basins, Config.Waves, blockMetres, () => Clock.Hours));
     }
 
     /// <summary>The game's temperature of a day without the swing of the day: at the hour vanilla's daily swing passes nought.</summary>
     private static double SeasonalCelsius(ICoreServerAPI sapi, WorldClimate climate, double x, double z, double hours) =>
-        ClimateCelsius(sapi, climate, x, z, Math.Floor(hours / sapi.World.Calendar.HoursPerDay) + DiurnalMeanHour / 24);
+        ClimateCelsius(sapi, climate.At(x, z), x, z, Math.Floor(hours / sapi.World.Calendar.HoursPerDay) + DiurnalMeanHour / 24);
+
+    /// <summary>The game's swing of the day here and over ground without rain, whose days swing the widest.</summary>
+    private static DaysHeat TodaysHeat(ICoreServerAPI sapi, WorldClimate climate, double x, double z, double hours)
+    {
+        var here = climate.At(x, z);
+        var days = hours / sapi.World.Calendar.HoursPerDay;
+        var mean = Math.Floor(days) + DiurnalMeanHour / 24;
+        double Since((double Celsius, double Rainfall) ground) => ClimateCelsius(sapi, ground, x, z, days) - ClimateCelsius(sapi, ground, x, z, mean);
+        return new DaysHeat(Since(here), Since((here.Celsius, 0)));
+    }
 
     /// <summary>The game's own temperature at a place and moment, through its climate chain, without the wind's part.</summary>
-    private static double ClimateCelsius(ICoreServerAPI sapi, WorldClimate climate, double x, double z, double days)
+    private static double ClimateCelsius(ICoreServerAPI sapi, (double Celsius, double Rainfall) ground, double x, double z, double days)
     {
-        var (celsius, rainfall) = climate.At(x, z);
+        var (celsius, rainfall) = ground;
         var condition = new ClimateCondition { WorldGenTemperature = (float)celsius, Temperature = (float)celsius, Rainfall = (float)rainfall, WorldgenRainfall = (float)rainfall };
         return VanillaAirTemperature.ClimateAlone(() =>
         {

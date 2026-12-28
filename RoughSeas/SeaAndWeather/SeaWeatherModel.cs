@@ -29,7 +29,7 @@ public class SeaWeatherModel
     public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, ClimateMap climateMap, OceanBasins basins, Func<double, double> latitude,
         double hoursPerDay, double hoursPerYear, double blockMetres, Func<double, double, double, double> waterCelsius, double freezingCelsius,
         Func<double, double, double, double> seasonalCelsius, double mapSizeX, double centreZ, double polarEquatorBlocks,
-        Func<double, double, double, double> daytimeCelsius)
+        Func<double, double, double, DaysHeat> daysHeat)
     {
         this.waterCelsius = waterCelsius;
         this.config = config;
@@ -67,18 +67,22 @@ public class SeaWeatherModel
         });
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
-        Upglide = new Upglide(Globe, config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Pressure.Free,
-            (x, z, hours) => surroundings.At(x, z, hours).Celsius, config.Air.CoarseNodeBlocks);
+        Upglide = new Upglide(config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Lows.FreeWind, surroundings,
+            (z, hours) => Belts.Tropics(Globe.Degrees(z), hours));
         Air = new AirMass(config.Air, coarseSurface, surface, Globe, climateMap.Static.CellBlocks,
             (x, z, hours) => { var wind = coarse.At(x, z, hours); return (wind[0], wind[1]); }, config.Lows.Surface.Ratio,
             (x, z, hours) => coarse.At(x, z, hours)[2], RisingHere);
-        var daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) => [daytimeCelsius(x, z, hours)]);
+        var daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) =>
+        {
+            var heat = daysHeat(x, z, hours);
+            return [heat.Celsius, heat.DryGroundCelsius];
+        });
         Convection = new Convection(config.Convection, config.Air, new Column(config.Convection.Column), Globe,
             airAt: Air.At,
             usualCelsius: surface.UsualCelsius,
             seaShare: SeaShareAt,
             waterCelsius: (x, z, hours) => Current(x, z, hours).WaterCelsius,
-            daytimeCelsius: (x, z, hours) => daytime.At(x, z, hours)[0],
+            daysHeat: (x, z, hours) => { var heat = daytime.At(x, z, hours); return new DaysHeat(heat[0], heat[1]); },
             tropics: (_, z, hours) => Belts.Tropics(Globe.Degrees(z), hours),
             lift: RisingHere,
             steering: CellSteering,

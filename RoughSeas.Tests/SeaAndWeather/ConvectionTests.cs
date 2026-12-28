@@ -41,4 +41,21 @@ public class ConvectionTests
 
         Assert.Equal(0.2986, moistening - flat, 3);
     }
+
+    [Fact]
+    public void RebuildsFuelInColdAirTheSeaWarmsAsItCrossesTowardWarmerWater()
+    {
+        var evenSea = new ConvectionPlace(ColumnCelsius: 2, Humidity: 0.004, SeaShare: 1, WaterCelsius: 10);
+        var warmingSea = evenSea with { WarmingPerBlock = 0.01 };
+
+        Assert.True(warmingSea.Convection().At(0, 0, 0).RebuildKelvinPerHour > evenSea.Convection().At(0, 0, 0).RebuildKelvinPerHour);
+    }
+
+    [Fact]
+    public void MoistensTheDaysAirOverWetGroundWithTheHeatThatDoesNotWarmIt()
+    {
+        var wet = MuggyAfternoon with { Humidity = 0.010, EvaporatingKelvin = 5 };
+
+        Assert.Equal(0.0120, wet.Convection().At(0, 0, 0).Humidity, 4);
+    }
 }
