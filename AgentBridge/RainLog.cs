@@ -26,6 +26,7 @@ public class RainLog(ICoreClientAPI capi, ILogger logger)
         if (rain > 0 == startedHours.HasValue) return;
         if (rain > 0) logger.Debug("[rain] started at hour {0:F2}, {1}", hours, capi.World.Calendar.PrettyDate());
         else logger.Debug("[rain] stopped at hour {0:F2}, {1}, after {2:F2} h, {3:F2} at its heaviest", hours, capi.World.Calendar.PrettyDate(), hours - startedHours, heaviest);
-        (startedHours, heaviest) = rain > 0 ? (hours, rain) : (null, 0);
+        startedHours = rain > 0 ? hours : null;
+        heaviest = rain;
     }
 }
