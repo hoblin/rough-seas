@@ -26,7 +26,7 @@ public class GroundTests
     private static double Evaporated(Sunshine sun, double celsius = SummerCelsius, double wetness = 1, double seaShare = 0) =>
         AfterAnHourOver(Ground(sun), celsius, wetness, seaShare).Humidity;
 
-    private static AirState AirWarmedBy(double dayKelvin) => new(SummerCelsius, dayKelvin, Humidity: 0, SummerCelsius, AloftKelvin: 0, LiftedMetres: 0, RainedKgPerKg: 0, SummerCelsius);
+    private static AirState AirWarmedBy(double dayKelvin) => new(SummerCelsius, dayKelvin, Humidity: 0, SummerCelsius, AloftKelvin: 0, LiftedMetres: 0, RainedKgPerKg: 0, SummerCelsius, HumidityAbove: 0);
 
     [Fact]
     public void EvaporatesMoreTheWetterItIsAndNothingWhenDry()

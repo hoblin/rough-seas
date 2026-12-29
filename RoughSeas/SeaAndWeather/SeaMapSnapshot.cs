@@ -39,7 +39,7 @@ public class SeaMapSnapshot
     [
         cell => cell.X, cell => cell.Z, cell => cell.StartHours, cell => cell.VelocityX, cell => cell.VelocityZ, cell => cell.RadiusMetres,
         cell => cell.FuelMetres, cell => cell.RainHours, cell => cell.CutHours, cell => cell.EndHours, cell => cell.PeakMmPerHour,
-        cell => cell.GustConstant, cell => cell.ColdKelvin, cell => cell.StrikesPerMinute, cell => cell.TopMetres, cell => cell.CloudKgPerSquareMetre
+        cell => cell.GustConstant, cell => cell.ColdKelvin, cell => cell.StrikesPerMinute, cell => cell.TopMetres, cell => cell.CloudKgPerSquareMetre, cell => cell.BaseMetres, cell => cell.TopHours
     ];
 
     private static readonly Func<LightRain, double>[] LightFields =
@@ -109,7 +109,7 @@ public class SeaMapSnapshot
 
     public StormsNear Storms() => new(
         (StormCellValues ?? []).Chunk(CellFields.Length).Select(v => new ConvectiveCell(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12],
-            v[13], v[14], v[15])).ToArray(),
+            v[13], v[14], v[15], v[16], v[17])).ToArray(),
         (LightRainValues ?? []).Chunk(LightFields.Length).Select(v => new LightRain(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])).ToArray());
 
     public WaveGeneration[] Generations() =>

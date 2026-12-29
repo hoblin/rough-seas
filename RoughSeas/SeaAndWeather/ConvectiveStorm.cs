@@ -18,7 +18,7 @@ public class MergingLaw
 /// </summary>
 /// <param name="CloudKgPerSquareMetre">The water the cloud it falls from holds over a square metre.</param>
 public sealed record LightRain(double X, double Z, double VelocityX, double VelocityZ, double WidestRadiusMetres, double StartHours, double EndHours, double MmPerHour,
-    double CloudKgPerSquareMetre = 0)
+    double CloudKgPerSquareMetre)
 {
     /// <summary>The share of its widest ground it covers over its life.</summary>
     private const double MeanShare = 0.5;

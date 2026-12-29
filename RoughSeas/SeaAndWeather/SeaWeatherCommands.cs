@@ -377,9 +377,9 @@ public static class SeaWeatherCommands
         var weather = sea.Model.Weather;
         var all = Enumerable.Range(0, (int)(hours / stepHours)).Select(i => weather.CloudsAt(pos.X, pos.Z, fromHours + i * stepHours)).ToArray();
         string Shares(System.Func<CloudCover, double> of) =>
-            $"mean {all.Average(of):0.00}, clear {all.Count(c => of(c) < clear) / (double)all.Length:P0}, overcast {all.Count(c => of(c) > overcast) / (double)all.Length:P0}";
+            $"mean {all.Average(of):0.00}, clear {all.Count(c => of(c) < clear) / (double)all.Length:P0}, broken {all.Count(c => of(c) is >= clear and <= overcast) / (double)all.Length:P0}, overcast {all.Count(c => of(c) > overcast) / (double)all.Length:P0}";
         var optics = sea.Config.Sky.Optics;
-        return $"{all.Length} hours every {stepHours} h\nall: {Shares(c => c.Cover)}\nlayer: {Shares(c => c.LayerCover)}, in-cloud τ median {Median(all.Where(c => c.LayerCover > clear).Select(c => c.LayerOpticalDepth)):0.0}\n"
+        return $"{all.Length} samples every {stepHours} h\nall: {Shares(c => c.Cover)}\nlayer: {Shares(c => c.LayerCover)}, in-cloud τ median {Median(all.Where(c => c.LayerCover > clear).Select(c => c.LayerOpticalDepth)):0.0}\n"
             + $"cumulus: {Shares(c => c.CumulusCover)}\nlight through: mean {all.Average(c => c.Transmits(optics)):0.00}";
     }
 

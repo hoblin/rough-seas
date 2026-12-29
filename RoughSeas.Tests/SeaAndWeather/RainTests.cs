@@ -10,7 +10,7 @@ public class RainTests
 
     private static double MmPerHour(double vapourGramsPerKg, double liftedMetres = 0, double risingMps = LiftMps, double dayKelvin = 0) =>
         new Rain(Fixtures.Config().Air, ConvectionPlace.Overhead).MmPerHour(
-            new AirState(Celsius, dayKelvin, vapourGramsPerKg / ConvectionPlace.Grams, AboveCelsius: Celsius, AloftKelvin: 0, liftedMetres, RainedKgPerKg: 0, UsualCelsius: Celsius),
+            new AirState(Celsius, dayKelvin, vapourGramsPerKg / ConvectionPlace.Grams, AboveCelsius: Celsius, AloftKelvin: 0, liftedMetres, RainedKgPerKg: 0, UsualCelsius: Celsius, HumidityAbove: 0),
             risingMps);
 
     [Fact]

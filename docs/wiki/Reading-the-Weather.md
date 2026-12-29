@@ -27,12 +27,11 @@ The weather a player meets is whatever the last hand to touch it left. Where we 
 - **Event handlers.** Our `OnGetWindSpeed` and `OnGetClimate` handlers run after vanilla's and before those of vanilla's Devastation: our ModSystem's `ExecuteOrder` is 1. Handlers run in the order they are registered. We register the wind's in `Start` and the climate's in `StartServerSide` and `StartClientSide`; so a handler of yours adjusts our answer when it is registered in the same phase or a later one, from a ModSystem with a higher `ExecuteOrder`. An `OnGetClimate` handler registered in `Start` runs before ours, and we overwrite its rain.
 - **Harmony.** A postfix of ours that sets a value runs first (`Priority.High`), so a postfix of yours at the default priority adjusts our value instead of being overwritten by it. These set the rain and the clouds:
   - `WeatherSystemBase.GetPrecipitation`, both overloads;
-  - `WeatherDataReaderBase.LoadLerp`, the rain where no climate is loaded;
   - on a client, `WeatherDataReaderBase`'s `pgetBlendedCloudThicknessAt`, `pgetBlendedCloudOpaqueness`, `pgetBlendedCloudBrightness`, `pgetBlendedThinCloudModeness` and `pgetBlendedUndulatingCloudModeness`: each cloud tile vanilla draws, from our sky ([The look of the sea](The-Look-of-the-Sea));
   - on a client, `WeatherDataReaderBase.updateAdjacentAndBlendWeatherData`: the scene's and the fog's brightness under our cloud, and the fog's density from our fog and rain, in the weather's ambient at the player;
   - on a client, `CloudRenderer.CloudTick` and `CloudRendererMap.CloudTick`, which hold vanilla's own drift of the clouds at nothing: ours drift with the wind in our sky, the same for every player.
 
-  Our sky stands only where our sea map reaches and while no `/weather setprecip` overrides the weather. A weather pattern's clouds and fog, vanilla's or another mod's, show only beyond our map.
+  Our sky stands out to where a player's clouds are drawn, and while no `/weather setprecip` overrides the weather. A weather pattern's clouds and fog, vanilla's or another mod's, no longer show there.
 
   A postfix of ours on `ModTemperature.updateTemperature`, at the default priority, adds the difference between our season and vanilla's to the temperature it worked out. A postfix of yours that adds to the temperature there adds to ours, whichever runs first; one that sets it runs after both of ours at a priority below `Priority.Low`.
 

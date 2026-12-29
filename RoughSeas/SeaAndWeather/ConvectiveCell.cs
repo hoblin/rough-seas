@@ -15,6 +15,8 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="ColdKelvin">How much colder than the surface air its outflow reaches the ground.</param>
 /// <param name="StrikesPerMinute">The flashes that strike the ground a minute while it is mature.</param>
 /// <param name="CloudKgPerSquareMetre">The water its cloud holds over a square metre: an adiabatic tower's, half what its rising air condenses from its base to its top.</param>
+/// <param name="BaseMetres">Its cloud's base, where its rising air condenses.</param>
+/// <param name="TopHours">When its rising air reaches its top.</param>
 public sealed record ConvectiveCell(
     double X,
     double Z,
@@ -31,7 +33,9 @@ public sealed record ConvectiveCell(
     double ColdKelvin,
     double StrikesPerMinute,
     double TopMetres,
-    double CloudKgPerSquareMetre = 0)
+    double CloudKgPerSquareMetre,
+    double BaseMetres,
+    double TopHours)
 {
     private const double SecondsPerHour = 3600;
     private const double MinutesPerHour = 60;
@@ -49,14 +53,21 @@ public sealed record ConvectiveCell(
     public ConvectiveCell BornAt(double x, double z, double hours)
     {
         var later = hours - StartHours;
-        return this with { X = x, Z = z, StartHours = hours, RainHours = RainHours + later, CutHours = CutHours + later, EndHours = EndHours + later };
+        return this with { X = x, Z = z, StartHours = hours, TopHours = TopHours + later, RainHours = RainHours + later, CutHours = CutHours + later, EndHours = EndHours + later };
     }
 
     public bool IsAlive(double hours) => hours >= StartHours && hours < EndHours;
 
-    /// <summary>How tall its cloud stands: its top rising evenly from the ground at its birth to its top as its rain begins.</summary>
-    public double TowerMetres(double hours) =>
-        IsAlive(hours) ? TopMetres * Math.Clamp((hours - StartHours) / Math.Max(RainHours - StartHours, double.Epsilon), 0, 1) : 0;
+    /// <summary>
+    /// How high its cloud's top stands: rising from its base at its birth to its top, as its air does, which speeds up as
+    /// the root of its height, so that the height it has climbed grows as the square of the time.
+    /// </summary>
+    public double TowerMetres(double hours)
+    {
+        if (!IsAlive(hours)) return 0;
+        var risen = Math.Clamp((hours - StartHours) / Math.Max(TopHours - StartHours, double.Epsilon), 0, 1);
+        return BaseMetres + (TopMetres - BaseMetres) * risen * risen;
+    }
 
     /// <summary>How hard it rains and strikes at a distance from its middle, against under it: a Gaussian over its own radius.</summary>
     public double Footprint(double metres) => Math.Exp(-metres * metres / (RadiusMetres * RadiusMetres));
@@ -126,7 +137,9 @@ public sealed record ConvectiveCell(
             GustConstant = Math.Cbrt(Cube(GustConstant) + Cube(other.GustConstant)),
             ColdKelvin = Math.Max(ColdKelvin, other.ColdKelvin),
             TopMetres = Math.Max(TopMetres, other.TopMetres),
-            CloudKgPerSquareMetre = Math.Max(CloudKgPerSquareMetre, other.CloudKgPerSquareMetre)
+            CloudKgPerSquareMetre = Math.Max(CloudKgPerSquareMetre, other.CloudKgPerSquareMetre),
+            BaseMetres = Math.Min(BaseMetres, other.BaseMetres),
+            TopHours = Math.Min(TopHours, other.TopHours)
         };
         return one with { PeakMmPerHour = (Water + other.Water) / (one.RainArea * one.RainsFully), StrikesPerMinute = strikes / ((one.CutHours - one.RainHours) * MinutesPerHour) };
     }

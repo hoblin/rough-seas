@@ -87,7 +87,8 @@ public class SeaWeatherModel
             return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]);
         }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column);
         Clouds = new Clouds(config.Sky, config.Air, column);
-        clouds = new Lattice(climateMap.Static.CellBlocks / CloudNodesAnAirCell, CloudSlotHours, true, (x, z, hours) =>
+        CloudNodeBlocks = climateMap.Static.CellBlocks / CloudNodesAnAirCell;
+        clouds = new Lattice(CloudNodeBlocks, CloudSlotHours, true, (x, z, hours) =>
         {
             var cover = CloudsHere(x, z, hours);
             return [cover.LayerCover, cover.LayerOpticalDepth, cover.CumulusCover, cover.CumulusOpticalDepth, cover.CumulusMetres];
@@ -123,6 +124,9 @@ public class SeaWeatherModel
 
     public Clouds Clouds { get; }
 
+    /// <summary>How far apart the large weather's cloud is worked out.</summary>
+    public int CloudNodeBlocks { get; }
+
     /// <summary>The air is lived on cells of the static map and blended between them, so its cloud is worked out four times as finely and an hour at a time, and blended likewise.</summary>
     private const int CloudNodesAnAirCell = 4;
     private const double CloudSlotHours = 1;
@@ -136,9 +140,7 @@ public class SeaWeatherModel
 
     private CloudCover CloudsHere(double x, double z, double hours)
     {
-        var food = Convection.At(x, z, hours);
-        var shallow = food.Triggered && food.Sounding.LclPascals - food.Sounding.ElPascals <= config.Convection.DeepPascals;
-        return Clouds.Of(Air.At(x, z, hours), shallow ? food.Sounding : null);
+        return Clouds.Of(Air.At(x, z, hours), Convection.ShallowCumulus(x, z, hours));
     }
 
     public WorldClimate Climate => climate;

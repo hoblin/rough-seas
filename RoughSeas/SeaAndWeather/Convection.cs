@@ -27,6 +27,9 @@ public readonly record struct Food(Sounding Sounding, double AirCelsius, double 
     /// where it is buoyant. Without thermals it lies among air as warm as itself, and only the lift can raise it.
     /// </summary>
     public bool Triggered => Sounding.Deep && (Stirring ? Sounding.LclExcessKelvin + TriggerKelvin >= 0 : Math.Min(0, Sounding.LclExcessKelvin) + TriggerKelvin > 0);
+
+    /// <summary>Whether what rises is shallow convection, a field of small cumulus rather than a storm: set off, but its cloud no deeper than deep convection's least.</summary>
+    public bool Shallow(double deepPascals) => Triggered && Sounding.LclPascals - Sounding.ElPascals <= deepPascals;
 }
 
 public class ConvectionConfig
@@ -116,6 +119,9 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
     /// <summary>The air at a place lifted through the column over it.</summary>
     public Sounding Sounding(double x, double z, double hours) => Lifted(airAt(x, z, hours), z, hours);
 
+    /// <summary>The sounding of the shallow cumulus thermals raise here, if they do.</summary>
+    public Sounding? ShallowCumulus(double x, double z, double hours) => At(x, z, hours) is var food && food.Shallow(config.DeepPascals) ? food.Sounding : null;
+
     public Food At(double x, double z, double hours)
     {
         var here = airAt(x, z, hours);
@@ -145,13 +151,12 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         var sounding = Lifted(here, z, hours);
         var food = new Food(sounding, here.WarmCelsius, here.AboveCelsius, here.Humidity, share, up, config.Trigger.Kelvin(up, sounding.LclMetres),
             Stirs(here, x, z, hours, share, water));
-        if (!food.Triggered || sounding.LclPascals - sounding.ElPascals <= config.DeepPascals) return food;
+        if (!food.Triggered || food.Shallow(config.DeepPascals)) return food;
         var cloud = sounding.LclPascals - sounding.ElPascals;
         var layer = sounding.SurfacePascals - column.Pascals(sounding.SurfacePascals, here.AboveCelsius, air.BoundaryLayerMetres);
-        var condensed = Math.Max(0, here.Humidity - Moisture.Saturation(sounding.TopCelsius, sounding.ElPascals));
+        var condensed = sounding.Condensed(here.Humidity);
         var stabilises = Moisture.LatentHeat * config.PrecipitationEfficiency * condensed * layer / (Moisture.SpecificHeat * cloud);
-        var baseCelsius = sounding.ParcelCelsius - Moisture.DryLapse * sounding.LclMetres;
-        var cloudKelvin = Moisture.Kelvin + (baseCelsius + sounding.TopCelsius) / 2;
+        var cloudKelvin = Moisture.Kelvin + (sounding.BaseCelsius + sounding.TopCelsius) / 2;
         var warmerThanColumn = sounding.Cape * cloudKelvin / (Moisture.Gravity * (sounding.ElMetres - sounding.LclMetres));
         var spentInAStretch = 1 - Math.Exp(-air.StepHours / config.AdjustmentHours);
         var wanted = warmerThanColumn / stabilises * spentInAStretch;

@@ -18,6 +18,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     : ISeaSource
 {
     private readonly ConcurrentDictionary<(int X, int Z), Region> regions = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z), (SeaSample[] Nodes, int Side, double ReceivedSeconds)> farSky = new(Environment.ProcessorCount, 0);
     private readonly BeaufortScale beaufort = new(config.Beaufort);
 
     public SeaSample Sample(double x, double z) =>
@@ -32,6 +33,9 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
 
     /// <summary>How many metres of the weather a block stands for.</summary>
     public double BlockMetres => blockMetres();
+
+    /// <summary>The large weather's wind and cloud there, the steady wind clouds drift with: from the snapshots, and beyond them from the far sky.</summary>
+    public SeaSample SkySample(double x, double z) => Covers(x, z) ? Large(x, z) : FarSky(x, z);
 
     public (double X, double Z) LargeWind(double x, double z)
     {
@@ -101,6 +105,49 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     public WaveGeneration Generation(double x, double z, long slot) => Fresh(RegionOf(x, z))?.Generation(slot) ?? default;
 
     public bool Covers(double x, double z) => Fresh(RegionOf(x, z)) != null;
+
+    /// <summary>Whether the sky over a place is known: by a snapshot, or by the far sky beyond them.</summary>
+    public bool CoversSky(double x, double z) => Covers(x, z) || FarRegion(RegionOf(x, z)) != null;
+
+    /// <summary>Takes the far sky of a region no snapshot reaches.</summary>
+    public void Receive(SkyField field)
+    {
+        if (field.Version != SkyField.CurrentVersion) return;
+        farSky[(field.RegionX, field.RegionZ)] = (field.Samples(), field.NodesPerSide, unpausedSeconds());
+    }
+
+    /// <summary>The far sky's wind and cloud, blended between its nodes, where no snapshot reaches.</summary>
+    private SeaSample FarSky(double x, double z)
+    {
+        if (FarRegion(RegionOf(x, z)) is not { } here) return default;
+        var nodeBlocks = (double)regionSize() / here.Side;
+        var (nodeX, nodeZ) = (x / nodeBlocks - 0.5, z / nodeBlocks - 0.5);
+        var (westX, northZ) = ((int)Math.Floor(nodeX), (int)Math.Floor(nodeZ));
+        var (tx, tz) = (nodeX - westX, nodeZ - northZ);
+        var (weight, windX, windZ, clouds) = (0.0, 0.0, 0.0, default(CloudCover));
+        for (var dx = 0; dx <= 1; dx++)
+        for (var dz = 0; dz <= 1; dz++)
+        {
+            var (atX, atZ) = (westX + dx, northZ + dz);
+            var region = ((int)Math.Floor((double)atX / here.Side), (int)Math.Floor((double)atZ / here.Side));
+            if (FarRegion(region) is not { } node || node.Side != here.Side) continue;
+            var sample = node.Nodes[(atZ - region.Item2 * here.Side) * here.Side + atX - region.Item1 * here.Side];
+            var w = (dx == 0 ? 1 - tx : tx) * (dz == 0 ? 1 - tz : tz);
+            (weight, windX, windZ, clouds) = (weight + w, windX + w * sample.WindX, windZ + w * sample.WindZ, clouds + w * sample.Clouds);
+        }
+        return weight <= 0 ? default : new SeaSample(windX / weight, windZ / weight, 0, 0, 0, 0, 0, 0, 0, Clouds: 1 / weight * clouds);
+    }
+
+    private (SeaSample[] Nodes, int Side, double ReceivedSeconds)? FarRegion((int X, int Z) key)
+    {
+        if (!farSky.TryGetValue(key, out var held)) return null;
+        if (unpausedSeconds() - held.ReceivedSeconds <= config.Sky.FarSkySeconds * FarSkyMissed) return held;
+        farSky.TryRemove(key, out _);
+        return null;
+    }
+
+    /// <summary>How many sendings of the far sky may be missed before what is held of it goes stale.</summary>
+    private const double FarSkyMissed = 3;
 
     public bool CoversRegion(int regionX, int regionZ) => Fresh((regionX, regionZ)) != null;
 

@@ -39,9 +39,6 @@ public static class VanillaWeatherPatches
                 [typeof(double), typeof(double), typeof(double), typeof(double)]), nameof(Precipitation));
             Setting(AccessTools.Method(typeof(WeatherSystemBase), nameof(WeatherSystemBase.GetPrecipitation),
                 [typeof(BlockPos), typeof(double), typeof(ClimateCondition)]), nameof(PrecipitationAt));
-            var loadLerp = AccessTools.Method(typeof(WeatherDataReaderBase), nameof(WeatherDataReaderBase.LoadLerp),
-                [typeof(Vec3d), typeof(bool), typeof(float), typeof(float), typeof(float)]);
-            Setting(loadLerp, nameof(UnloadedRainCloudness));
             WindAsStrength(AccessTools.Method(typeof(DefaultShaderUniforms), nameof(DefaultShaderUniforms.Update)), nameof(SurfaceWindStrength), nameof(SurfaceWindRestore));
         }
     }
@@ -105,23 +102,6 @@ public static class VanillaWeatherPatches
     {
         if (weather.OverridePrecipitation != null || On(weather.api.Side)?.Source.RainCloudness(x, z, totalDays) is not { } cloudness) return;
         result = Math.Max(0, cloudness - 0.5f);
-    }
-
-    [ReliesOn("Vintagestory.GameContent.WeatherDataReaderBase", "LoadLerp", "with useArgValues copies its arguments into lerpRainOverlay and lerpRainCloudOverlay")]
-    [ReliesOn("Vintagestory.GameContent.CloudRenderer", "UpdateCloudTilesOffThread", "recomputes a tile's rain one pass in 11 and otherwise passes the cached values")]
-    private static void UnloadedRainCloudness(Vec3d pos, bool useArgValues, float lerpRainCloudOverlay, float lerpRainOverlay,
-        WeatherDataReaderBase __instance, WeatherSystemBase ___ws, IMapRegion ___hereMapRegion)
-    {
-        var sea = On(___ws.api.Side);
-        if (sea == null || ___hereMapRegion?.ClimateMap != null || ___ws.OverridePrecipitation != null) return;
-        if (useArgValues)
-        {
-            (__instance.lerpRainCloudOverlay, __instance.lerpRainOverlay) = (lerpRainCloudOverlay, lerpRainOverlay);
-            return;
-        }
-        if (sea.Source.RainCloudness(pos.X, pos.Z, sea.Clock.Hours / ___ws.api.World.Calendar.HoursPerDay) is not { } cloudness) return;
-        __instance.lerpRainCloudOverlay = GameMath.Clamp(cloudness, 0, 1);
-        __instance.lerpRainOverlay = GameMath.Clamp(cloudness - 0.5f, 0, 1);
     }
 
     [ReliesOn("Vintagestory.API.Client.DefaultShaderUniforms", "Update", "reads CurrentSurfaceWindSpeedClient.X alone as the wind's strength")]

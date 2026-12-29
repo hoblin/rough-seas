@@ -21,7 +21,7 @@ public class Sky(AirConfig config, Column column, Func<double, double, double> t
         air.MixUp((air.Humidity - Overhead()) * Share(config.EntrainmentMps));
         air.SpreadUnder(Share(-step.ConvergeMps), Overhead() * Share(-step.ConvergeMps));
         air.Gather(air.Humidity * Share(step.ConvergeMps) * (1 - AirState.Of(air).CloudShare(config)));
-        air.SinkAbove(1 - Math.Exp(Math.Min(0, step.GlideMps) * seconds / vapour.DepthMetres));
+        air.SinkAbove(1 - Math.Exp(Math.Min(0, step.GlideMps) * seconds / vapour.DepthMetres(air.HumidityAbove)));
         air.MoveAbove(-lift * step.Seconds * column.SinkingWarmsKelvinPerMetre(air.WarmCelsius, config.SurfacePascals, lift > 0 ? AirState.Of(air).CloudShare(config) : 0));
         var inTropics = tropics(step.Z, step.Hours);
         air.Radiate(column.KelvinOf(config.ColumnCoolingWatts * step.Seconds, config.SurfacePascals, air.AboveCelsius, inTropics), inTropics * column.MixedKelvin);

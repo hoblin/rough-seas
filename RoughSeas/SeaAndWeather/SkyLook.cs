@@ -1,4 +1,5 @@
 using System;
+using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
 
@@ -19,6 +20,7 @@ public readonly record struct TileLook(double Thickness, double Opacity, double 
 /// </summary>
 public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseMetres)
 {
+    /// <summary>Vanilla's cloud tile, 50 blocks a side (CloudRendererBase.CloudTileSize).</summary>
     public const int TileBlocks = 50;
     private const double SecondsPerHour = 3600;
     private const double MetresPerKm = 1000;
@@ -31,13 +33,13 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     /// <summary>How the tile whose middle stands here is drawn: one tile shows one cloud, so a storm's tower stands in every tile its cell reaches into.</summary>
     public TileLook TileAt(double x, double z)
     {
-        var sample = map.Sample(x, z);
+        var sample = map.SkySample(x, z);
         var storms = map.StormCloudAt(x, z, TileBlocks / 2.0);
         if (storms.TowerMetres > 0) return Heap(storms.TowerMetres, Optics.OpticalDepth(storms.TowerKgPerSquareMetre, false));
         if (storms.SheetKgPerSquareMetre > 0) return Sheet(Optics.OpticalDepth(storms.SheetKgPerSquareMetre, false));
         var clouds = sample.Clouds;
-        if (Drawn(x, z, sample, clouds.CumulusCover, config.CumulusLifeHours, 1, 0)) return Heap(clouds.CumulusMetres, clouds.CumulusOpticalDepth);
-        if (Drawn(x, z, sample, clouds.LayerCover, config.LayerLifeHours, config.LayerPatchTiles, 1)) return Sheet(clouds.LayerOpticalDepth);
+        if (Drawn(x, z, sample, clouds.CumulusCover, config.CumulusLifeHours, 1, Field.Cumulus)) return Heap(clouds.CumulusMetres, clouds.CumulusOpticalDepth);
+        if (Drawn(x, z, sample, clouds.LayerCover, config.LayerLifeHours, config.LayerPatchTiles, Field.Layer)) return Sheet(clouds.LayerOpticalDepth);
         return TileLook.Clear;
     }
 
@@ -45,7 +47,7 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     public double LightThrough(double x, double z)
     {
         var storms = map.StormCloudAt(x, z);
-        var through = map.Sample(x, z).Clouds.Transmits(Optics);
+        var through = map.SkySample(x, z).Clouds.Transmits(Optics);
         if (storms.TowerMetres > 0) through *= Optics.Transmits(Optics.OpticalDepth(storms.TowerKgPerSquareMetre, false));
         else if (storms.SheetKgPerSquareMetre > 0) through *= Optics.Transmits(Optics.OpticalDepth(storms.SheetKgPerSquareMetre, false));
         return through;
@@ -55,8 +57,8 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     public double Shown(double share) => Optics.Shown(share);
 
     /// <summary>
-    /// How much a metre of the air at a place dims what lies behind it: the fog of air cooled at the ground to its water,
-    /// and the rain.
+    /// How much a metre of the air at a place dims what lies behind it: the fog of the lowest air cooled at the ground, to the
+    /// water at sea and to its own temperature there on land, and the rain.
     /// </summary>
     /// <param name="groundCelsius">What the air at the ground cools to: the water at sea, the air's own temperature there on land.</param>
     public double ExtinctionPerMetre(double x, double z, double groundCelsius, double pascals)
@@ -70,8 +72,12 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
 
     public bool IsSea(double x, double z) => map.Sample(x, z).Depth > 0;
 
+    /// <summary>Whether the sky over a place is known, by the snapshots or by the far sky beyond them.</summary>
+    public bool Covers(double x, double z) => map.CoversSky(x, z);
+
     public double WaterCelsius(double x, double z) => map.Sample(x, z).WaterCelsius;
 
+    /// <summary>A heap towers as vanilla draws it, (thickness − 0.1)² of its tallest; one as deep as the troposphere stands as vanilla's tallest tower.</summary>
     private TileLook Heap(double metres, double opticalDepth) => new(
         LeastHeightShare + TallestHeightShare * Math.Sqrt(Math.Clamp(metres / tropopauseMetres, 0, 1)), CloudOptics.Opacity(opticalDepth),
         Optics.Shown(Optics.Transmits(opticalDepth)), 0);
@@ -82,7 +88,7 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     /// Whether a cloud of a field of this cover stands over a tile: clouds are born a generation at a time, each in a patch
     /// of its own drawn at random, live two generations and drift with the wind, so as many patches hold one as the cover says.
     /// </summary>
-    private bool Drawn(double x, double z, SeaSample sample, double cover, double lifeHours, double patchTiles, int kind)
+    private bool Drawn(double x, double z, SeaSample sample, double cover, double lifeHours, double patchTiles, Field kind)
     {
         if (cover <= 0) return false;
         var share = 1 - Math.Sqrt(Math.Max(0, 1 - cover));
@@ -100,23 +106,25 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
         return false;
     }
 
-    /// <summary>A number from 0 to 1 that the seed, a patch, a generation and a kind of cloud give, the same for everyone.</summary>
-    private double Chance(long patchX, long patchZ, long generation, int kind)
+    /// <summary>A number from 0 to 1 that the seed, a patch, a generation and a field of cloud give, the same for everyone.</summary>
+    private double Chance(long patchX, long patchZ, long generation, Field field)
     {
-        var hash = (ulong)seed;
-        foreach (var part in (ReadOnlySpan<long>)[patchX, patchZ, generation, kind])
-        {
-            hash ^= (ulong)part + 0x9E3779B97F4A7C15UL + (hash << 6) + (hash >> 2);
-            hash = Mix(hash);
-        }
-        return (hash >> 11) * (1.0 / (1UL << 53));
+        var random = chances ??= new LCGRandom();
+        random.SetWorldSeed(seed + FieldSeeds * (1 + (int)field));
+        random.InitPositionSeed((int)patchX, (int)generation, (int)patchZ);
+        return random.NextDouble();
     }
 
-    /// <summary>SplitMix64's finaliser.</summary>
-    private static ulong Mix(ulong value)
+    /// <summary>One for each thread that asks: vanilla's cloud thread, and the main thread for the light at the player.</summary>
+    [ThreadStatic] private static LCGRandom? chances;
+
+    /// <summary>Not from data: keeps each field's draws apart from the other's and from the storms'.</summary>
+    private const long FieldSeeds = 2654435761;
+
+    /// <summary>The fields of cloud laid out at random by their cover, each drawn apart from the other.</summary>
+    private enum Field
     {
-        value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
-        value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
-        return value ^ (value >> 31);
+        Cumulus,
+        Layer
     }
 }

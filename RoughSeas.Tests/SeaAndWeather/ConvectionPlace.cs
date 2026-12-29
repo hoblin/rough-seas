@@ -40,7 +40,7 @@ internal sealed record ConvectionPlace(double Celsius, double DayKelvin, double 
     public double HumidityAbove => Humidity / Moisture.Saturation(AboveCelsius, Air.SurfacePascals) * Overhead.VapourOver(Air.SurfacePascals, AboveCelsius, AloftKelvin, Air.BoundaryLayerMetres).Holds;
 
     public Convection Convection() => new(Config, Air, Overhead,
-        airAt: (_, _, _) => new AirState(Celsius, DayKelvin, Humidity, AboveCelsius, AloftKelvin, LiftedMetres: 0, RainedKgPerKg: 0, UsualCelsius: Celsius),
+        airAt: (_, _, _) => new AirState(Celsius, DayKelvin, Humidity, AboveCelsius, AloftKelvin, LiftedMetres: 0, RainedKgPerKg: 0, UsualCelsius: Celsius, HumidityAbove),
         sea: new OpenSea(Air, Fixtures.Config().Lows.Surface.Ratio),
         ground: new Ground(Air, (_, _, _) => DayKelvin, (_, _) => Sunny ? Day : Night),
         seaShare: (_, _) => SeaShare,

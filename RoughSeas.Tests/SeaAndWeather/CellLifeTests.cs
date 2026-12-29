@@ -16,6 +16,18 @@ public class CellLifeTests
     private const double AMoment = 0.01;
 
     [Fact]
+    public void TowersFromItsCloudBaseToItsTopBeforeItRains()
+    {
+        var cell = MuggyAfternoon.Cell();
+
+        Assert.True(cell.CloudKgPerSquareMetre > 0);
+        Assert.Equal(cell.BaseMetres, cell.TowerMetres(cell.StartHours), 6);
+        Assert.Equal(cell.TopMetres, cell.TowerMetres(cell.TopHours), 6);
+        Assert.True(cell.TopHours < cell.RainHours);
+        Assert.Equal(cell.TopMetres, cell.TowerMetres(cell.RainHours), 6);
+    }
+
+    [Fact]
     public void LivesAsLongAsThunderstormCellsWereSeenTo()
     {
         var cell = MuggyAfternoon.Cell();

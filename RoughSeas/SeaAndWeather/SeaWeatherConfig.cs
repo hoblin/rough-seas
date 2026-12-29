@@ -29,7 +29,6 @@ public class AirConfig
     public double RadiativeCoolingKelvinPerDay;
     public double ColumnCoolingWatts;
 
-
     public double SurfacePascals;
     public double BoundaryLayerMetres;
     public double SeaTransfer;

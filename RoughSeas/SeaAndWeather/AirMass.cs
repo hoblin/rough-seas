@@ -21,7 +21,7 @@ public interface IAirSurface
 /// <param name="RainedKgPerKg">The water it has rained on its way.</param>
 /// <param name="HumidityAbove">All the vapour of the column over it, kg for each kg of it.</param>
 public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double AboveCelsius, double AloftKelvin, double LiftedMetres, double RainedKgPerKg, double UsualCelsius,
-    double HumidityAbove = 0)
+    double HumidityAbove)
 {
     public double WarmCelsius => Celsius + DayKelvin;
 

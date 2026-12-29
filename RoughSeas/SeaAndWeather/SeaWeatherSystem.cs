@@ -39,7 +39,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         this.api = api;
         Clock = new SeaClock(() => api.World?.Calendar);
         config = new Lazy<SeaWeatherConfig>(() => api.Assets.Get<SeaWeatherConfig>(new AssetLocation("roughseas", "config/seaweather.json")));
-        api.Network.RegisterChannel(Channel).RegisterMessageType<SeaMapSnapshot>();
+        api.Network.RegisterChannel(Channel).RegisterMessageType<SeaMapSnapshot>().RegisterMessageType<SkyField>();
         new VanillaWind(this, api).Follow();
         VanillaWeatherPatches.Attach(this, api.Side);
         VanillaAirTemperature.Attach(this, api.Side);
@@ -58,6 +58,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         new VanillaRegions(this, sapi).Drive();
         server = new SeaMapServer(this, sapi);
         server.Start();
+        new SkyFieldServer(this, sapi).Start();
         Budget.CountTicks(sapi);
         SeaWeatherCommands.Register(this, sapi);
     }
@@ -76,7 +77,11 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
     {
         VanillaWeatherPatches.Detach(api.Side);
         VanillaAirTemperature.Detach(api.Side);
-        if (api.Side == EnumAppSide.Client) WindOnCoordinates.Detach();
+        if (api.Side == EnumAppSide.Client)
+        {
+            WindOnCoordinates.Detach();
+            VanillaSky.Detach();
+        }
     }
 
     public SeaWeatherConfig Config => config.Value;

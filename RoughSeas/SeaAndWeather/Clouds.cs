@@ -37,6 +37,7 @@ public class SkyConfig
     public double LayerLifeHours;
     public double LayerPatchTiles;
     public double TileBlendSeconds;
+    public double FarSkySeconds;
     public double FogExtinctionPerKm;
     public double FogExtinctionPower;
     public double RainExtinctionPerKm;
@@ -61,7 +62,7 @@ public class CloudOptics
     /// <summary>The share of the light falling on a cloud that comes through below it, scattered: 1 / (1 + ¾ (1 − g) τ).</summary>
     public double Transmits(double opticalDepth) => 1 / (1 + 0.75 * (1 - Asymmetry) * opticalDepth);
 
-    /// <summary>The share of the light that comes straight through it: e^(−τ).</summary>
+    /// <summary>The share of the light it stops on the way straight through: 1 − e^(−τ).</summary>
     public static double Opacity(double opticalDepth) => 1 - Math.Exp(-opticalDepth);
 
     /// <summary>How bright light of so much of the full looks on screen: its sRGB value.</summary>
@@ -89,10 +90,12 @@ public class Clouds(SkyConfig config, AirConfig air, Column column)
         }
         var clouds = new CloudCover(layer.Cover, InCloud(depth, layer.Cover), 0, 0, 0);
         if (cumulus is not { } sounding) return clouds;
-        var condensed = Math.Max(0, here.Humidity - Moisture.Saturation(sounding.TopCelsius, sounding.ElPascals));
-        var water = condensed * (sounding.LclPascals - sounding.ElPascals) / Moisture.Gravity / 2;
-        var ice = sounding.ParcelCelsius - Moisture.DryLapse * sounding.LclMetres < 0;
-        return clouds with { CumulusCover = config.CumulusCover, CumulusOpticalDepth = config.Optics.OpticalDepth(water, ice), CumulusMetres = sounding.ElMetres - sounding.LclMetres };
+        return clouds with
+        {
+            CumulusCover = config.CumulusCover,
+            CumulusOpticalDepth = config.Optics.OpticalDepth(sounding.CloudKgPerSquareMetre(here.Humidity), ice: sounding.BaseCelsius < 0),
+            CumulusMetres = sounding.ElMetres - sounding.LclMetres
+        };
     }
 
     /// <summary>The air at each step from the ground to the tropopause: how near saturation its water comes, the share of it in cloud, and the optical depth of the water it holds there.</summary>
@@ -100,16 +103,13 @@ public class Clouds(SkyConfig config, AirConfig air, Column column)
     {
         var step = column.StepMetres;
         var vapour = column.VapourOver(air.SurfacePascals, here.AboveCelsius, here.AloftKelvin, air.BoundaryLayerMetres);
-        for (var metres = step / 2; metres < vapour.TopMetres; metres += step)
+        for (var metres = step / 2; metres < air.BoundaryLayerMetres; metres += step)
         {
-            if (metres < air.BoundaryLayerMetres)
-            {
-                var (humidity, celsius, pascals) = Lifted(here, metres);
-                yield return Level(metres, true, humidity, celsius, pascals);
-            }
-            else
-                yield return Level(metres, false, vapour.At(metres, here.HumidityAbove), vapour.CelsiusAt(metres), vapour.PascalsAt(metres));
+            var (humidity, celsius, pascals) = Lifted(here, metres);
+            yield return Level(metres + here.LiftedMetres, true, humidity, celsius, pascals);
         }
+        for (var metres = air.BoundaryLayerMetres + here.LiftedMetres + step / 2; metres < vapour.TopMetres; metres += step)
+            yield return Level(metres, false, vapour.At(metres, here.HumidityAbove), vapour.CelsiusAt(metres), vapour.PascalsAt(metres));
     }
 
     private CloudLevel Level(double metres, bool low, double humidity, double celsius, double pascals)
@@ -163,6 +163,7 @@ public class Clouds(SkyConfig config, AirConfig air, Column column)
     }
 }
 
-/// <param name="Low">Whether it is of the lowest kilometre, lifted as far as that has been.</param>
+/// <param name="Metres">Its height, the lowest kilometre's as far as it has been lifted.</param>
+/// <param name="Low">Whether it is of the lowest kilometre.</param>
 /// <param name="Saturation">Its water over what it holds saturated.</param>
 public readonly record struct CloudLevel(double Metres, bool Low, double Celsius, double Saturation, double Share, double OpticalDepth);

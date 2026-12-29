@@ -70,7 +70,7 @@ public class SkyLookTests
     {
         var clear = FairWeather with { Clouds = default };
         hours = 0.4;
-        var cell = StormCells.Cell(x: 100, z: 100) with { CloudKgPerSquareMetre = 20 };
+        var cell = StormCells.Cell(x: 100, z: 100);
         var growing = Look(clear, cell).TileAt(100, 100);
         hours = 1.5;
         var raining = Look(clear, cell).TileAt(100, 100);
@@ -102,5 +102,22 @@ public class SkyLookTests
     public void DimsTheViewInRain()
     {
         Assert.True(Look(FairWeather with { RainMmPerHour = 8 }).ExtinctionPerMetre(100, 100, 16, Pascals) > Look(FairWeather).ExtinctionPerMetre(100, 100, 16, Pascals));
+    }
+
+    [Fact]
+    public void DrawsTheFarSkyBeyondTheSnapshotsAsTheSnapshotsWouldHave()
+    {
+        const int nodes = 4;
+        var overcast = FairWeather with { Clouds = new CloudCover(1, 30, 0, 0, 0) };
+        var clock = new SeaClock(() => hours, () => 0.5, () => 60);
+        var near = new SeaMap(Fixtures.Config(), clock, () => RegionSize, () => 0, () => Fixtures.BlockMetres);
+        var far = new SeaMap(Fixtures.Config(), clock, () => RegionSize, () => 0, () => Fixtures.BlockMetres);
+        var side = RegionSize / Fixtures.Config().Map.CellBlocks;
+        near.Receive(SeaMapSnapshot.Of(1, 0, hours, 4, side, Enumerable.Repeat(overcast, side * side).ToArray()));
+        far.Receive(SkyField.Of(1, 0, hours, nodes, Enumerable.Repeat(overcast, nodes * nodes).ToArray()));
+        var (x, z) = (RegionSize * 1.5, RegionSize * 0.5);
+
+        Assert.True(new SkyLook(Sky, far, Seed, Tropopause).Covers(x, z));
+        Assert.Equal(new SkyLook(Sky, near, Seed, Tropopause).TileAt(x, z), new SkyLook(Sky, far, Seed, Tropopause).TileAt(x, z));
     }
 }

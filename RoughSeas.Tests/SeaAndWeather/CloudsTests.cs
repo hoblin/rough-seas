@@ -43,14 +43,23 @@ public class CloudsTests
     }
 
     [Fact]
-    public void RaisesAFieldOfCumulusAsDeepAsTheThermalsCarryAir()
+    public void RaisesThickerCumulusFromWetterAir()
     {
-        var air = Air(HumidGrams);
-        var sounding = ConvectionPlace.Overhead.Lift(new SurfaceAir(Celsius + 3, air.Humidity), Config.Air.SurfacePascals, Celsius, 0, 0) with { ElMetres = 2000 };
+        Sounding Thermals(double vapourGrams) => ConvectionPlace.Overhead.Lift(new SurfaceAir(Celsius + 3, vapourGrams / ConvectionPlace.Grams), Config.Air.SurfacePascals, Celsius, 0, 0);
 
-        var clouds = Over(air, sounding);
+        var dry = Over(Air(HumidGrams - 2), Thermals(HumidGrams - 2));
+        var wet = Over(Air(HumidGrams), Thermals(HumidGrams));
 
-        Assert.True(clouds.CumulusCover > 0);
-        Assert.Equal(2000 - sounding.LclMetres, clouds.CumulusMetres);
+        Assert.True(dry.CumulusCover > 0);
+        Assert.True(wet.CumulusOpticalDepth > dry.CumulusOpticalDepth);
+    }
+
+    [Fact]
+    public void LeavesTheUpperAirOfOrdinarySeaAirClear()
+    {
+        const double seaAirGrams = 8.5, upper = 5000;
+        var air = Air(seaAirGrams) with { HumidityAbove = 0.6 * ConvectionPlace.Overhead.VapourOver(Config.Air.SurfacePascals, Celsius, 0, Config.Air.BoundaryLayerMetres).Holds };
+
+        Assert.All(Clouds.Levels(air).Where(level => level.Metres > upper), level => Assert.True(level.Share < 0.05));
     }
 }
