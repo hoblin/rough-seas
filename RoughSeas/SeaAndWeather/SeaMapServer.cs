@@ -55,8 +55,8 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
         var (wetX, wetZ) = (regionX * regionSize + wettest % side * Config.CellBlocks, regionZ * regionSize + wettest / side * Config.CellBlocks);
         var water = samples[wettest].WaveHeight > 0 ? CellSamples.Select(at => (wetX + at.X * Config.CellBlocks, wetZ + at.Z * Config.CellBlocks)).ToArray() : [];
         var generations = Enumerable.Range(0, 3).Select(i => Model.GenerationOf(regionX, regionZ, firstSlot + i, water)).ToArray();
-        var stale = now + sea.Clock.HoursAt(Config.StaleSeconds);
-        var storms = Model.Weather.Cells.Reaching(regionX * regionSize, regionZ * regionSize, (regionX + 1) * regionSize, (regionZ + 1) * regionSize, now, stale);
+        var untilTheNext = now + sea.Clock.HoursIn(Config.UpdateSeconds) + sea.Clock.HoursAt(Config.StaleSeconds);
+        var storms = Model.Weather.Cells.Reaching(regionX * regionSize, regionZ * regionSize, (regionX + 1) * regionSize, (regionZ + 1) * regionSize, now, untilTheNext);
         sea.Log("snapshot of region {0} {1} at hour {2:F2}, {3} storms: {4:F0} ms", regionX, regionZ, now, storms.Length, (DateTime.UtcNow - started).TotalMilliseconds);
         return SeaMapSnapshot.Of(regionX, regionZ, now, Model.RegionMps(regionX, regionZ, now), side, samples, firstSlot, generations, StormsNear.Of(storms));
     }

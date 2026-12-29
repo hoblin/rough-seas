@@ -93,8 +93,8 @@ public class CellLifeTests
     [Fact]
     public void GrowsNothingInDryAirOrUnderAColumnWarmerThanTheAir()
     {
-        Assert.Null(DesertAfternoon.Chain());
-        Assert.Null((MuggyAfternoon with { AboveCelsius = 30 }).Chain());
+        Assert.Null(DesertAfternoon.Grown());
+        Assert.Null((MuggyAfternoon with { AboveCelsius = 30 }).Grown());
     }
 
     [Fact]
@@ -109,40 +109,7 @@ public class CellLifeTests
     {
         var hosts = MuggyAfternoon.Hosts();
 
-        Assert.NotNull(MuggyAfternoon.Chain(renewal: hosts * JustInside));
-        Assert.Null(MuggyAfternoon.Chain(renewal: hosts * JustOutside));
-    }
-
-    [Fact]
-    public void GrowsAChainOfManyCellsMoreRarelyThanItsFirstCellAlone()
-    {
-        const double likelyDraw = 0.9;
-
-        Assert.True(MuggyAfternoon.Chain()!.Cells.Length > 1);
-        Assert.Null(MuggyAfternoon.Chain(kept: likelyDraw));
-    }
-
-    [Fact]
-    public void SetsOffADaughterAtItsGustFrontDownwindAsItIsCutOff()
-    {
-        var cells = MuggyAfternoon.Chain()!.Cells;
-        var (mother, daughter) = (cells[0], cells[1]);
-
-        Assert.Equal(mother.CutHours, daughter.StartHours);
-        Assert.True(daughter.X > mother.At(mother.CutHours).X);
-    }
-
-    [Fact]
-    public void KeepsSettingOffDaughtersInAFastWind()
-    {
-        const double galeAloftMps = 20;
-
-        Assert.True((MuggyAfternoon with { SteerMps = galeAloftMps }).Chain()!.Cells.Length > 1);
-    }
-
-    [Fact]
-    public void LivesNoLongerThanStormsAreFollowed()
-    {
-        Assert.True(MuggyAfternoon.Chain()!.DiesHours <= Config.LongestLifeHours);
+        Assert.NotNull(MuggyAfternoon.Grown(renewal: hosts * JustInside));
+        Assert.Null(MuggyAfternoon.Grown(renewal: hosts * JustOutside));
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 
 namespace RoughSeas.SeaAndWeather;
 
@@ -13,10 +12,8 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="EndHours">When the last of its rain reaches the ground.</param>
 /// <param name="PeakMmPerHour">Its rain under its middle while it is mature.</param>
 /// <param name="GustConstant">A in the gust front's speed A R^(-1/3), m^(4/3)/s.</param>
-/// <param name="GustDepthMetres">How deep its gust front is as it cuts the updraft off: how high it lifts the air ahead.</param>
 /// <param name="ColdKelvin">How much colder than the surface air its outflow reaches the ground.</param>
 /// <param name="FlashesPerMinute">The flashes that strike the ground a minute while it is mature.</param>
-/// <param name="StabilisesKelvin">How much the latent heat of its rain warms the column over the fuel area it draws on.</param>
 public sealed record ConvectiveCell(
     double X,
     double Z,
@@ -30,11 +27,9 @@ public sealed record ConvectiveCell(
     double EndHours,
     double PeakMmPerHour,
     double GustConstant,
-    double GustDepthMetres,
     double ColdKelvin,
     double FlashesPerMinute,
-    double TopMetres,
-    double StabilisesKelvin)
+    double TopMetres)
 {
     private const double SecondsPerHour = 3600;
     private const double MinutesPerHour = 60;
@@ -119,9 +114,6 @@ public sealed record ConvectiveCell(
     /// <summary>How far its outflow has spread by an hour, its rain at least.</summary>
     public double SpreadMetres(double hours) => GustConstant > 0 ? FrontMetres(hours) : RadiusMetres;
 
-    /// <summary>The instability it takes from the air it draws on, K m²: the warming of its rain over its fuel area.</summary>
-    public double Spends => StabilisesKelvin * FuelArea;
-
     /// <summary>The farthest from its middle its rain, gust front or chill reaches over its life.</summary>
     public double ReachMetres => Math.Max(FootprintRadii * RadiusMetres, SpreadMetres(EndHours));
 
@@ -140,11 +132,8 @@ public sealed record ConvectiveCell(
     }
 }
 
-/// <summary>A chain of convective cells: a cell, and the daughters its gust fronts set off, as long as they find food.</summary>
-public sealed record CellChain((int X, int Z, long Slot, int Index) Key, double BornHours, ConvectiveCell[] Cells)
-{
-    public double DiesHours => Cells.Max(cell => cell.EndHours);
-}
+/// <summary>Which of the world's seeds: the square and the slot it was drawn in, and its turn there.</summary>
+public readonly record struct StormSeed(int X, int Z, long Slot, int Index);
 
 public enum ConvectiveKind
 {

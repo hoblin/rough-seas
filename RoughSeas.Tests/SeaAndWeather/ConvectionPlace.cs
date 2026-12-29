@@ -46,8 +46,7 @@ internal sealed record ConvectionPlace(double Celsius, double DayKelvin, double 
         waterCelsius: (_, _, _) => WaterCelsius,
         tropics: (_, _) => Tropics,
         lift: (_, _, _) => LiftMps,
-        steering: (_, _, _) => (SteerMps, 0),
-        surfaceWind: (_, _, _) => (GroundWindMps, 0));
+        steering: (_, _, _) => (SteerMps, 0));
 
     /// <summary>An air that has come here as this place has it, fed on by its storms for three hours.</summary>
     public (Air Air, Rain Rain) AfterStorms()
@@ -65,16 +64,14 @@ internal sealed record ConvectionPlace(double Celsius, double DayKelvin, double 
     public CellLife Life() => new(Config, Air, World, Convection());
 
     /// <param name="renewal">The seed's draw, 0 the luckiest, against how many storms the square hosts.</param>
-    /// <param name="kept">The draw that keeps a chain of several cells, 0 for certain.</param>
-    public CellChain? Chain(double renewal = 0, double kept = 0) => Lived(renewal, kept).Chain;
+    public ConvectiveCell? Grown(double renewal = 0) => Lived(renewal).Cell;
 
     /// <summary>How many storms a square of such air hosts in an hour.</summary>
-    public double Hosts() => Lived(renewal: 0, kept: 0).Hosts;
+    public double Hosts() => Lived(renewal: 0).Hosts;
 
     public ConvectiveCell Cell() => Life().Cell(Food(), x: 0, z: 0, hours: 0);
 
     public ConvectiveCells Cells(long seed = 42) => new(Config, seed, World, Life());
 
-    private (CellChain? Chain, double Hosts) Lived(double renewal, double kept) =>
-        Life().Live((0, 0, 0, 0), x: 0, z: 0, bornHours: 0, calmRadians: 0, renewal, kept);
+    private (ConvectiveCell? Cell, double Hosts) Lived(double renewal) => Life().Live(x: 0, z: 0, bornHours: 0, renewal);
 }

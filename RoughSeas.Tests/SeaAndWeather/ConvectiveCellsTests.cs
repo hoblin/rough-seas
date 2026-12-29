@@ -41,7 +41,7 @@ public class ConvectiveCellsTests
     [Fact]
     public void FindsAStormInAFastWindWhereItHasTravelled()
     {
-        const double galeAloftMps = 20, later = Hours + 2, rightThere = 10;
+        const double galeAloftMps = 20, later = Hours + 0.5, rightThere = 10;
         var cells = (Settled with { SteerMps = galeAloftMps }).Cells();
         var storm = cells.Alive(X, Z, Hours, Range).First(storm => storm.Downpours.Any(cell => cell.IsAlive(later)));
         var (laterX, laterZ) = storm.Downpours.First(cell => cell.IsAlive(later)).At(later);

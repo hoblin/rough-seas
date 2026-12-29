@@ -79,8 +79,7 @@ public class SeaWeatherModel
             waterCelsius: (x, z, hours) => Current(x, z, hours).WaterCelsius,
             tropics: (z, hours) => Belts.Tropics(Globe.Degrees(z), hours),
             lift: RisingHere,
-            steering: CellSteering,
-            surfaceWind: (x, z, hours) => { var at = Pressure.At(x, z, hours); return (at.X, at.Z); });
+            steering: CellSteering);
         Air = new AirMass(config.Air, surface, coarseSurface, Globe, climateMap.Static.CellBlocks, (x, z, hours) =>
         {
             var at = coarse.At(x, z, hours);

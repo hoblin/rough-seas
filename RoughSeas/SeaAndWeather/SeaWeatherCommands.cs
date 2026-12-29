@@ -281,7 +281,7 @@ public static class SeaWeatherCommands
             + $"cloud base {sounding.LclMetres:0} m, free from {sounding.LfcMetres:0} m to {sounding.ElMetres:0} m, CAPE {sounding.Cape:0} J/kg, "
             + $"{sounding.LclExcessKelvin:0.0} K against the column at its base and {food.TriggerKelvin:0.0} K from {food.LiftMps * 100:0.0} cm/s of lift: {(food.Triggered ? "set off" : "held back")}; "
             + $"wet bulb {sounding.WetBulbCelsius:0.0} °C, DCAPE {sounding.Dcape:0} J/kg; {(food.Stirring ? "stirred from below" : "no thermals")}, feeding {food.StormsPerHour:0.00} storms an hour; "
-            + $"storms move toward {Compass.TowardDegrees(food.SteerX, food.SteerZ):0}° at {Math.Sqrt(food.SteerX * food.SteerX + food.SteerZ * food.SteerZ):0.0} m/s, shear {Math.Sqrt(food.ShearX * food.ShearX + food.ShearZ * food.ShearZ):0.0} m/s";
+            + $"storms move toward {Compass.TowardDegrees(food.SteerX, food.SteerZ):0}° at {Math.Sqrt(food.SteerX * food.SteerX + food.SteerZ * food.SteerZ):0.0} m/s";
     }
 
     private static string[] LayerNames => WeatherLayer.All.Select(layer => layer.Code).ToArray();

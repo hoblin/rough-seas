@@ -32,7 +32,7 @@ public sealed record LightRain(double X, double Z, double VelocityX, double Velo
 }
 
 /// <summary>
-/// One storm: a cloud with the downpours in it and the light rain round them. It begins as one chain of cells. Where its
+/// One storm: a cloud with the downpours in it and the light rain round them. It begins as one cell. Where its
 /// gust fronts run into another storm's, or its light rain touches the other's rain, it absorbs that one, and is one storm with all the water of both: downpours alike
 /// that touch become one, a harder one stays whole within it, and part of the water falls as light rain round them
 /// (Schumacher and Houze 2003).
@@ -43,7 +43,7 @@ public sealed class Storm
     private readonly double blockMetres;
     private readonly ConvectiveCell[] cells;
 
-    private Storm(MergingLaw law, double blockMetres, (int X, int Z, long Slot, int Index)[] seeds, ConvectiveCell[] cells, ConvectiveCell[] downpours, LightRain? light)
+    private Storm(MergingLaw law, double blockMetres, StormSeed[] seeds, ConvectiveCell[] cells, ConvectiveCell[] downpours, LightRain? light)
     {
         (this.law, this.blockMetres, this.cells) = (law, blockMetres, cells);
         (Seeds, Downpours, Light) = (seeds, downpours, light);
@@ -51,10 +51,10 @@ public sealed class Storm
         DiesHours = cells.Max(cell => cell.EndHours);
     }
 
-    public static Storm From(CellChain chain, MergingLaw law, double blockMetres) => new(law, blockMetres, [chain.Key], chain.Cells, chain.Cells, null);
+    public static Storm From(StormSeed seed, ConvectiveCell cell, MergingLaw law, double blockMetres) => new(law, blockMetres, [seed], [cell], [cell], null);
 
     /// <summary>The seeds it has grown from, the first its own.</summary>
-    public (int X, int Z, long Slot, int Index)[] Seeds { get; }
+    public StormSeed[] Seeds { get; }
 
     public ConvectiveCell[] Downpours { get; }
 

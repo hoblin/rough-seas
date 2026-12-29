@@ -38,6 +38,21 @@ public class SeaClockTests
         Assert.Equal(hours, clock.HoursAt(clock.SecondsAt(hours)), 9);
     }
 
+    [Theory]
+    [InlineData(Normal)]
+    [InlineData(Sleeping)]
+    public void SaysHowManyGameHoursGoByInRealSecondsAwakeOrAsleep(double runsAt)
+    {
+        const double realSeconds = 5;
+        speed = runsAt;
+        var started = hours;
+        var expected = started + clock.HoursIn(realSeconds);
+
+        Run(realSeconds);
+
+        Assert.InRange(hours, expected - clock.HoursIn(Tick), expected + clock.HoursIn(Tick) * 1.01);
+    }
+
     [Fact]
     public void LapsNothingAtItsFirstReading()
     {

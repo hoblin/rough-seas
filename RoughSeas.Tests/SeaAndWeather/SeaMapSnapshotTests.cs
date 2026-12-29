@@ -64,7 +64,7 @@ public class SeaMapSnapshotTests
         ConvectiveCell[] downpours =
         [
             new(X: 1234.5, Z: -987.25, StartHours: 10.5, VelocityX: 140, VelocityZ: -20, RadiusMetres: 4800, FuelMetres: 12500, RainHours: 10.9, CutHours: 11.1,
-                EndHours: 11.3, PeakMmPerHour: 92.4, GustConstant: 180.2, GustDepthMetres: 850, ColdKelvin: 6.3, FlashesPerMinute: 1.02, TopMetres: 11200, StabilisesKelvin: 3.1)
+                EndHours: 11.3, PeakMmPerHour: 92.4, GustConstant: 180.2, ColdKelvin: 6.3, FlashesPerMinute: 1.02, TopMetres: 11200)
         ];
         LightRain[] light = [new(X: 1201.5, Z: -960, VelocityX: 138, VelocityZ: -18, WidestRadiusMetres: 31000, StartHours: 11, EndHours: 13.5, MmPerHour: 1.8)];
         var sent = SerializerUtil.Deserialize<SeaMapSnapshot>(SerializerUtil.Serialize(SeaMapSnapshot.Of(0, 0, 0, 0, 1, [Gale], storms: new StormsNear(downpours, light))));

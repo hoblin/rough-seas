@@ -14,9 +14,9 @@ public readonly record struct ConvectionHere(double RainMmPerHour, double GustX,
 
 /// <summary>
 /// The world's showers, thunderstorms and squalls: seeds drawn in every square each slot, as many as the weather
-/// rebuilds for, each at a place and a moment the world's seed draws, which grows into a chain of cells where the food
-/// there sets it off and fades where it doesn't. The same seed gives the same chain whoever asks; chains are worked out
-/// only where something asks for them, near players. Storms that run into each other become one, and each is kept once:
+/// rebuilds for, each at a place and a moment the world's seed draws, which grows into a cell where the food there
+/// sets it off and fades where it doesn't. The same seed gives the same cell whoever asks; cells are worked out only
+/// where something asks for them, near players. Storms that run into each other become one, and each is kept once:
 /// whoever asks for a storm gets that one.
 /// </summary>
 public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, CellLife life)
@@ -26,9 +26,9 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
     private const int BornLimit = 400000;
     private const double SecondsPerHour = 3600;
 
-    private readonly ConcurrentDictionary<(int X, int Z, long Slot), Lazy<CellChain[]>> born = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z, long Slot), Lazy<(StormSeed Seed, ConvectiveCell Cell)[]>> born = new(Environment.ProcessorCount, 0);
     private readonly HashSet<Storm> storms = [];
-    private readonly HashSet<(int X, int Z, long Slot, int Index)> grown = [];
+    private readonly HashSet<StormSeed> grown = [];
     private readonly ConcurrentDictionary<(int X, int Z, long Hour), (int Merges, StormsNear Storms)> nearTile = new(Environment.ProcessorCount, 0);
     private int merges;
     private int seeded;
@@ -88,13 +88,13 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
     /// <summary>The storms known once those that may reach a place are grown, each with all it has run into.</summary>
     private Storm[] Around(double x, double z, double fromHours, double toHours, double range)
     {
-        var chains = Candidates(x, z, fromHours, toHours, range).ToArray();
+        var cells = Candidates(x, z, fromHours, toHours, range).ToArray();
         lock (storms)
         {
-            foreach (var chain in chains)
+            foreach (var (seed, cell) in cells)
             {
-                if (!grown.Add(chain.Key)) continue;
-                var storm = Storm.From(chain, config.Merging, globe.BlockMetres).Gather(storms);
+                if (!grown.Add(seed)) continue;
+                var storm = Storm.From(seed, cell, config.Merging, globe.BlockMetres).Gather(storms);
                 storms.Add(storm);
                 if (storm.Seeds.Length > 1) merges++;
             }
@@ -113,57 +113,55 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
         return near;
     }
 
-    private IEnumerable<CellChain> Candidates(double x, double z, double fromHours, double toHours, double range)
+    /// <summary>
+    /// The seeds whose cells may reach a place, or a range of it, between two hours. A cell moves straight on the wind it was
+    /// born in, so the ones born in a slot come from the stretch of sky that wind crosses over their age.
+    /// </summary>
+    private IEnumerable<(StormSeed Seed, ConvectiveCell Cell)> Candidates(double x, double z, double fromHours, double toHours, double range)
     {
         var square = globe.Blocks(config.SeedKm * 1000);
         var firstSlot = (long)Math.Floor((fromHours - config.LongestLifeHours) / config.SlotHours);
         var lastSlot = (long)Math.Floor(toHours / config.SlotHours);
         if (Volatile.Read(ref seeded) > Volatile.Read(ref seedLimit)) ForgetOldSeeds();
         if (lastSlot > Interlocked.Read(ref newestSlot)) Interlocked.Exchange(ref newestSlot, lastSlot);
-        var back = life.Trace(x, z, toHours, firstSlot * config.SlotHours);
-        var (hereX, hereZ) = life.SteeringBlocks(x, z, toHours);
-        var window = Math.Sqrt(hereX * hereX + hereZ * hereZ) * (toHours - fromHours);
         for (var slot = firstSlot; slot <= lastSlot; slot++)
         {
             var bornHours = (slot + 0.5) * config.SlotHours;
-            var age = Math.Clamp(toHours - slot * config.SlotHours, 0, config.LongestLifeHours + config.SlotHours);
-            var (fromX, fromZ) = back.At(bornHours);
-            var band = globe.Blocks(life.BandMetres(age) + life.WidestReachMetres) + range + window;
-            var (centreX, centreZ, half) = (fromX, fromZ, band + Drift(fromX, fromZ, bornHours, band, age));
-            for (var squareX = (int)Math.Floor((centreX - half) / square); squareX <= (int)Math.Floor((centreX + half) / square); squareX++)
-            for (var squareZ = (int)Math.Floor((centreZ - half) / square); squareZ <= (int)Math.Floor((centreZ + half) / square); squareZ++)
+            var youngest = Math.Max(0, fromHours - (slot + 1) * config.SlotHours);
+            var oldest = Math.Clamp(toHours - slot * config.SlotHours, youngest, config.LongestLifeHours);
+            var wind = life.SteeringBlocks(x, z, bornHours);
+            var age = (youngest + oldest) / 2;
+            var (centreX, centreZ) = (x - wind.X * age, z - wind.Z * age);
+            var reach = range + globe.Blocks(life.WidestReachMetres);
+            var (halfX, halfZ) = (reach + Math.Abs(wind.X) * (oldest - youngest) / 2, reach + Math.Abs(wind.Z) * (oldest - youngest) / 2);
+            var drift = Unlike(wind, centreX, centreZ, halfX, halfZ, bornHours) * oldest;
+            (halfX, halfZ) = (halfX + drift, halfZ + drift);
+            for (var squareX = (int)Math.Floor((centreX - halfX) / square); squareX <= (int)Math.Floor((centreX + halfX) / square); squareX++)
+            for (var squareZ = (int)Math.Floor((centreZ - halfZ) / square); squareZ <= (int)Math.Floor((centreZ + halfZ) / square); squareZ++)
             {
-                var chains = born.GetOrAdd((squareX, squareZ, slot), static (key, field) =>
+                var cells = born.GetOrAdd((squareX, squareZ, slot), static (key, field) =>
                 {
                     Interlocked.Increment(ref field.seeded);
-                    return new Lazy<CellChain[]>(() => field.Brew(key.X, key.Z, key.Slot));
+                    return new Lazy<(StormSeed, ConvectiveCell)[]>(() => field.Brew(key.X, key.Z, key.Slot));
                 }, this).Value;
-                foreach (var chain in chains) yield return chain;
+                foreach (var cell in cells) yield return cell;
             }
         }
     }
 
-    /// <summary>
-    /// How far apart paths that start within a band of each other may run over an age: the steering wind's difference
-    /// across the band, and half a slot's worth of the wind's own travel, for a seed born at any moment of its slot.
-    /// </summary>
-    private double Drift(double x, double z, double hours, double band, double ageHours)
-    {
-        var (windX, windZ) = life.SteeringBlocks(x, z, hours);
-        var spread = 0.0;
-        foreach (var (dx, dz) in Sides)
+    /// <summary>How much the wind at the sides of a stretch of sky differs from a wind, blocks an hour.</summary>
+    private double Unlike((double X, double Z) wind, double x, double z, double halfX, double halfZ, double hours) =>
+        Sides.Max(side =>
         {
-            var (sideX, sideZ) = life.SteeringBlocks(x + dx * band, z + dz * band, hours);
-            spread = Math.Max(spread, Math.Sqrt((sideX - windX) * (sideX - windX) + (sideZ - windZ) * (sideZ - windZ)));
-        }
-        return spread * ageHours + Math.Sqrt(windX * windX + windZ * windZ) * config.SlotHours / 2;
-    }
+            var (sideX, sideZ) = life.SteeringBlocks(x + side.X * halfX, z + side.Z * halfZ, hours);
+            return Math.Sqrt((sideX - wind.X) * (sideX - wind.X) + (sideZ - wind.Z) * (sideZ - wind.Z));
+        });
 
     private static readonly (int X, int Z)[] Sides = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
     /// <summary>
-    /// Forgets the seeds of slots no reader asks for any more: older than a chain's life before the newest slot asked
-    /// for, and a chain's life again, for the waves that read the wind that far back. Where the players still ask for
+    /// Forgets the seeds of slots no reader asks for any more: older than a cell's life before the newest slot asked
+    /// for, and a cell's life again, for the waves that read the wind that far back. Where the players still ask for
     /// more than the limit, the limit grows to hold them rather than being scanned again at every query.
     /// </summary>
     private void ForgetOldSeeds()
@@ -194,25 +192,23 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
         }
     }
 
-    /// <summary>The chains a square grows in a slot, each at its own place and moment, as many as the most the weather rebuilds for anywhere its draws fall.</summary>
-    private CellChain[] Brew(int squareX, int squareZ, long slot)
+    /// <summary>The cells a square grows in a slot, each at its own place and moment, as many as the most the weather rebuilds for anywhere its draws fall.</summary>
+    private (StormSeed Seed, ConvectiveCell Cell)[] Brew(int squareX, int squareZ, long slot)
     {
         var rand = new LCGRandom(seed + 15485863);
         rand.InitPositionSeed(squareX, (int)slot, squareZ);
         var square = globe.Blocks(config.SeedKm * 1000);
-        var chains = new List<CellChain>();
+        var grown = new List<(StormSeed, ConvectiveCell)>();
         var most = 1.0;
         for (var index = 0; index < most; index++)
         {
             var x = (squareX + rand.NextDouble()) * square;
             var z = (squareZ + rand.NextDouble()) * square;
             var bornHours = (slot + rand.NextDouble()) * config.SlotHours;
-            var calm = rand.NextDouble() * GameMath.TWOPI;
-            var (renewal, kept) = (index + rand.NextDouble(), rand.NextDouble());
-            var (chain, hosts) = life.Live((squareX, squareZ, slot, index), x, z, bornHours, calm, renewal, kept);
+            var (cell, hosts) = life.Live(x, z, bornHours, renewal: index + rand.NextDouble());
             most = Math.Max(most, hosts);
-            if (chain != null) chains.Add(chain);
+            if (cell != null) grown.Add((new StormSeed(squareX, squareZ, slot, index), cell));
         }
-        return [.. chains];
+        return [.. grown];
     }
 }

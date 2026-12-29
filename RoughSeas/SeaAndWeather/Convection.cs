@@ -16,11 +16,6 @@ public readonly record struct Food(Sounding Sounding, double AirCelsius, double 
 
     public double SteerZ { get; init; }
 
-    /// <summary>That wind less the wind at 10 m.</summary>
-    public double ShearX { get; init; }
-
-    public double ShearZ { get; init; }
-
     /// <summary>The vapour a storm's cloud condenses out of the air, kg/kg.</summary>
     public double CondensedHumidity { get; init; }
 
@@ -51,11 +46,9 @@ public class ConvectionConfig
     public double DeepPascals;
     public double SquallRiseMps;
     public double SeedKm;
-    public double CalmShearMps;
     public double WarmestCelsius;
     public double SlotHours;
     public double LongestLifeHours;
-    public double PropagationMps;
     public double SteeringMetres;
     public double AdjustmentHours;
     public MergingLaw Merging = new();
@@ -78,7 +71,6 @@ public class TriggerLaw
 public class GustFrontLaw
 {
     public double SpeedConstant;
-    public double DepthConstant;
 }
 
 public class FlashLaw
@@ -113,7 +105,7 @@ public class FlashLaw
 public class Convection(ConvectionConfig config, AirConfig air, Column column, Func<double, double, double, AirState> airAt, OpenSea sea, Ground ground,
     Func<double, double, double> seaShare, Func<double, double, double, double> waterCelsius, Func<double, double, double> tropics,
     Func<double, double, double, double> lift,
-    Func<double, double, double, (double X, double Z)> steering, Func<double, double, double, (double X, double Z)> surfaceWind)
+    Func<double, double, double, (double X, double Z)> steering)
 {
     private const double SecondsPerHour = 3600;
     private const double MostlySea = 0.5;
@@ -133,8 +125,7 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         var food = Offered(here, x, z, hours, share, waterCelsius(x, z, hours), lift(x, z, hours));
         if (!food.Sounding.Deep) return food;
         var (steerX, steerZ) = steering(x, z, hours);
-        var (windX, windZ) = surfaceWind(x, z, hours);
-        return food with { SteerX = steerX, SteerZ = steerZ, ShearX = steerX - windX, ShearZ = steerZ - windZ };
+        return food with { SteerX = steerX, SteerZ = steerZ };
     }
 
     /// <summary>Lets the storms of a stretch feed on an air: their rain's heat goes to the column over it, and their rain's water to the rain.</summary>

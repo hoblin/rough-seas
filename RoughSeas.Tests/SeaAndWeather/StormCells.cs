@@ -16,11 +16,11 @@ internal static class StormCells
 
     /// <summary>One of them as a storm of its own.</summary>
     public static Storm Storm(ConvectiveCell cell, int seed = 0) =>
-        RoughSeas.SeaAndWeather.Storm.From(new CellChain((seed, 0, 0, 0), BornHours: 0, [cell]), Fixtures.Config().Convection.Merging, Fixtures.BlockMetres);
+        RoughSeas.SeaAndWeather.Storm.From(new StormSeed(seed, 0, 0, 0), cell, Fixtures.Config().Convection.Merging, Fixtures.BlockMetres);
 
     /// <param name="gustMps">How fast its gust front blows as it leaves its rain.</param>
     public static ConvectiveCell Cell(double x = 0, double z = 0, double peakMmPerHour = DownpourMmPerHour, double gustMps = 0, double chillKelvin = 0,
         double strikesPerMinute = 0) =>
         new(x, z, StartHours: 0, VelocityX: 0, VelocityZ: 0, RadiusMetres, FuelRadiusMetres, RainsFrom, CutAt, EndsAt, peakMmPerHour,
-            GustConstant: gustMps * Math.Cbrt(RadiusMetres), GustDepthMetres: 0, chillKelvin, strikesPerMinute, TopMetres, StabilisesKelvin: 0);
+            GustConstant: gustMps * Math.Cbrt(RadiusMetres), chillKelvin, strikesPerMinute, TopMetres);
 }
