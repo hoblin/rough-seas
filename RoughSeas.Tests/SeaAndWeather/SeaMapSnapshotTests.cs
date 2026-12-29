@@ -5,7 +5,8 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class SeaMapSnapshotTests
 {
-    private static readonly SeaSample Gale = new(-18.37, 7.21, 0.836, 1.21, 4.37, 8.9, 0.412, -0.077, 14.62, 0, -3.4, 2, 1.85, 6.4);
+    private static readonly SeaSample Gale = new(WindX: -18.37, WindZ: 7.21, StormPresence: 0.836, RainMmPerHour: 24.37, WaveHeight: 4.37, WavePeriod: 8.9,
+        CurrentX: 0.412, CurrentZ: -0.077, WaterCelsius: 14.62, Depth: 0, AirWarmth: -3.4, StormRank: 2, EverydayWaveHeight: 1.85, EverydayWavePeriod: 6.4);
 
     [Fact]
     public void CarriesEveryCellToTheClient()
@@ -38,7 +39,7 @@ public class SeaMapSnapshotTests
         Assert.Equal(Gale.WindX, received.WindX, 2);
         Assert.Equal(Gale.WindZ, received.WindZ, 2);
         Assert.Equal(Gale.StormPresence, received.StormPresence, 3);
-        Assert.Equal(Gale.RainCloudness, received.RainCloudness, 3);
+        Assert.Equal(Gale.RainMmPerHour, received.RainMmPerHour, 2);
         Assert.Equal(Gale.WavePeriod, received.WavePeriod, 2);
         Assert.Equal(Gale.CurrentX, received.CurrentX, 3);
         Assert.Equal(Gale.CurrentZ, received.CurrentZ, 3);
@@ -52,8 +53,35 @@ public class SeaMapSnapshotTests
     [Fact]
     public void StaysWithinAFewKilobytesARegion()
     {
+        const int stormyDaysDownpours = 20, bytes = 12000;
         var samples = Enumerable.Repeat(Gale, 16 * 16).ToArray();
+        var storms = new StormsNear([.. Enumerable.Range(0, stormyDaysDownpours).Select(i => StormCells.Cell(x: i))], Light: []);
 
-        Assert.True(SerializerUtil.Serialize(SeaMapSnapshot.Of(0, 0, 0, 0, 16, samples)).Length < 8000);
+        Assert.True(SerializerUtil.Serialize(SeaMapSnapshot.Of(0, 0, 0, 0, 16, samples, storms: storms)).Length < bytes);
+    }
+
+    [Fact]
+    public void CarriesTheShowersAndThunderstormsReachingTheRegion()
+    {
+        ConvectiveCell[] downpours =
+        [
+            new(X: 1234.5, Z: -987.25, StartHours: 10.5, VelocityX: 140, VelocityZ: -20, RadiusMetres: 4800, FuelMetres: 12500, RainHours: 10.9, CutHours: 11.1,
+                EndHours: 11.3, PeakMmPerHour: 92.4, GustConstant: 180.2, ColdKelvin: 6.3, StrikesPerMinute: 1.02, TopMetres: 11200)
+        ];
+        LightRain[] light = [new(X: 1201.5, Z: -960, VelocityX: 138, VelocityZ: -18, WidestRadiusMetres: 31000, StartHours: 11, EndHours: 13.5, MmPerHour: 1.8)];
+        var sent = SerializerUtil.Deserialize<SeaMapSnapshot>(SerializerUtil.Serialize(SeaMapSnapshot.Of(0, 0, 0, 0, 1, [Gale], storms: new StormsNear(downpours, light))));
+
+        Assert.Equal(downpours, sent.Storms().Downpours);
+        Assert.Equal(light, sent.Storms().Light);
+    }
+
+    [Fact]
+    public void CarriesARegionWithNoStormsOrWaves()
+    {
+        var sent = SerializerUtil.Deserialize<SeaMapSnapshot>(SerializerUtil.Serialize(SeaMapSnapshot.Of(0, 0, 0, 0, 1, [Gale])));
+
+        Assert.Empty(sent.Storms().Downpours);
+        Assert.Empty(sent.Storms().Light);
+        Assert.Empty(sent.Generations());
     }
 }

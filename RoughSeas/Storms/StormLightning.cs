@@ -5,6 +5,7 @@ using RoughSeas.Floating;
 using RoughSeas.SeaAndWeather;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
@@ -14,6 +15,7 @@ namespace RoughSeas.Storms;
 public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreServerAPI sapi)
 {
     private const int SpotTries = 8;
+    private const int ThunderstormSamples = 32;
 
     private WeatherSystemServer weather = null!;
     private SeaClock.Watch watch = null!;
@@ -30,7 +32,8 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
 
     private void Strike()
     {
-        var seconds = watch.Lap().Seconds;
+        var lap = watch.Lap();
+        var seconds = lap.Seconds;
         if (!Mechanic.Lightning.On(sapi.World)) return;
 
         using var _ = storms.Budget.Measure();
@@ -42,6 +45,7 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
             if (pos == null || rolledNear.Any(rolled => rolled.HorizontalSquareDistanceTo(pos) < Config.RangeBlocks * Config.RangeBlocks)) continue;
 
             rolledNear.Add(pos);
+            StrikeUnderThunderstorms(pos, lap.Hours, player.PlayerName);
             var presence = sea.At(pos.X, pos.Z).StormPresence;
             if (presence < Config.MinPresence || !WarmEnough(pos.AsBlockPos)) continue;
 
@@ -53,6 +57,46 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
                 weather.SpawnLightningFlash(spot);
             }
         }
+    }
+
+    /// <summary>
+    /// Strikes from the thunderstorms round a player, as many as the map's ground strikes over the range give, each at a
+    /// spot drawn by how thickly they fall there, where the air there is warm enough for vanilla's lightning.
+    /// </summary>
+    private void StrikeUnderThunderstorms(Vec3d pos, double hours, string near)
+    {
+        var rand = sapi.World.Rand;
+        var spots = new (double X, double Z, double Strikes, double Chill)[ThunderstormSamples];
+        var total = 0.0;
+        for (var i = 0; i < spots.Length; i++)
+        {
+            var angle = rand.NextDouble() * GameMath.TWOPI;
+            var distance = Math.Sqrt(rand.NextDouble()) * Config.RangeBlocks;
+            var (x, z) = (pos.X + Math.Cos(angle) * distance, pos.Z + Math.Sin(angle) * distance);
+            var sample = sea.Source.Sample(x, z);
+            spots[i] = (x, z, sample.Strikes, sample.ChillKelvin);
+            total += sample.Strikes;
+        }
+        if (total <= 0) return;
+        var rangeKm = Config.RangeBlocks * sea.BlockMetres / 1000;
+        for (var strikes = Poisson(total / spots.Length * Math.PI * rangeKm * rangeKm * hours, rand); strikes > 0; strikes--)
+        {
+            var spot = Drawn(spots, rand.NextDouble() * total);
+            var ground = Math.Max(sapi.World.SeaLevel, sapi.World.BlockAccessor.GetRainMapHeightAt((int)spot.X, (int)spot.Z));
+            if (!WarmEnough(new BlockPos((int)spot.X, ground, (int)spot.Z, Dimensions.NormalWorld), spot.Chill)) continue;
+            storms.Log("lightning from a thunderstorm, {0:F2} strikes a km² an hour, near {1}, at {2:F0} {3} {4:F0}", spot.Strikes, near, spot.X, ground, spot.Z);
+            weather.SpawnLightningFlash(new Vec3d(spot.X, ground, spot.Z));
+        }
+    }
+
+    private static (double X, double Z, double Strikes, double Chill) Drawn((double X, double Z, double Strikes, double Chill)[] spots, double pick)
+    {
+        foreach (var spot in spots)
+        {
+            pick -= spot.Strikes;
+            if (pick <= 0) return spot;
+        }
+        return spots[^1];
     }
 
     private static int Poisson(double mean, Random rand)
@@ -79,8 +123,9 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
         return null;
     }
 
-    private bool WarmEnough(BlockPos pos) =>
-        sapi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.NowValues)?.Temperature >= Config.MinCelsius;
+    /// <summary>Whether the air is warm enough for vanilla's lightning, read before the chill of the storm that strikes.</summary>
+    private bool WarmEnough(BlockPos pos, double chillKelvin = 0) =>
+        sapi.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.NowValues)?.Temperature + chillKelvin >= Config.MinCelsius;
 
     private void DrawToMast(ref Vec3d impactPos, ref EnumHandling handling)
     {

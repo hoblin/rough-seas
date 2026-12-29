@@ -2,7 +2,7 @@ The sea has weather of its own. Wind has a direction and a strength, it changes 
 
 ## Wind
 
-The wind blows from high pressure to low, turned aside by the world's spin: to the right north of the equator, to the left south of it. One field of pressure lies over the whole world, and every wind you meet comes from it:
+The wind blows from high pressure to low, turned aside by the world's spin: to the right north of the equator, to the left south of it. One field of pressure lies over the whole world, and every wind you meet comes from it, but for the short squall that rushes out ahead of a [thunderstorm's rain](Storms#showers-thunderstorms-and-squalls):
 
 - **The belts.** They follow from the world's own climate, from how much colder the poles are than the equator. Near the equator lies the Hadley cell, about 25° to 30° wide in a world of the game's own climate, and inside it the trade winds blow from the east. Near its edge lie belts of high pressure, where the wind is light and the air dry. Poleward of it the westerlies blow, driven by the depressions that cross there. The game's world cools evenly all the way to its poles, so its westerlies reach the poles: there are no polar easterlies.
 - **The land.** A wide land builds high pressure over itself in winter, when it is colder than the sea, and low pressure in summer, when it is warmer. A small island is too small to build either.

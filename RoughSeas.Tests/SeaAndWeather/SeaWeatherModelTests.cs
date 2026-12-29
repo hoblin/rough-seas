@@ -20,7 +20,7 @@ public class SeaWeatherModelTests
     private static (double X, double Z) YearMean(double z)
     {
         var winds = Enumerable.Range(0, (int)(Fixtures.HoursPerYear / Fixtures.HoursPerDay / DaysPerSample))
-            .Select(sample => Model.Wind(X, z, sample * DaysPerSample * Fixtures.HoursPerDay)).ToArray();
+            .Select(sample => Model.LargeWind(X, z, sample * DaysPerSample * Fixtures.HoursPerDay)).ToArray();
         return (winds.Average(wind => wind.X), winds.Average(wind => wind.Z));
     }
 
@@ -34,7 +34,7 @@ public class SeaWeatherModelTests
         Assert.All(Samples, sample =>
         {
             Assert.Equal(Model.Wind(sample.X, sample.Z, sample.Hours), other.Wind(sample.X, sample.Z, sample.Hours));
-            Assert.Equal(Model.RainCloudness(sample.X, sample.Z, sample.Hours), other.RainCloudness(sample.X, sample.Z, sample.Hours));
+            Assert.Equal(Model.RainMmPerHour(sample.X, sample.Z, sample.Hours), other.RainMmPerHour(sample.X, sample.Z, sample.Hours));
         });
     }
 
@@ -175,5 +175,54 @@ public class SeaWeatherModelTests
             var (x, centreZ) = low.CentreAt(1000);
             Assert.Contains(low, Model.Lows.Near(x, centreZ, 1000));
         });
+    }
+
+    private const double Midsummer = 58 * Fixtures.HoursPerDay, Dawn = 5, Afternoon = 16;
+
+    private static ConvectiveStorm[] StormsOverSummerLand(double clock)
+    {
+        const int placesEast = 6, daysOn = 4;
+        const double apart = 3000, around = 700, mostlyLand = 0.2;
+        var places = Enumerable.Range(0, placesEast).SelectMany(east => new[] { 30, 40, 50 }.Select(degrees => (X: X + (east - placesEast / 2) * apart, Z: ZAt(degrees))))
+            .Where(at => Model.SeaShareAt(at.X, at.Z) < mostlyLand).ToArray();
+        return [.. places.SelectMany(at => Enumerable.Range(0, daysOn).SelectMany(day => Model.SmallStorms.Alive(at.X, at.Z, Midsummer + day * Fixtures.HoursPerDay + clock, around)))];
+    }
+
+    [Fact]
+    public void GrowsThunderstormsOverLandOnSummerAfternoonsAndFewBeforeDawn()
+    {
+        var afternoon = StormsOverSummerLand(Afternoon);
+
+        Assert.Contains(afternoon, storm => storm.Kind == ConvectiveKind.Thunderstorm);
+        Assert.True(StormsOverSummerLand(Dawn).Length < afternoon.Length / 4.0);
+    }
+
+    [Fact]
+    public void RainsAndBlowsWhereAThunderstormStandsMoreThanTheLargeWeatherDoes()
+    {
+        const double insideGusts = 0.9;
+        var cell = StormsOverSummerLand(Afternoon).SelectMany(storm => storm.Downpours).First();
+        var hours = cell.CutHours;
+        var (x, z) = cell.At(hours);
+        var large = Model.LargeWind(x, z, hours);
+        var metres = insideGusts * cell.GustFrontMetres(hours);
+        var (downwindX, downwindZ) = (x + Model.Globe.Blocks(metres * large.X / large.Speed), z + Model.Globe.Blocks(metres * large.Z / large.Speed));
+        var (wind, largeThere) = (Model.Wind(downwindX, downwindZ, hours), Model.LargeWind(downwindX, downwindZ, hours));
+
+        Assert.True(Model.RainMmPerHour(x, z, hours) > Model.LargeRainMmPerHour(x, z, hours));
+        Assert.True((wind.X - largeThere.X) * large.X > 0);
+        Assert.True((wind.Z - largeThere.Z) * large.Z > 0);
+        Assert.True(Model.GustyWinds(downwindX, downwindZ, hours).First().Mps > largeThere.Speed);
+    }
+
+    [Fact]
+    public void CarriesItsStormsWithTheFreeWindAndTheThermalWindOverIt()
+    {
+        var z = ZAt(45);
+        var (freeX, _) = Model.Pressure.Free(X, z, Midsummer);
+        var (steerX, _) = Model.CellSteering(X, z, Midsummer);
+        var warmerSouth = Eastward(z, towardX: 1);
+
+        Assert.True((steerX - freeX) * warmerSouth > 0);
     }
 }

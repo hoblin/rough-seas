@@ -8,7 +8,7 @@ public class SeaWeatherConfig
     public BeaufortForce[] Beaufort = [];
     public double[] SeaBuildHours = [0];
     public double SeaSampleHours;
-    public ShowersConfig Showers = new();
+    public ConvectionConfig Convection = new();
     public AirConfig Air = new();
     public ThermalConfig Thermal = new();
     public LowsConfig Lows = new();
@@ -26,16 +26,36 @@ public class AirConfig
     public double ForgottenShare;
     public double AirDensity;
     public double RadiativeCoolingKelvinPerDay;
+    public double ColumnCoolingWatts;
+
+    /// <summary>The vapour just above the lowest kilometre over the mean of it, falling away with height as it does.</summary>
+    public double VapourJustAboveOverMean => VapourOfColumnOverKilometre * BoundaryLayerMetres / VapourScaleMetres;
+
+    /// <summary>All the vapour above the lowest kilometre over all in it, falling away so.</summary>
+    public double VapourOfColumnOverKilometre => 1 / (Math.Exp(BoundaryLayerMetres / VapourScaleMetres) - 1);
     public double SurfacePascals;
     public double BoundaryLayerMetres;
     public double SeaTransfer;
     public double LandMixingKm;
     public double GustMps;
+    public double EntrainmentMps;
+    public double VapourScaleMetres;
+    public GroundLaw Ground = new();
     public int DivergenceStepBlocks;
     public int CoarseNodeBlocks;
     public double TraceRainMmPerHour;
     public double HeavyRainMmPerHour;
     public double InPlayDays;
+
+    /// <summary>A wind with the gusts convection stirs even in a calm.</summary>
+    public double Gusty(double mps) => Math.Sqrt(mps * mps + GustMps * GustMps);
+
+    /// <summary>
+    /// Rain on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain falls above 0.5,
+    /// its rainfall the excess, heaviest at heavy rain.
+    /// </summary>
+    public double Cloudness(double rainMmPerHour) =>
+        rainMmPerHour >= TraceRainMmPerHour ? 0.5 + Math.Min(1, rainMmPerHour / HeavyRainMmPerHour) : 0.5 * rainMmPerHour / TraceRainMmPerHour;
 }
 
 public class LowsConfig
@@ -204,17 +224,6 @@ public class BeaufortForce
     public int Force;
     public string Name = "";
     public double MinMps;
-}
-
-public class ShowersConfig
-{
-    public double SpatialScale;
-    public double TimeScaleHours;
-    public double[][] RainShares = [];
-    public double Span;
-    public double WettestRain;
-
-    public double ShareAt(double rainfall) => Curve.At(RainShares, rainfall);
 }
 
 public class VanillaConfig

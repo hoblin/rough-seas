@@ -15,6 +15,7 @@ namespace RoughSeas.SeaAndWeather;
 public static class SeaWeatherCommands
 {
     private const double DefaultStormRange = 10000;
+    private const double DefaultCellRange = 1000;
     private const double DefaultForecastDays = 30;
     private const double DefaultForecastRange = 60000;
     private const int ForecastLength = 10;
@@ -25,7 +26,6 @@ public static class SeaWeatherCommands
     private static readonly TextCommandResult NoDays = TextCommandResult.Error("Days must be more than 0");
     private const int ForecastBearings = 12;
     private static readonly double[] ForecastReaches = [0.08, 0.15, 0.25, 0.4, 0.6, 0.8];
-    private const int DefaultPictureRadius = 20000;
     private const double DefaultFilmDays = 108;
     private const double DefaultSeriesDays = 10;
     private const double DefaultSeriesStepHours = 3;
@@ -59,6 +59,25 @@ public static class SeaWeatherCommands
                 {
                     var (pos, range) = (args.Caller.Pos.Clone(), (double)args[0]);
                     return Later(sea, sapi, args, () => Storms(sea, sapi, pos, range));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("cells")
+                .WithDescription("The showers, thunderstorms and squalls alive within a range of a position, nearest first, with each one's downpours, light rain, gust fronts and lightning")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("range", DefaultCellRange),
+                    sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var (range, pos) = ((double)args[0], ((Vec3d)args[1]).Clone());
+                    return Later(sea, sapi, args, () => Cells(sea, sapi, pos, range));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("food")
+                .WithDescription("What a position offers a shower or a thunderstorm now: the surface air lifted through the column above it, the lift that may set it off, and how many storms an hour the air feeds")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var pos = ((Vec3d)args[0]).Clone();
+                    return Later(sea, sapi, args, () => Food(sea, pos));
                 })
             .EndSubCommand()
             .BeginSubCommand("forecast")
@@ -98,7 +117,7 @@ public static class SeaWeatherCommands
                 .HandleWith(args => TextCommandResult.Success(Stage(sea, sapi, args.Caller.Pos, (string)args[0], (double)args[1], (double)args[2])))
             .EndSubCommand()
             .BeginSubCommand("rain")
-                .WithDescription("The worldgen climate here as the model reads it and as the world gives it, and the share of hours the model rains here over the coming days, from showers and from the air's own rain")
+                .WithDescription("The worldgen climate here as the model reads it and as the world gives it, and the share of the time the model rains here over the coming days, from the large weather and from showers and thunderstorms")
                 .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultForecastDays),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
@@ -120,10 +139,10 @@ public static class SeaWeatherCommands
                 })
             .EndSubCommand()
             .BeginSubCommand("draw")
-                .WithDescription("Draws the weather round a place as a picture, a pixel square for each climate cell, some hours from now: " + LayerCodes)
+                .WithDescription("Draws the weather round a place as a picture, a pixel square for each climate cell, or finer for the showers and lightning, some hours from now; radius 0 is the layer's own: " + LayerCodes)
                 .WithArgs(sapi.ChatCommands.Parsers.Word("layer", LayerNames),
                     sapi.ChatCommands.Parsers.OptionalDouble("hours", 0),
-                    sapi.ChatCommands.Parsers.OptionalInt("radius", DefaultPictureRadius),
+                    sapi.ChatCommands.Parsers.OptionalInt("radius", 0),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
                 {
@@ -132,11 +151,11 @@ public static class SeaWeatherCommands
                 })
             .EndSubCommand()
             .BeginSubCommand("film")
-                .WithDescription("Draws the weather round a place as a picture every few hours over the coming days, a frame a picture in one folder: " + LayerCodes)
+                .WithDescription("Draws the weather round a place as a picture every few hours over the coming days, a frame a picture in one folder; radius 0 is the layer's own: " + LayerCodes)
                 .WithArgs(sapi.ChatCommands.Parsers.Word("layer", LayerNames),
                     sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultFilmDays),
                     sapi.ChatCommands.Parsers.OptionalDouble("step", DefaultFilmStepHours),
-                    sapi.ChatCommands.Parsers.OptionalInt("radius", DefaultPictureRadius),
+                    sapi.ChatCommands.Parsers.OptionalInt("radius", 0),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
                 {
@@ -173,23 +192,38 @@ public static class SeaWeatherCommands
         var current = sea.CurrentAt(pos.X, pos.Z);
         return $"{api.Side} at {Coordinates(api, pos.X, pos.Z)}, latitude {Latitude(api, pos.Z):0.0}°, hour {sea.Clock.Hours:0.00}: "
             + $"wind from {state.WindFromDegrees:0}° at {state.WindSpeed:0.0} m/s, Beaufort {state.Beaufort} ({force.Name}); "
-            + $"waves {state.WaveHeight:0.0} m every {state.WavePeriod:0.0} s; {storm}, rain {Rainfall(api, pos):P0}; "
+            + $"waves {state.WaveHeight:0.0} m every {state.WavePeriod:0.0} s; {storm}, rain {Rainfall(api, pos):P0} ({sea.Source.Sample(pos.X, pos.Z).RainMmPerHour:0.0} mm/h on the map); "
             + $"current toward {current.TowardDegrees:0}° at {current.Speed:0.00} m/s, water {current.WaterCelsius:0.0} °C{FromCurrent(current)}; "
             + $"vanilla wind ({vanilla.X:0.00}, {vanilla.Z:0.00})";
     }
 
     private static string Rain(SeaWeatherSystem sea, Vec3d pos, double span, ClimateCondition? world)
     {
+        const double stepHours = 0.1;
         var weather = sea.Model.Weather;
         var (celsius, rainfall) = weather.Climate.At(pos.X, pos.Z);
         var now = sea.Clock.Hours;
-        var hours = Enumerable.Range(0, (int)Math.Ceiling(span)).Select(hour => now + hour).ToArray();
-        var raining = hours.Count(hour => SeaWeatherModel.Rains(weather.RainCloudness(pos.X, pos.Z, hour)));
-        var rising = hours.Count(hour => SeaWeatherModel.Rains(weather.AirCloudness(pos.X, pos.Z, hour)));
+        var hours = Enumerable.Range(0, (int)Math.Ceiling(span / stepHours)).Select(step => now + step * stepHours).ToArray();
+        bool[] Raining(System.Func<double, double> rain) => hours.Select(hour => SeaWeatherModel.Rains(sea.Config.Air.Cloudness(rain(hour)))).ToArray();
+        double Share(bool[] raining) => (double)raining.Count(wet => wet) / raining.Length;
+        string Spells(bool[] raining)
+        {
+            var spells = new List<double>();
+            var run = 0;
+            foreach (var wet in raining.Append(false))
+            {
+                if (wet) run++;
+                else if (run > 0) (spells, run) = (spells.Append(run * stepHours).ToList(), 0);
+            }
+            return spells.Count == 0 ? "no spells" : $"{spells.Count} spells, the longest {spells.Max():0.0} h, {spells.Count(hoursLong => hoursLong >= 12)} of 12 h or more";
+        }
+        var all = Raining(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
+        var large = Raining(hour => weather.LargeRainMmPerHour(pos.X, pos.Z, hour));
+        var cells = Raining(hour => weather.SmallStorms.At(pos.X, pos.Z, hour).RainMmPerHour);
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
-            + $"Over the next {span:0} hours it rains {(double)raining / hours.Length:P1} of the hours, from rising air {(double)rising / hours.Length:P1}; "
-            + $"showers alone would rain {sea.Config.Showers.ShareAt(rainfall):P1} of them";
+            + $"Over the next {span:0} hours it rains {Share(all):P1} of the time ({Spells(all)}): the large weather {Share(large):P1} ({Spells(large)}), "
+            + $"showers and thunderstorms {Share(cells):P1} ({Spells(cells)})";
     }
 
     private static string Storms(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
@@ -220,6 +254,35 @@ public static class SeaWeatherCommands
             + $"heading {heading:0}° at {speed:0} blocks/h, born {now - low.BornHours:0} h ago, {low.DiesHours - now:0} h left";
     }
 
+    private static string Cells(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
+    {
+        var now = sea.Clock.Hours;
+        var found = sea.Model.Weather.SmallStorms.Alive(pos.X, pos.Z, now, range).Select(storm =>
+        {
+            var falling = storm.Downpours.Where(cell => cell.IsAlive(now)).ToArray();
+            var light = storm.Light is { } rain && rain.Falls(now) ? rain : null;
+            var (x, z) = light?.At(now) ?? falling[0].At(now);
+            var downpours = falling.Length == 0 ? "no downpours left" : $"{falling.Length} downpours of {falling.Min(cell => cell.PeakMmPerHour):0} to {falling.Max(cell => cell.PeakMmPerHour):0} mm/h, "
+                + $"{falling.Min(cell => 2 * cell.RadiusMetres) / 1000:0.0} to {falling.Max(cell => 2 * cell.RadiusMetres) / 1000:0.0} km across, tops to {falling.Max(cell => cell.TopMetres) / 1000:0.0} km, "
+                + $"gust fronts to {falling.Max(cell => cell.GustFrontMps(now)):0.0} m/s, {falling.Sum(cell => cell.StrikesPerMinute):0.00} strikes a minute";
+            var lightly = light == null ? "no light rain round it" : $"light rain of {light.MmPerHour:0.0} mm/h, {2 * light.RadiusMetres(now) / 1000:0} km across";
+            return $"{ConvectiveWords.Of(storm.Kind)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
+                + $"grown of {storm.CellCount} cells; {downpours}; {lightly}; born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";
+        }).ToArray();
+        return found.Length == 0 ? $"No showers or thunderstorms within {range:0} blocks" : string.Join("\n", found);
+    }
+
+    private static string Food(SeaWeatherSystem sea, Vec3d pos)
+    {
+        var food = sea.Model.Weather.Convection.At(pos.X, pos.Z, sea.Clock.Hours);
+        var sounding = food.Sounding;
+        return $"Surface air {sounding.ParcelCelsius:0.0} °C with {food.Humidity * 1000:0.0} g/kg under a column of {food.ColumnCelsius:0.0} °C, sea {food.SeaShare:P0}: "
+            + $"cloud base {sounding.LclMetres:0} m, free from {sounding.LfcMetres:0} m to {sounding.ElMetres:0} m, CAPE {sounding.Cape:0} J/kg, "
+            + $"{sounding.LclExcessKelvin:0.0} K against the column at its base and {food.TriggerKelvin:0.0} K from {food.LiftMps * 100:0.0} cm/s of lift: {(food.Triggered ? "set off" : "held back")}; "
+            + $"wet bulb {sounding.WetBulbCelsius:0.0} °C, DCAPE {sounding.Dcape:0} J/kg; {(food.Stirring ? "stirred from below" : "no thermals")}, feeding {food.StormsPerHour:0.00} storms an hour; "
+            + $"storms move toward {Compass.TowardDegrees(food.SteerX, food.SteerZ):0}° at {Math.Sqrt(food.SteerX * food.SteerX + food.SteerZ * food.SteerZ):0.0} m/s";
+    }
+
     private static string[] LayerNames => WeatherLayer.All.Select(layer => layer.Code).ToArray();
 
     private static string LayerCodes => string.Join(", ", LayerNames);
@@ -245,12 +308,14 @@ public static class SeaWeatherCommands
     private static string Draw(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double hours)
     {
         var picture = new WeatherPicture(sea.Model.Weather, sea.Climate.Map.Static);
+        radius = radius > 0 ? radius : layer.RadiusBlocks;
         return picture.Draw(layer, pos.X, pos.Z, radius, hours, $"hour {hours:0}", Path.Combine(PictureFolder, $"{layer.Code}-{hours:0}-{(int)pos.X}-{(int)pos.Z}.png"));
     }
 
     private static string Film(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double fromHours, double hours, double stepHours, double hoursPerDay)
     {
         var picture = new WeatherPicture(sea.Model.Weather, sea.Climate.Map.Static);
+        radius = radius > 0 ? radius : layer.RadiusBlocks;
         var folder = Path.Combine(PictureFolder, $"film-{layer.Code}-{fromHours:0}-{(int)pos.X}-{(int)pos.Z}");
         var started = DateTime.UtcNow;
         var frames = (int)Math.Floor(hours / stepHours) + 1;
@@ -258,7 +323,8 @@ public static class SeaWeatherCommands
         {
             var at = fromHours + frame * stepHours;
             var day = at / hoursPerDay;
-            picture.Draw(layer, pos.X, pos.Z, radius, at, $"day {day:0.00}, month {sea.Model.Weather.YearRel(at) * 12 + 1:0.0}", WeatherPicture.Frame(folder, layer, frame));
+            var clock = TimeSpan.FromHours((day - Math.Floor(day)) * 24);
+            picture.Draw(layer, pos.X, pos.Z, radius, at, $"day {Math.Floor(day):0} {clock:hh\\:mm}, month {sea.Model.Weather.YearRel(at) * 12 + 1:0.0}", WeatherPicture.Frame(folder, layer, frame));
             if (frame % 20 == 0) sea.Log("film {0}: frame {1} of {2}, {3:0} s", layer.Code, frame + 1, frames, (DateTime.UtcNow - started).TotalSeconds);
         }
         return $"{frames} frames in {folder}";

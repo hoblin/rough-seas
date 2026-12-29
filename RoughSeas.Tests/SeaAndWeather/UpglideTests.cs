@@ -4,28 +4,47 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class UpglideTests
 {
-    private const int StepBlocks = 500;
+    private const double FreshMps = 10;
+    private const double SecondsPerDay = 86400;
 
-    private static double CelsiusFallingEast(double x, double z, double hours) => 10 - Fixtures.BlockMetres * x / 100000;
+    /// <summary>How fast clear air sinks as it cools to space, about half a centimetre a second (Hartmann, Global Physical Climatology).</summary>
+    private const double SlowestSinkingMps = 0.004, FastestSinkingMps = 0.007;
 
-    private static Upglide Glide(double eastMps, double heating = 0) =>
-        new(new Globe(_ => 0.5, Fixtures.BlockMetres), 0.01, heating, (_, _, _) => (eastMps, 0), CelsiusFallingEast, StepBlocks);
+    private sealed class ColderEast : ISurroundings
+    {
+        private const double KelvinPerMetre = -1.0 / 100000;
+
+        public Around At(double x, double z, double hours) => new(GradientX: KelvinPerMetre, GradientZ: 0, Celsius: 10, SeaShare: 1, SeaCelsius: 10);
+
+        public void Forget() { }
+    }
+
+    private static double Rises(double eastwardMps, double coolingKelvinPerDay = 0, double tropics = 0) =>
+        new Upglide(Fixtures.Config().Lows.BuoyancyFrequency, -coolingKelvinPerDay / SecondsPerDay, (_, _, _) => (eastwardMps, 0), new ColderEast(), (_, _) => tropics)
+            .MetresPerSecond(x: 0, z: 0, hours: 0);
 
     [Fact]
-    public void LiftsAirBlownTowardColderAir()
+    public void LiftsAirAPassingLowBlowsTowardColderAirAndSinksItTowardWarmer()
     {
-        Assert.Equal(0.0346, Glide(eastMps: 10).MetresPerSecond(0, 0, 0), 4);
+        Assert.True(Rises(eastwardMps: FreshMps) > 0);
+        Assert.True(Rises(eastwardMps: -FreshMps) < 0);
     }
 
     [Fact]
-    public void SinksStillAirAsItCoolsToSpace()
+    public void LiftsItTheFasterTheHarderTheLowBlows()
     {
-        Assert.Equal(-0.0060, Glide(eastMps: 0, heating: -1.5 / 86400).MetresPerSecond(0, 0, 0), 4);
+        Assert.True(Rises(eastwardMps: 2 * FreshMps) > Rises(eastwardMps: FreshMps));
     }
 
     [Fact]
-    public void SinksAirBlownTowardWarmerAir()
+    public void SinksClearAirAsFastAsItCoolsToSpaceWhereNoLowPasses()
     {
-        Assert.Equal(-0.0346, Glide(eastMps: -10).MetresPerSecond(0, 0, 0), 4);
+        Assert.InRange(-Rises(eastwardMps: 0, Fixtures.Config().Air.RadiativeCoolingKelvinPerDay), SlowestSinkingMps, FastestSinkingMps);
+    }
+
+    [Fact]
+    public void LiftsNothingAlongTheTropicsEvenAir()
+    {
+        Assert.Equal(0, Rises(eastwardMps: FreshMps, tropics: 1));
     }
 }

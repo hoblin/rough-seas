@@ -64,6 +64,7 @@ public class ClimateModSystem : ModSystem
         map = new Lazy<ClimateMap>(() => CreateMap(sapi));
         sapi.Event.SaveGameLoaded += () => Calibration.Load(sapi.WorldManager.SaveGame.GetData(CalibrationKey));
         sapi.Event.GameWorldSave += () => sapi.WorldManager.SaveGame.StoreData(CalibrationKey, Calibration.ToBytes());
+        ForcedLand.Attach();
         new ClimateServer(this, sapi).Start();
         ClimateCommands.Register(this, sapi);
     }
@@ -78,7 +79,9 @@ public class ClimateModSystem : ModSystem
     public override void Dispose()
     {
         VanillaTemperature.Detach(api.Side);
-        if (api.Side == EnumAppSide.Server) GenLayerLock.Detach();
+        if (api.Side != EnumAppSide.Server) return;
+        GenLayerLock.Detach();
+        ForcedLand.Detach();
     }
 
     public IClientNetworkChannel Channel(ICoreClientAPI capi) => capi.Network.GetChannel(ChannelName);

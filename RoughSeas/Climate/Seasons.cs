@@ -4,6 +4,9 @@ using Vintagestory.API.MathTools;
 
 namespace RoughSeas.Climate;
 
+/// <summary>The sun over a place: now, W/m², its mean over the day, and how much of the day is dark.</summary>
+public readonly record struct Sunshine(double Watts, double MeanWatts, double DarkShare);
+
 /// <summary>
 /// The swing of the seasons round a place's yearly mean: vanilla's on land; on the sea the sun's yearly swing times the
 /// sea's measured gain, late by its measured lag; a place's air between the two by its share of sea. Lags are shares of the
@@ -50,6 +53,15 @@ public class Seasons
     public double Correction(double latitude, double yearRel, float? seasonOverride, double seaShare) =>
         seaShare * (Sea(latitude, yearRel, seasonOverride) - Land(latitude, yearRel, seasonOverride));
 
+    /// <summary>The sun above the air, highest at noon; a season override gives both hemispheres its season, as vanilla's does.</summary>
+    public Sunshine Sun(double latitude, double yearRel, double dayRel, float? seasonOverride)
+    {
+        var summer = Math.Cos(2 * Math.PI * ((seasonOverride ?? yearRel) - LongestDayYearRel)) * (seasonOverride != null && latitude < 0 ? -1 : 1);
+        var (north, declination) = (latitude * Math.PI / 2, config.AxialTiltDegrees * GameMath.DEG2RAD_DOUBLE * summer);
+        var height = Math.Sin(north) * Math.Sin(declination) - Math.Cos(north) * Math.Cos(declination) * Math.Cos(2 * Math.PI * dayRel);
+        return new Sunshine(config.SolarConstantWattsPerSquareMetre * Math.Max(0, height), DailySun(north, declination), 1 - Sunset(north, declination) / Math.PI);
+    }
+
     private double SunSwingAt(double latitude)
     {
         var degrees = Math.Min(90, Math.Abs(latitude) * 90);
@@ -71,9 +83,12 @@ public class Seasons
         return 2 * Math.Sqrt(along * along + across * across) / DaysSampled / 1000;
     }
 
+    /// <summary>The sun's angle from noon when it sets.</summary>
+    private static double Sunset(double latitude, double declination) => Math.Acos(Math.Clamp(-Math.Tan(latitude) * Math.Tan(declination), -1, 1));
+
     private double DailySun(double latitude, double declination)
     {
-        var sunset = Math.Acos(Math.Clamp(-Math.Tan(latitude) * Math.Tan(declination), -1, 1));
+        var sunset = Sunset(latitude, declination);
         return config.SolarConstantWattsPerSquareMetre / Math.PI
             * (sunset * Math.Sin(latitude) * Math.Sin(declination) + Math.Cos(latitude) * Math.Cos(declination) * Math.Sin(sunset));
     }

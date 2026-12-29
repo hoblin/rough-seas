@@ -2,11 +2,11 @@ Vanilla sets each map region's wind by a wind pattern: a named strength, rolled 
 
 ## Our patterns
 
-We add 13 patterns, `roughseas-force0` to `roughseas-force12`, one per Beaufort force. Each region carries the one for the strongest wind in it, at that wind's exact strength, so a mod that reads the pattern's name learns the force, and one that reads its strength learns the wind.
+We add 13 patterns, `roughseas-force0` to `roughseas-force12`, one per Beaufort force. Each region carries the one for the strongest wind the lows, the highs and the belts blow in it, at that wind's exact strength, so a mod that reads the pattern's name learns the force, and one that reads its strength learns the wind.
 
 We hold a region with a lease: we set its pattern to run for one game hour, and every two seconds, while the region still carries the pattern we set, we set it again to the wind of the moment and the hour starts over. So our pattern never runs out on its own, and vanilla's own rolls never reach a region we hold.
 
-Within a region, the wind still differs from place to place: `GetWindSpeedAt` adds our local wind on top of the region's pattern, and gives it our direction ([Reading the weather](Reading-the-Weather)).
+Within a region, the wind still differs from place to place: `GetWindSpeedAt` adds our local wind on top of the region's pattern, and gives it our direction ([Reading the weather](Reading-the-Weather)). The gust front of a [thunderstorm or a squall](Storms#showers-thunderstorms-and-squalls) is in that local wind and not in the pattern, since it blows over a small part of a region.
 
 ## Setting a pattern yourself
 

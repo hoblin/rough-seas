@@ -6,7 +6,7 @@ using Vintagestory.GameContent;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// Leases each region's wind to the map: the Beaufort pattern of the strongest wind in the region, at its exact
+/// Leases each region's wind to the map: the Beaufort pattern of the strongest wind of the large weather in the region, at its exact
 /// strength, one lease at a time. A pattern set from outside (a command, another mod) keeps the region until it ends.
 /// </summary>
 public class RegionWinds(SeaWeatherSystem sea)

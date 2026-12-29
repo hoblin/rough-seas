@@ -24,11 +24,13 @@ public readonly record struct SeaState(
     public double WindFromDegrees => Compass.FromDegrees(WindX, WindZ);
 }
 
+/// <param name="Strikes">Ground strikes from showers and thunderstorms, a square kilometre an hour.</param>
+/// <param name="ChillKelvin">How much colder a storm's outflow has made the air here, already taken from <see cref="AirWarmth"/>.</param>
 public readonly record struct SeaSample(
     double WindX,
     double WindZ,
     double StormPresence,
-    double RainCloudness,
+    double RainMmPerHour,
     double WaveHeight,
     double WavePeriod,
     double CurrentX,
@@ -38,7 +40,20 @@ public readonly record struct SeaSample(
     double AirWarmth = 0,
     double StormRank = 0,
     double EverydayWaveHeight = 0,
-    double EverydayWavePeriod = 0)
+    double EverydayWavePeriod = 0,
+    double Strikes = 0,
+    double ChillKelvin = 0)
 {
     public double WindSpeed => Math.Sqrt(WindX * WindX + WindZ * WindZ);
+
+    /// <summary>The large weather it holds with what the storms there add to it.</summary>
+    public SeaSample With(ConvectionHere storms) => this with
+    {
+        WindX = WindX + storms.GustX,
+        WindZ = WindZ + storms.GustZ,
+        RainMmPerHour = RainMmPerHour + storms.RainMmPerHour,
+        AirWarmth = AirWarmth - storms.CoolingKelvin,
+        Strikes = storms.Strikes,
+        ChillKelvin = storms.CoolingKelvin
+    };
 }

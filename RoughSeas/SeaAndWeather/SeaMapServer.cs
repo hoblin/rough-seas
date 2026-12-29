@@ -24,7 +24,7 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
 
     /// <summary>The map as the clients near it hold it, from the snapshots sent them.</summary>
     public SeaMap Sent { get; } = new(sea.Config, sea.Clock, () => sapi.WorldManager.RegionSize, () => sapi.World.ElapsedMilliseconds / 1000.0,
-        () => sapi.World.Calendar?.HoursPerDay ?? 24);
+        () => sea.BlockMetres, () => sapi.World.Calendar?.HoursPerDay ?? 24);
 
     private SeaModel Model => sea.Model;
 
@@ -55,8 +55,10 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
         var (wetX, wetZ) = (regionX * regionSize + wettest % side * Config.CellBlocks, regionZ * regionSize + wettest / side * Config.CellBlocks);
         var water = samples[wettest].WaveHeight > 0 ? CellSamples.Select(at => (wetX + at.X * Config.CellBlocks, wetZ + at.Z * Config.CellBlocks)).ToArray() : [];
         var generations = Enumerable.Range(0, 3).Select(i => Model.GenerationOf(regionX, regionZ, firstSlot + i, water)).ToArray();
-        sea.Log("snapshot of region {0} {1} at hour {2:F2}: {3:F0} ms", regionX, regionZ, now, (DateTime.UtcNow - started).TotalMilliseconds);
-        return SeaMapSnapshot.Of(regionX, regionZ, now, Model.RegionMps(regionX, regionZ, now), side, samples, firstSlot, generations);
+        var untilStale = now + sea.Clock.HoursIn(Config.UpdateSeconds) + sea.Clock.HoursAt(Config.StaleSeconds);
+        var storms = Model.Weather.SmallStorms.Reaching(regionX * regionSize, regionZ * regionSize, (regionX + 1) * regionSize, (regionZ + 1) * regionSize, now, untilStale);
+        sea.Log("snapshot of region {0} {1} at hour {2:F2}, {3} storms: {4:F0} ms", regionX, regionZ, now, storms.Length, (DateTime.UtcNow - started).TotalMilliseconds);
+        return SeaMapSnapshot.Of(regionX, regionZ, now, Model.RegionMps(regionX, regionZ, now), side, samples, firstSlot, generations, StormsNear.Of(storms));
     }
 
     private SeaSample Cell(double x, double z, double hours)

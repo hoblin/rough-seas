@@ -1,3 +1,4 @@
+using RoughSeas.Climate;
 using RoughSeas.SeaAndWeather;
 
 namespace RoughSeas.Tests.SeaAndWeather;
@@ -5,86 +6,117 @@ namespace RoughSeas.Tests.SeaAndWeather;
 public class AirMassTests
 {
     private const int CellBlocks = 512;
+    private const double KmPerCell = CellBlocks * Fixtures.BlockMetres / 1000;
     private const double Now = 1000;
     private const double Coast = 0;
+    private const double FreshMps = 10;
+    private const double LiftMps = 0.02;
 
-    private class SeaWestOfCoast(double sea, double land, double usualLand, double wetness = 1) : IAirSurface
+    private const double SeaCelsius = 8, WinterLandCelsius = -20;
+
+    /// <summary>How humid ships find the air over the open sea: about 80 percent, day and night (Dai 2006, J. Climate 19).</summary>
+    private const double DriestAtSea = 0.7, MoistestAtSea = 0.9;
+
+    private class SeaWestOfCoast(double seaCelsius, double landCelsius, double wetness) : IAirSurface
     {
-        public Surface At(double x, double z, double hours) => x < Coast ? new Surface(sea, 1, 1) : new Surface(land, wetness, 0);
+        public Surface At(double x, double z, double hours) => new(landCelsius, seaCelsius, wetness, SeaShare: x < Coast ? 1 : 0);
 
-        public double UsualCelsius(double x, double z, double hours) => x < Coast ? sea : usualLand;
+        public double UsualCelsius(double x, double z, double hours) => x < Coast ? seaCelsius : landCelsius;
     }
 
-    private class OpenWater(double water, double usualAir) : IAirSurface
-    {
-        public Surface At(double x, double z, double hours) => new(water, 1, 1);
+    private static readonly IAirSurface FrozenLandEastOfTheSea = new SeaWestOfCoast(SeaCelsius, WinterLandCelsius, wetness: 1);
 
-        public double UsualCelsius(double x, double z, double hours) => usualAir;
+    /// <summary>The air over a country in the dark, without the day's sun.</summary>
+    private static AirMass Over(IAirSurface surface, double eastwardMps, double convergeMps = 0, double climbMps = 0)
+    {
+        var air = Fixtures.Config().Air;
+        var polarNight = new Sunshine(Watts: 0, MeanWatts: 0, DarkShare: 1);
+        return new AirMass(air, near: surface, far: surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks,
+            wind: (x, z, hours) => new AirStep(x, z, hours, eastwardMps, WindZ: 0, Seconds: 0, Under: default, convergeMps, climbMps, GlideMps: 0),
+            new OpenSea(air, Fixtures.Config().Lows.Surface.Ratio), new Ground(air, (_, _, _) => 0, (_, _) => polarNight),
+            new Sky(air, ConvectionPlace.Overhead, (_, _) => 0), ConvectionPlace.MuggyAfternoon.Convection(), ConvectionPlace.Overhead);
     }
 
-    private static AirMass Air(IAirSurface surface, double eastMps, double risingMps = 0) =>
-        new(Fixtures.Config().Air, surface, surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks, (_, _, _) => (eastMps, 0), _ => 1, (_, _, _) => risingMps, (_, _, _) => risingMps);
+    private static AirState Inland(double km, double eastwardMps) =>
+        Over(FrozenLandEastOfTheSea, eastwardMps).At(Math.Round(km / KmPerCell) * CellBlocks, z: 0, Now);
+
+    private static AirState AtSea(double convergeMps = 0, double climbMps = 0) =>
+        Over(FrozenLandEastOfTheSea, FreshMps, convergeMps, climbMps).At(x: Coast - CellBlocks, z: 0, Now);
 
     [Fact]
-    public void BringsTheSeasMildnessOntoTheCoastWithAnOnshoreWind()
+    public void BringsTheSeasMildnessInlandWithAWindOffItAndLosesItOnTheWay()
     {
-        var air = Air(new SeaWestOfCoast(sea: 8, land: -20, usualLand: -20), eastMps: 10);
-        Assert.InRange(air.At(5 * CellBlocks, 0, Now).WarmthCelsius, 15, 28);
-    }
+        var (coast, inland, deepInland) = (Inland(km: 500, FreshMps), Inland(km: 3000, FreshMps), Inland(km: 20000, FreshMps));
 
-    [Fact]
-    public void LeavesTheCoastItsOwnColdWithAnOffshoreWind()
-    {
-        var air = Air(new SeaWestOfCoast(sea: 8, land: -20, usualLand: -20), eastMps: -10);
-        Assert.Equal(0, air.At(5 * CellBlocks, 0, Now).WarmthCelsius, 1);
-    }
-
-    [Fact]
-    public void KeepsHalfTheSeasMildnessThreeThousandKilometresInland()
-    {
-        var air = Air(new SeaWestOfCoast(sea: 8, land: -20, usualLand: -20), eastMps: 10);
-        Assert.InRange(air.At(30 * CellBlocks, 0, Now).WarmthCelsius, 11, 15);
-    }
-
-    [Fact]
-    public void LosesTheSeasMildnessDeepInAContinent()
-    {
-        var air = Air(new SeaWestOfCoast(sea: 8, land: -20, usualLand: -20), eastMps: 10);
-        Assert.Equal(0, air.At(100 * CellBlocks, 0, Now).WarmthCelsius, 1);
+        Assert.True(coast.WarmthCelsius > inland.WarmthCelsius);
+        Assert.True(inland.WarmthCelsius > deepInland.WarmthCelsius);
+        Assert.Equal(0, deepInland.WarmthCelsius, tolerance: 1);
     }
 
     [Fact]
-    public void WarmsTheAirOverOpenWaterInAPolarWinter()
+    public void LeavesTheCoastItsOwnColdWithAWindOffTheLand()
     {
-        var air = Air(new OpenWater(water: -1.8, usualAir: -25), eastMps: 10);
-        Assert.InRange(air.At(0, 0, Now).WarmthCelsius, 20, 23.2);
+        Assert.Equal(0, Inland(km: 500, -FreshMps).WarmthCelsius, tolerance: 1);
     }
 
     [Fact]
-    public void TakesUpMoistureOverTheSea()
+    public void KeepsMoreThanAThirdAndLessThanTwoThirdsOfTheSeasMildnessAsFarInlandAsMoscow()
     {
-        var air = Air(new OpenWater(water: 20, usualAir: 20), eastMps: 10);
-        Assert.Equal(0.01448, air.At(0, 0, Now).Humidity, 4);
+        const double kmFromTheAtlantic = 3000;
+        var kept = Inland(kmFromTheAtlantic, FreshMps).WarmthCelsius / (SeaCelsius - WinterLandCelsius);
+
+        Assert.InRange(kept, 1.0 / 3, 2.0 / 3);
+    }
+
+    [Fact]
+    public void SettlesOverTheSeaAsHumidAsShipsFindIt()
+    {
+        const double fairWeatherSinkingMps = 0.002;
+        var air = AtSea(convergeMps: -fairWeatherSinkingMps);
+
+        Assert.InRange(air.Humidity / Moisture.Saturation(air.WarmCelsius, Fixtures.Config().Air.SurfacePascals), DriestAtSea, MoistestAtSea);
     }
 
     [Fact]
     public void DriesOutOverADesert()
     {
-        var air = Air(new SeaWestOfCoast(sea: 20, land: 20, usualLand: 20, wetness: 0), eastMps: 10);
-        Assert.InRange(air.At(100 * CellBlocks, 0, Now).Humidity, 0, 0.001);
+        const double oneGram = 0.001;
+        var desert = new SeaWestOfCoast(seaCelsius: 20, landCelsius: 20, wetness: 0);
+
+        Assert.True(Over(desert, FreshMps).At(200 * CellBlocks, z: 0, Now).Humidity < oneGram);
     }
 
     [Fact]
-    public void RainsWhereMoistAirRises()
+    public void RainsItsWaterOutAsItClimbsASlopeAndKeepsItWhereWindsMeet()
     {
-        var air = Air(new OpenWater(water: 20, usualAir: 20), eastMps: 10, risingMps: 0.01);
-        Assert.InRange(air.RainMmPerHour(0, 0, Now), 0.2, 0.6);
+        var (climbed, met) = (AtSea(climbMps: LiftMps), AtSea(convergeMps: LiftMps));
+
+        Assert.True(climbed.RainedKgPerKg > met.RainedKgPerKg);
+        Assert.True(climbed.Humidity < met.Humidity);
     }
 
     [Fact]
-    public void RainsNothingWhereTheAirSinks()
+    public void GrowsDrierWhereWindsPartAndTheAirAboveSinksIntoIt()
     {
-        var air = Air(new OpenWater(water: 20, usualAir: 20), eastMps: 10, risingMps: -0.01);
-        Assert.Equal(0, air.RainMmPerHour(0, 0, Now));
+        Assert.True(AtSea(convergeMps: -LiftMps).Humidity < AtSea().Humidity);
+    }
+
+    [Fact]
+    public void KeepsItsWaterAsItRunsDownASlope()
+    {
+        Assert.Equal(AtSea().Humidity, AtSea(climbMps: -LiftMps).Humidity, tolerance: 0.02 * AtSea().Humidity);
+    }
+
+    [Fact]
+    public void FeedsStormsOnItsWayOverAWarmSeaWhoseRainWarmsTheColdColumnItBrought()
+    {
+        const double coldLand = 5, warmSea = 24;
+        var coldAirOverWarmWater = new SeaWestOfCoast(warmSea, coldLand, wetness: 0.5);
+        AirState OffTheLand(double cells) => Over(coldAirOverWarmWater, -FreshMps).At(x: Coast - cells * CellBlocks, z: 0, Now);
+        var (ashore, atSea) = (OffTheLand(cells: -4), OffTheLand(cells: 8));
+
+        Assert.Equal(0, ashore.RainedKgPerKg);
+        Assert.True(atSea.RainedKgPerKg > 0);
+        Assert.True(atSea.AboveCelsius > ashore.AboveCelsius);
     }
 }

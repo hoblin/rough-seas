@@ -36,6 +36,9 @@ public sealed class SeaClock
 
     public double HoursAt(double seconds) => seconds * VanillaSpeedOfTime * Pace / SecondsPerGameHour;
 
+    /// <summary>The game hours that go by in some real seconds, at the speed time runs now: more while players sleep.</summary>
+    public double HoursIn(double realSeconds) => realSeconds * speedOfTime() * calendarSpeedMul() / SecondsPerGameHour;
+
     public double SecondsIn(double realSeconds, double speedOfTime) =>
         SecondsAt(realSeconds * speedOfTime * calendarSpeedMul() / SecondsPerGameHour);
 

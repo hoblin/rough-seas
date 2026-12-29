@@ -60,6 +60,7 @@ public class AgentBridgeModSystem : ModSystem
         keys = new UnfocusedKeys();
         sounds = new SoundsPlaying(api);
         soundLog = new SoundLog(api, Mod.Logger);
+        api.Event.LevelFinalize += new RainLog(api, Mod.Logger).Start;
         frameTimer = new FrameTimer(api);
         blackBox = new EntityLoadBlackBox(Mod.Logger);
         recipes = new HandbookRecipe(api);
