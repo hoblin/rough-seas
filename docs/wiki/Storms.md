@@ -74,7 +74,7 @@ A thunderstorm brings a squall of its own too. Its rain drags cold air down, and
 
 ![Showers and thunderstorms over a coast through a summer day, from the weather map](images/weather/showers-day.webp)
 
-*A summer day over a subtropical coast, from the weather map: quiet in the morning, thunderstorms over the land from noon, gone by night. Each small ring is a downpour, yellow in a thunderstorm, orange in a squall and blue in a shower, empty while it still grows; the wide ring round several is the light rain of the storm they have grown into, a bolt marks a downpour striking, and the pale swaths are the ground the downpours crossed.*
+*A summer day over a subtropical coast, from the weather map: quiet in the morning, thunderstorms over the land from noon, gone by night. Each small ring is a downpour, yellow in a thunderstorm, orange in a squall and blue in a shower; the wide ring round several is the light rain of the storm they have grown into, a bolt marks a downpour striking, and the pale swaths are the ground the downpours crossed.*
 
 ### Reading a small storm
 

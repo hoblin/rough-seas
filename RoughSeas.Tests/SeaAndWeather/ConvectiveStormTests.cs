@@ -38,6 +38,21 @@ public class ConvectiveStormTests
     }
 
     [Fact]
+    public void MeetsAStormStillGrowingWhereItsGustFrontReachesIt()
+    {
+        const double hoursLater = 1.5;
+        var growing = StormCells.Cell(x: RainsTouchBlocks, gustMps: SquallMps);
+        growing = growing with
+        {
+            StartHours = growing.StartHours + hoursLater, RainHours = growing.RainHours + 2 * hoursLater, CutHours = growing.CutHours + 2 * hoursLater, EndHours = growing.EndHours + 2 * hoursLater
+        };
+
+        Assert.True(growing.RainHours > StormCells.EndsAt);
+        Assert.True(Alone().Meets(StormCells.Storm(growing)));
+        Assert.False(Alone().Meets(StormCells.Storm(growing with { X = FarApartBlocks })));
+    }
+
+    [Fact]
     public void MeetsAStormUnderItsLightRainThoughNoGustsReachIt()
     {
         var wide = Alone().Absorb(Alone(x: GustsMeetBlocks));

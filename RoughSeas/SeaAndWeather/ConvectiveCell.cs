@@ -118,8 +118,8 @@ public sealed record ConvectiveCell(
 
     private static double Cube(double value) => value * value * value;
 
-    /// <summary>How far its outflow has spread by an hour, its rain at least.</summary>
-    public double SpreadMetres(double hours) => GustConstant > 0 ? FrontMetres(hours) : RadiusMetres;
+    /// <summary>How far its outflow has spread by an hour, its cloud at least.</summary>
+    public double SpreadMetres(double hours) => GustConstant > 0 && hours > RainHours ? FrontMetres(hours) : RadiusMetres;
 
     /// <summary>The farthest from its middle its rain, gust front or chill reaches over its life.</summary>
     public double ReachMetres => Math.Max(FootprintRadii * RadiusMetres, SpreadMetres(EndHours));

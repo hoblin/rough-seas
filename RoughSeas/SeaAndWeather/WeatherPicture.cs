@@ -102,7 +102,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
         public override int RadiusBlocks => 1000;
 
         /// <summary>
-        /// Each storm where it is: the ground its cells' rain crossed over the last hours as a pale swath, the edge of each living cell's rain
+        /// Each storm where it is: the ground its cells' rain crossed over the last hours as a pale swath, the edge of each downpour
         /// and of its light rain in its kind's colour, and a bolt while it strikes.
         /// </summary>
         public override void Overlay(SeaWeatherModel model, double hours, MapView view)
@@ -129,7 +129,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
                     _ => new SKColor(120, 200, 255)
                 };
                 if (storm.Light is { } light && light.Falls(hours)) Ring(view, light.At(hours), model.Globe.Blocks(light.RadiusMetres(hours)), edge);
-                foreach (var cell in storm.Downpours.Where(cell => cell.IsAlive(hours)))
+                foreach (var cell in storm.Downpours.Where(cell => cell.Falling(hours) > 0))
                 {
                     var radius = model.Globe.Blocks(cell.RadiusMetres);
                     Ring(view, cell.At(hours), radius, edge);

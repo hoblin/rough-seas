@@ -121,7 +121,13 @@ public sealed class ConvectiveStorm
         return new LightRain(middle.X, middle.Z, velocity.X, velocity.Z, falls.RadiusMetres, starts, ends, falls.MmPerHour);
     }
 
-    private bool Collide(ConvectiveCell a, ConvectiveCell b) => Together(a, b) is { } hours && Metres(a.At(hours), b.At(hours)) < a.SpreadMetres(hours) + b.SpreadMetres(hours);
+    /// <summary>Whether the gust front of either reaches the other's, or its cloud while that still grows, before the first of them is gone.</summary>
+    private bool Collide(ConvectiveCell a, ConvectiveCell b)
+    {
+        var last = Math.Min(a.EndHours, b.EndHours);
+        return last > Math.Max(a.StartHours, b.StartHours) && last > Math.Min(a.RainHours, b.RainHours)
+            && Metres(a.At(last), b.At(last)) < a.SpreadMetres(last) + b.SpreadMetres(last);
+    }
 
     /// <summary>Whether its light rain, at its widest or as one of the other's downpours falls, touches the other's rain.</summary>
     private bool Covers(ConvectiveStorm other)
