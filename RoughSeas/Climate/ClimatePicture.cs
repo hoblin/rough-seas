@@ -111,9 +111,12 @@ public class MapPicture(StaticMap map)
         }
         if (scale.IsolineStep > 0) Isolines(canvas, values, side, scale.IsolineStep);
         if (arrow != null) Arrows(canvas, middles, side, arrow, arrowEveryCells, arrowFullScale);
+        canvas.Save();
+        canvas.ClipRect(new SKRect(0, 0, side * PixelsPerCell, side * PixelsPerCell));
         overlay?.Invoke(new MapView(canvas,
             (x, z) => new SKPoint((float)((x / step - (centreCellX - radius)) * PixelsPerCell), (float)((z / step - (centreCellZ - radius)) * PixelsPerCell)),
             (float)PixelsPerCell / step, centreX, centreZ, radiusBlocks));
+        canvas.Restore();
         paint.Color = SKColors.White;
         canvas.DrawRect(radius * PixelsPerCell + 1, radius * PixelsPerCell + 1, PixelsPerCell - 2, PixelsPerCell - 2, paint);
         Legend(canvas, scale, side * PixelsPerCell, side * PixelsPerCell, values, when);
