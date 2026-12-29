@@ -91,12 +91,6 @@ public class CellLifeTests
     }
 
     [Fact]
-    public void GrowsIntoAThunderstormOnAMuggyAfternoon()
-    {
-        Assert.Equal(ConvectiveKind.Thunderstorm, MuggyAfternoon.Chain()!.Kind(Config));
-    }
-
-    [Fact]
     public void GrowsNothingInDryAirOrUnderAColumnWarmerThanTheAir()
     {
         Assert.Null(DesertAfternoon.Chain());
@@ -144,17 +138,6 @@ public class CellLifeTests
         const double galeAloftMps = 20;
 
         Assert.True((MuggyAfternoon with { SteerMps = galeAloftMps }).Chain()!.Cells.Length > 1);
-    }
-
-    [Fact]
-    public void IsAThunderstormIfItStrikesASquallIfItBlowsLikeOneAndElseAShower()
-    {
-        const double squallMps = 10, breezeMps = 5, onceAMinute = 1;
-        static ConvectiveKind Kind(ConvectiveCell cell) => new CellChain((0, 0, 0, 0), BornHours: 0, [cell]).Kind(Config);
-
-        Assert.Equal(ConvectiveKind.Thunderstorm, Kind(StormCells.Cell(gustMps: squallMps, strikesPerMinute: onceAMinute)));
-        Assert.Equal(ConvectiveKind.Squall, Kind(StormCells.Cell(gustMps: squallMps)));
-        Assert.Equal(ConvectiveKind.Shower, Kind(StormCells.Cell(gustMps: breezeMps)));
     }
 
     [Fact]

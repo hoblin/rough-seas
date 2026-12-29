@@ -96,18 +96,21 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
         public override int? StepBlocks => 25;
 
+        /// <summary>By the root of the rain, so light rain shows beside a downpour.</summary>
+        public override SKColor Colour(double value) => Ramp(Math.Sqrt(Math.Clamp((value - Low) / (High - Low), 0, 1)), Cool);
+
         public override int RadiusBlocks => 1000;
 
         /// <summary>
         /// Each storm where it is: the ground its cells' rain crossed over the last hours as a pale swath, the edge of each living cell's rain
-        /// in its kind's colour, its gust front as a white ring, and a bolt while it strikes.
+        /// and of its light rain in its kind's colour, and a bolt while it strikes.
         /// </summary>
         public override void Overlay(SeaWeatherModel model, double hours, MapView view)
         {
             var reach = view.RadiusBlocks * Math.Sqrt(2);
-            var trails = model.Cells.Reaching(view.CentreX - reach, view.CentreZ - reach, view.CentreX + reach, view.CentreZ + reach, hours - TrailHours, hours);
+            var storms = model.Cells.Reaching(view.CentreX - reach, view.CentreZ - reach, view.CentreX + reach, view.CentreZ + reach, hours - TrailHours, hours);
             using var swath = new SKPaint { Color = new SKColor(255, 255, 255, 40), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round };
-            foreach (var cell in trails.Where(cell => cell.RainHours <= hours))
+            foreach (var cell in storms.SelectMany(storm => storm.Downpours).Where(cell => cell.RainHours <= hours))
             {
                 var (fromX, fromZ) = cell.At(cell.RainHours);
                 var (toX, toZ) = cell.At(Math.Min(hours, cell.EndHours));
@@ -116,28 +119,29 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
             }
 
             using var edge = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f };
-            using var front = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, PathEffect = SKPathEffect.CreateDash([3, 2], 0) };
             using var strike = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f };
-            foreach (var chain in model.Cells.Alive(view.CentreX, view.CentreZ, hours, reach))
+            foreach (var storm in storms)
             {
-                var kind = model.Cells.Kind(chain);
-                edge.Color = kind switch
+                edge.Color = model.Cells.Kind(storm) switch
                 {
                     ConvectiveKind.Thunderstorm => new SKColor(255, 210, 0),
                     ConvectiveKind.Squall => new SKColor(255, 120, 40),
                     _ => new SKColor(120, 200, 255)
                 };
-                foreach (var cell in chain.Cells.Where(cell => cell.IsAlive(hours)))
+                if (storm.Light is { } light && light.Falls(hours)) Ring(view, light.At(hours), model.Globe.Blocks(light.RadiusMetres(hours)), edge);
+                foreach (var cell in storm.Downpours.Where(cell => cell.IsAlive(hours)))
                 {
+                    var radius = model.Globe.Blocks(cell.RadiusMetres);
+                    Ring(view, cell.At(hours), radius, edge);
+                    if (cell.Flashes(0, hours) <= 0) continue;
                     var (x, z) = cell.At(hours);
-                    var middle = view.Pixel(x, z);
-                    var radius = (float)model.Globe.Blocks(cell.RadiusMetres) * view.PixelsPerBlock;
-                    view.Canvas.DrawCircle(middle, radius, edge);
-                    if (cell.GustFrontMetres(hours) is > 0 and var gust) view.Canvas.DrawCircle(middle, (float)model.Globe.Blocks(gust) * view.PixelsPerBlock, front);
-                    if (cell.Flashes(0, hours) > 0) Bolt(view.Canvas, new SKPoint(middle.X + radius + 4, middle.Y - radius), strike);
+                    Bolt(view.Canvas, view.Pixel(x + radius, z - radius), strike);
                 }
             }
         }
+
+        private static void Ring(MapView view, (double X, double Z) middle, double radiusBlocks, SKPaint paint) =>
+            view.Canvas.DrawCircle(view.Pixel(middle.X, middle.Z), (float)radiusBlocks * view.PixelsPerBlock, paint);
 
         private static void Bolt(SKCanvas canvas, SKPoint at, SKPaint paint)
         {

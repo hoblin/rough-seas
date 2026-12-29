@@ -119,6 +119,7 @@ public class MapPicture(StaticMap map)
         canvas.Restore();
         paint.Color = SKColors.White;
         canvas.DrawRect(radius * PixelsPerCell + 1, radius * PixelsPerCell + 1, PixelsPerCell - 2, PixelsPerCell - 2, paint);
+        ScaleBar(canvas, side * PixelsPerCell, side * step);
         Legend(canvas, scale, side * PixelsPerCell, side * PixelsPerCell, values, when);
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -165,6 +166,24 @@ public class MapPicture(StaticMap map)
         var sea = seaShares[i] >= CoastShare;
         var (x, z) = (i % side, i / side);
         return (x + 1 < side && seaShares[i + 1] >= CoastShare != sea) || (z + 1 < side && seaShares[i + side] >= CoastShare != sea);
+    }
+
+    /// <summary>A bar in the map's lower left corner, a round number of blocks long and about a quarter of the map at most, with its length over it.</summary>
+    private static void ScaleBar(SKCanvas canvas, int side, double blocksAcross)
+    {
+        const int margin = 8, thickness = 3, padding = 4, fontSize = 12;
+        const double longestShare = 0.25;
+        var tens = Math.Pow(10, Math.Floor(Math.Log10(blocksAcross * longestShare)));
+        var blocks = new[] { 5, 2, 1 }.Select(times => times * tens).First(length => length <= blocksAcross * longestShare);
+        var length = (float)(blocks / blocksAcross * side);
+        var label = $"{blocks:0} blocks";
+        using var font = new SKFont(SKTypeface.Default, fontSize);
+        using var paint = new SKPaint { Color = new SKColor(0, 0, 0, 150), IsAntialias = true };
+        var bottom = side - margin;
+        canvas.DrawRect(margin - padding, bottom - thickness - fontSize - 2 * padding, Math.Max(length, font.MeasureText(label)) + 2 * padding, thickness + fontSize + 3 * padding, paint);
+        paint.Color = SKColors.White;
+        canvas.DrawRect(margin, bottom - thickness, length, thickness, paint);
+        canvas.DrawText(label, margin, bottom - thickness - padding, SKTextAlign.Left, font, paint);
     }
 
     private static void Legend(SKCanvas canvas, PictureScale scale, int top, int width, IReadOnlyCollection<double> values, string when)

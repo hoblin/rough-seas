@@ -7,41 +7,17 @@ using Vintagestory.API.MathTools;
 
 namespace RoughSeas.SeaAndWeather;
 
-/// <summary>
-/// The showers' and thunderstorms' weather at a place: a pure function of the cells round it, the place and the time,
-/// so the server's model and every map holding the same cells give the same rain, gusts, chill and strikes.
-/// </summary>
+/// <summary>What the storms round a place do there.</summary>
 /// <param name="Flashes">Ground strikes a square kilometre an hour.</param>
-/// <param name="CoolingKelvin">How much colder the outflow of a cell here has made the air.</param>
-public readonly record struct ConvectionHere(double RainMmPerHour, double GustX, double GustZ, double Flashes, double CoolingKelvin)
-{
-    public static ConvectionHere Of(ConvectiveCell[] cells, double x, double z, double hours, double blockMetres)
-    {
-        double rain = 0, gustX = 0, gustZ = 0, flashes = 0, cooling = 0;
-        for (var i = 0; i < cells.Length; i++)
-        {
-            var cell = cells[i];
-            if (!cell.IsAlive(hours)) continue;
-            var (cellX, cellZ) = cell.At(hours);
-            var (east, south) = ((x - cellX) * blockMetres, (z - cellZ) * blockMetres);
-            var reach = cell.ReachMetres;
-            if (east * east + south * south > reach * reach) continue;
-            var metres = Math.Sqrt(east * east + south * south);
-            rain += cell.RainMmPerHour(metres, hours);
-            flashes += cell.Flashes(metres, hours);
-            cooling = Math.Max(cooling, cell.Cooling(metres, hours));
-            var (outX, outZ) = cell.Outflow(east, south, hours);
-            (gustX, gustZ) = (gustX + outX, gustZ + outZ);
-        }
-        return new ConvectionHere(rain, gustX, gustZ, flashes, cooling);
-    }
-}
+/// <param name="CoolingKelvin">How much colder their outflow has made the air.</param>
+public readonly record struct ConvectionHere(double RainMmPerHour, double GustX, double GustZ, double Flashes, double CoolingKelvin);
 
 /// <summary>
 /// The world's showers, thunderstorms and squalls: seeds drawn in every square each slot, as many as the weather
 /// rebuilds for, each at a place and a moment the world's seed draws, which grows into a chain of cells where the food
 /// there sets it off and fades where it doesn't. The same seed gives the same chain whoever asks; chains are worked out
-/// only where something asks for them, near players.
+/// only where something asks for them, near players. Storms that run into each other become one, and each is kept once:
+/// whoever asks for a storm gets that one.
 /// </summary>
 public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, CellLife life)
 {
@@ -51,40 +27,42 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
     private const double SecondsPerHour = 3600;
 
     private readonly ConcurrentDictionary<(int X, int Z, long Slot), Lazy<CellChain[]>> born = new(Environment.ProcessorCount, 0);
-    private readonly ConcurrentDictionary<(int X, int Z, long Hour), ConvectiveCell[]> nearTile = new(Environment.ProcessorCount, 0);
+    private readonly HashSet<Storm> storms = [];
+    private readonly HashSet<(int X, int Z, long Slot, int Index)> grown = [];
+    private readonly ConcurrentDictionary<(int X, int Z, long Hour), (int Merges, StormsNear Storms)> nearTile = new(Environment.ProcessorCount, 0);
+    private int merges;
     private int seeded;
     private int seedLimit = BornLimit;
     private long newestSlot = long.MinValue;
     private readonly object forgetting = new();
 
-    public ConvectionHere At(double x, double z, double hours) =>
-        ConvectionHere.Of(Near(x, z, hours), x, z, hours, globe.BlockMetres);
+    public ConvectionHere At(double x, double z, double hours) => Near(x, z, hours).At(x, z, hours, globe.BlockMetres);
 
-    /// <summary>Every cell whose rain, gust front or chill reaches into a rectangle of blocks at some time between two hours.</summary>
-    public ConvectiveCell[] Reaching(double westX, double northZ, double eastX, double southZ, double fromHours, double toHours)
+    /// <summary>Every storm whose rain, gust front or chill may reach into a rectangle of blocks at some time between two hours.</summary>
+    public Storm[] Reaching(double westX, double northZ, double eastX, double southZ, double fromHours, double toHours)
     {
         var (middleX, middleZ) = ((westX + eastX) / 2, (northZ + southZ) / 2);
         var half = Math.Sqrt((eastX - westX) * (eastX - westX) + (southZ - northZ) * (southZ - northZ)) / 2;
-        return Candidates(middleX, middleZ, fromHours, toHours, half).SelectMany(chain => chain.Cells).Where(cell =>
+        bool Crosses((double X, double Z) at, double reachMetres, double blocksAnHour, double start, double end)
         {
-            if (cell.EndHours < fromHours || cell.StartHours > toHours) return false;
-            var from = Math.Max(fromHours, cell.StartHours);
-            var (cellX, cellZ) = cell.At(from);
-            var travel = (Math.Min(toHours, cell.EndHours) - from) * Math.Sqrt(cell.VelocityX * cell.VelocityX + cell.VelocityZ * cell.VelocityZ);
-            var reach = globe.Blocks(cell.ReachMetres) + travel;
-            var outsideX = Math.Max(0, Math.Max(westX - cellX, cellX - eastX));
-            var outsideZ = Math.Max(0, Math.Max(northZ - cellZ, cellZ - southZ));
+            if (end < fromHours || start > toHours) return false;
+            var reach = globe.Blocks(reachMetres) + (Math.Min(toHours, end) - Math.Max(fromHours, start)) * blocksAnHour;
+            var outsideX = Math.Max(0, Math.Max(westX - at.X, at.X - eastX));
+            var outsideZ = Math.Max(0, Math.Max(northZ - at.Z, at.Z - southZ));
             return outsideX * outsideX + outsideZ * outsideZ <= reach * reach;
-        }).ToArray();
+        }
+        static double Speed(double x, double z) => Math.Sqrt(x * x + z * z);
+        return Around(middleX, middleZ, fromHours, toHours, half).Where(storm =>
+            storm.Downpours.Any(cell => Crosses(cell.At(Math.Max(fromHours, cell.StartHours)), cell.ReachMetres, Speed(cell.VelocityX, cell.VelocityZ), cell.StartHours, cell.EndHours))
+            || storm.Light is { } light && Crosses(light.At(Math.Max(fromHours, light.StartHours)), light.WidestRadiusMetres, Speed(light.VelocityX, light.VelocityZ), light.StartHours, light.EndHours))
+            .ToArray();
     }
 
-    /// <summary>The chains alive within a range of a place at an hour, nearest first.</summary>
-    public IEnumerable<CellChain> Alive(double x, double z, double hours, double range) =>
-        Candidates(x, z, hours, hours, range)
-            .Where(chain => chain.Cells.Any(cell => cell.IsAlive(hours) && Distance(cell, x, z, hours) <= range))
-            .OrderBy(chain => chain.Cells.Where(cell => cell.IsAlive(hours)).Min(cell => Distance(cell, x, z, hours)));
+    /// <summary>The storms alive within a range of a place at an hour, nearest first.</summary>
+    public IEnumerable<Storm> Alive(double x, double z, double hours, double range) =>
+        Around(x, z, hours, hours, range).Select(storm => (Storm: storm, Away: Away(storm, x, z, hours))).Where(found => found.Away <= range).OrderBy(found => found.Away).Select(found => found.Storm);
 
-    public ConvectiveKind Kind(CellChain chain) => chain.Kind(config);
+    public ConvectiveKind Kind(Storm storm) => storm.Kind(config);
 
     public void Forget()
     {
@@ -92,21 +70,47 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
         seeded = 0;
         seedLimit = BornLimit;
         nearTile.Clear();
+        lock (storms)
+        {
+            storms.Clear();
+            grown.Clear();
+        }
     }
 
-    private double Distance(ConvectiveCell cell, double x, double z, double hours)
+    /// <summary>How far the nearest of a storm's living downpours, or its light rain, stands from a place.</summary>
+    private static double Away(Storm storm, double x, double z, double hours)
     {
-        var (cellX, cellZ) = cell.At(hours);
-        return Math.Sqrt((cellX - x) * (cellX - x) + (cellZ - z) * (cellZ - z));
+        double Distance((double X, double Z) at) => Math.Sqrt((at.X - x) * (at.X - x) + (at.Z - z) * (at.Z - z));
+        var light = storm.Light is { } falling && falling.Falls(hours) ? Distance(falling.At(hours)) : double.PositiveInfinity;
+        return storm.Downpours.Where(cell => cell.IsAlive(hours)).Select(cell => Distance(cell.At(hours))).Append(light).Min();
     }
 
-    private ConvectiveCell[] Near(double x, double z, double hours)
+    /// <summary>The storms known once those that may reach a place are grown, each with all it has run into.</summary>
+    private Storm[] Around(double x, double z, double fromHours, double toHours, double range)
+    {
+        var chains = Candidates(x, z, fromHours, toHours, range).ToArray();
+        lock (storms)
+        {
+            foreach (var chain in chains)
+            {
+                if (!grown.Add(chain.Key)) continue;
+                var storm = Storm.From(chain, config.Merging, globe.BlockMetres).Gather(storms);
+                storms.Add(storm);
+                if (storm.Seeds.Length > 1) merges++;
+            }
+            return storms.Where(storm => storm.DiesHours > fromHours && storm.BornHours <= toHours).ToArray();
+        }
+    }
+
+    private StormsNear Near(double x, double z, double hours)
     {
         var key = ((int)Math.Floor(x / TileBlocks), (int)Math.Floor(z / TileBlocks), (long)Math.Floor(hours));
-        if (nearTile.TryGetValue(key, out var cells)) return cells;
+        if (nearTile.TryGetValue(key, out var kept) && kept.Merges == Volatile.Read(ref merges)) return kept.Storms;
         if (nearTile.Count > CacheLimit) nearTile.Clear();
-        return nearTile.GetOrAdd(key, static (tile, field) =>
-            field.Reaching(tile.X * TileBlocks, tile.Z * TileBlocks, (tile.X + 1) * TileBlocks, (tile.Z + 1) * TileBlocks, tile.Hour, tile.Hour + 1), this);
+        var (tileX, tileZ, hour) = key;
+        var near = StormsNear.Of(Reaching(tileX * TileBlocks, tileZ * TileBlocks, (tileX + 1) * TileBlocks, (tileZ + 1) * TileBlocks, hour, hour + 1));
+        nearTile[key] = (Volatile.Read(ref merges), near);
+        return near;
     }
 
     private IEnumerable<CellChain> Candidates(double x, double z, double fromHours, double toHours, double range)
@@ -171,6 +175,14 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
             foreach (var key in born.Keys)
             {
                 if (key.Slot < kept) born.TryRemove(key, out _);
+            }
+            lock (storms)
+            {
+                foreach (var old in storms.Where(storm => storm.DiesHours < kept * config.SlotHours).ToArray())
+                {
+                    storms.Remove(old);
+                    grown.ExceptWith(old.Seeds);
+                }
             }
             var count = born.Count;
             Volatile.Write(ref seeded, count);

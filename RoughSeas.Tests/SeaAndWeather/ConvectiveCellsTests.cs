@@ -11,55 +11,52 @@ public class ConvectiveCellsTests
     /// <summary>A day whose storms have already warmed the column, so few seeds grow.</summary>
     private static readonly ConvectionPlace Settled = MuggyAfternoon with { AloftKelvin = 3 };
 
+    private static ConvectionHere Under(ConvectiveCell[] downpours, double x) => new StormsNear(downpours, Light: []).At(x, z: 0, WhileRaining, Fixtures.BlockMetres);
+
     private static (double X, double Z) UnderARainingCell(ConvectiveCells cells)
     {
-        var cell = cells.Alive(X, Z, Hours, Range).SelectMany(chain => chain.Cells).First(cell => cell.RainMmPerHour(metres: 0, Hours) > 0);
+        var cell = cells.Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).First(cell => cell.RainMmPerHour(metres: 0, Hours) > 0);
         return cell.At(Hours);
     }
 
     [Fact]
-    public void GrowsTheSameChainsFromTheSameSeedWhoeverAsks()
+    public void GrowsTheSameStormsFromTheSameSeed()
     {
-        var first = Settled.Cells().Alive(X, Z, Hours, Range).Select(chain => (chain.Key, chain.BornHours, chain.Cells.Length)).ToArray();
-        var second = Settled.Cells().Alive(X, Z, Hours, Range).Select(chain => (chain.Key, chain.BornHours, chain.Cells.Length)).ToArray();
+        static double Rains() => Settled.Cells().Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).Sum(cell => cell.Water);
 
-        Assert.NotEmpty(first);
-        Assert.Equal(first, second);
+        Assert.True(Rains() > 0);
+        Assert.Equal(Rains(), Rains());
     }
 
     [Fact]
-    public void GivesAPlaceTheSameWeatherWhicheverPlaceWasAskedFirst()
+    public void KeepsOneStormForAllWhoStandUnderIt()
     {
-        const double aFewChunksOff = 600;
-        var (x, z) = UnderARainingCell(Settled.Cells());
-        var neighbourFirst = Settled.Cells();
-        neighbourFirst.At(x + aFewChunksOff, z - aFewChunksOff, Hours);
+        const double aFewChunksOff = 60;
+        var cells = Settled.Cells();
+        var (x, z) = UnderARainingCell(cells);
 
-        var alone = Settled.Cells().At(x, z, Hours);
-
-        Assert.True(alone.RainMmPerHour > 0);
-        Assert.Equal(alone, neighbourFirst.At(x, z, Hours));
+        Assert.Same(cells.Alive(x, z, Hours, Range).First(), cells.Alive(x + aFewChunksOff, z, Hours, Range).First(storm => storm.Seeds.Contains(cells.Alive(x, z, Hours, Range).First().Seeds[0])));
     }
 
     [Fact]
-    public void FindsAChainInAFastWindWhereItHasTravelled()
+    public void FindsAStormInAFastWindWhereItHasTravelled()
     {
         const double galeAloftMps = 20, later = Hours + 2, rightThere = 10;
-        var windy = Settled with { SteerMps = galeAloftMps };
-        var chain = windy.Cells().Alive(X, Z, Hours, Range).First(chain => chain.DiesHours > later);
-        var (laterX, laterZ) = chain.Cells.First(cell => cell.IsAlive(later)).At(later);
+        var cells = (Settled with { SteerMps = galeAloftMps }).Cells();
+        var storm = cells.Alive(X, Z, Hours, Range).First(storm => storm.Downpours.Any(cell => cell.IsAlive(later)));
+        var (laterX, laterZ) = storm.Downpours.First(cell => cell.IsAlive(later)).At(later);
 
-        Assert.Contains(chain.Key, windy.Cells().Alive(laterX, laterZ, later, rightThere).Select(found => found.Key));
+        Assert.Contains(cells.Alive(laterX, laterZ, later, rightThere), found => found.Seeds.Contains(storm.Seeds[0]));
     }
 
     [Fact]
-    public void AddsTheRainOfCellsSideBySideAndFeelsTheColdestChill()
+    public void AddsTheRainOfDownpoursSideBySideAndFeelsTheColdestChill()
     {
         const double blocksApart = 10, between = 5, metres = between * Fixtures.BlockMetres;
         var west = StormCells.Cell(gustMps: 10, chillKelvin: 6);
         var east = StormCells.Cell(x: blocksApart, gustMps: 10, chillKelvin: 4);
 
-        var here = ConvectionHere.Of([west, east], between, z: 0, WhileRaining, Fixtures.BlockMetres);
+        var here = Under([west, east], between);
 
         Assert.Equal(west.RainMmPerHour(metres, WhileRaining) + east.RainMmPerHour(metres, WhileRaining), here.RainMmPerHour, precision: 9);
         Assert.Equal(west.Cooling(metres, WhileRaining), here.CoolingKelvin);
@@ -69,7 +66,7 @@ public class ConvectiveCellsTests
     public void StillsTheWindHalfwayBetweenTwoEqualOutflows()
     {
         const double blocksApart = 10;
-        var here = ConvectionHere.Of([StormCells.Cell(gustMps: 10), StormCells.Cell(x: blocksApart, gustMps: 10)], blocksApart / 2, z: 0, WhileRaining, Fixtures.BlockMetres);
+        var here = Under([StormCells.Cell(gustMps: 10), StormCells.Cell(x: blocksApart, gustMps: 10)], blocksApart / 2);
 
         Assert.Equal(0, here.GustX, precision: 9);
     }
@@ -78,7 +75,7 @@ public class ConvectiveCellsTests
     public void StrikesUnderACellUntilItsUpdraftIsCutOff()
     {
         var cell = StormCells.Cell(strikesPerMinute: 1);
-        double Strikes(double hours) => ConvectionHere.Of([cell], x: 0, z: 0, hours, Fixtures.BlockMetres).Flashes;
+        double Strikes(double hours) => new StormsNear([cell], Light: []).At(x: 0, z: 0, hours, Fixtures.BlockMetres).Flashes;
 
         Assert.True(Strikes(WhileRaining) > 0);
         Assert.Equal(0, Strikes((StormCells.CutAt + StormCells.EndsAt) / 2));

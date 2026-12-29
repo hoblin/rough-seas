@@ -14,6 +14,10 @@ internal static class StormCells
     private const double FuelRadiusMetres = 12000;
     private const double TopMetres = 10000;
 
+    /// <summary>One of them as a storm of its own.</summary>
+    public static Storm Storm(ConvectiveCell cell, int seed = 0) =>
+        RoughSeas.SeaAndWeather.Storm.From(new CellChain((seed, 0, 0, 0), BornHours: 0, [cell]), Fixtures.Config().Convection.Merging, Fixtures.BlockMetres);
+
     /// <param name="gustMps">How fast its gust front blows as it leaves its rain.</param>
     public static ConvectiveCell Cell(double x = 0, double z = 0, double peakMmPerHour = DownpourMmPerHour, double gustMps = 0, double chillKelvin = 0,
         double strikesPerMinute = 0) =>

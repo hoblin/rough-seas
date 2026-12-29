@@ -41,6 +41,7 @@
         "deepPascals": 20000,
         "steeringMetres": 3000,
         "adjustmentHours": 2,
+        "merging": { "lightShareOfWater": 0.4, "lightMmPerHour": 1.8, "widestKm": 100, "alikeWithin": 2 },
         "sources": {
             "column": "The air above the ground cools at the standard lapse rate, 6.5 K a km, up to the standard tropopause at 11 km and holds its temperature above (ICAO Standard Atmosphere, Doc 7488); inside the Hadley cell the tropopause stands at 16 km (Hoinka 1998, MWR 126). The column stands on the temperature its air had where it began, and learns of what has warmed or cooled the air below since only from what rises into it. What storms and its own rising and sinking have warmed it by comes in over the lowest kilometre, warmsFromMetres, and grows evenly to the tropopause, as the warmth of a moist adiabat does over the standard column's. So the tropics' warm upper air is not given: storms warm it until their air no longer rises, and radiation cools it again (radiative-convective balance). A parcel is lifted through it every 100 m",
             "trigger": "The large-scale lift sets a parcel off: it reaches its cloud base δT = k (w − c)^⅓ warmer, k = 4.64 K (m/s)^-⅓, c = 2 cm/s × min(1, z_LCL / 2 km), and no warmer where the air sinks or rises slower (Kain 2004, J. Appl. Meteor. 43, eq. 1, after Fritsch and Chappell 1980), read over the rising air's own 64 blocks, 12.8 km, about half the 20 to 25 km the trigger was fitted on",
@@ -61,7 +62,8 @@
             "warmestCelsius": "Not physics: the warmest surface air the search allows for, which sets the widest fuel area a storm can draw on",
             "shapes": "Not from data: a cell's rain and lightning fall as a Gaussian over its radius, its outflow grows from nothing at its middle to the gust front's speed at its radius, its chill grows over its radius behind the gust front, and both fade with the last of its rain",
             "steeringMetres": "Thunderstorms move with the mean wind of the lowest 6 km (Stull, Practical Meteorology, 14.5.2.4), read at its middle, 3 km up",
-            "adjustmentHours": "Storms spend the buoyancy their air holds within 2 hours, the adjustment time of deep convection fitted to the GATE soundings (Betts and Miller 1986, QJRMS 112)"
+            "adjustmentHours": "Storms spend the buoyancy their air holds within 2 hours, the adjustment time of deep convection fitted to the GATE soundings (Betts and Miller 1986, QJRMS 112)",
+            "merging": "Storms merge where their gust fronts run into each other (Simpson et al. 1980, as par.nsf.gov 10386544 reviews it), and where the light rain of one touches the other's rain, which a radar sees as one echo. Light, even, stratiform rain is 40 percent of the tropics' rain and falls at 1.8 mm an hour, over 73 percent of the ground it rains on, which is not put in but is there to compare with; the areas of it are about 100 km across, which is as wide as a storm grows here (Schumacher and Houze 2003, J. Climate 16, TRMM's radar). Not from data: downpours are alike while neither is twice as hard as the other"
         }
     },
     "air": {

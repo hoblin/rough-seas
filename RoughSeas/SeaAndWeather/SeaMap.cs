@@ -42,7 +42,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             (heaviest, rank) = (w, cell.StormRank);
         }
         if (weight <= 0) return default;
-        var storms = Fresh(RegionOf(x, z)) is { } region ? ConvectionHere.Of(region.Cells, x, z, Now, blockMetres()) : default;
+        var storms = Fresh(RegionOf(x, z)) is { } region ? region.Storms.At(x, z, Now, blockMetres()) : default;
         return new SeaSample(sum[0] / weight + storms.GustX, sum[1] / weight + storms.GustZ, sum[2] / weight, sum[3] / weight + storms.RainMmPerHour,
             sum[4] / weight, sum[5] / weight, sum[6] / weight, sum[7] / weight, sum[8] / weight, sum[9] / weight, sum[10] / weight - storms.CoolingKelvin, rank,
             sum[12] / weight, sum[13] / weight, storms.Flashes, storms.CoolingKelvin);
@@ -91,14 +91,14 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var key = (snapshot.RegionX, snapshot.RegionZ);
         var samples = snapshot.Samples();
         var generations = snapshot.Generations();
-        var cells = snapshot.StormCells();
+        var storms = snapshot.Storms();
         var received = unpausedSeconds();
         regions.AddOrUpdate(key,
-            _ => new Region(samples, samples, snapshot.TotalHours, received, 0, snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations, cells),
+            _ => new Region(samples, samples, snapshot.TotalHours, received, 0, snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations, storms),
             (_, old) => snapshot.TotalHours < old.SnapshotHours
                 ? old
                 : new Region(old.Side == snapshot.CellsPerSide ? old.To : samples, samples, snapshot.TotalHours, received,
-                    Span(received - old.ReceivedSeconds), snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations, cells));
+                    Span(received - old.ReceivedSeconds), snapshot.CellsPerSide, snapshot.RegionMps, snapshot.FirstWaveSlot, generations, storms));
         foreach (var stale in regions.Keys) Fresh(stale);
     }
 
@@ -169,7 +169,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     }
 
     private sealed record Region(SeaSample[] From, SeaSample[] To, double SnapshotHours, double ReceivedSeconds, double SpanHours, int Side, double Mps,
-        long FirstWaveSlot, WaveGeneration[] Generations, ConvectiveCell[] Cells)
+        long FirstWaveSlot, WaveGeneration[] Generations, StormsNear Storms)
     {
         public SeaSample At(int cellX, int cellZ, double now)
         {

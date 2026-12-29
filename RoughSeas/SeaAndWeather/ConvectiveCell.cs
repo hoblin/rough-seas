@@ -50,9 +50,6 @@ public sealed record ConvectiveCell(
 
     public bool IsAlive(double hours) => hours >= StartHours && hours < EndHours;
 
-    /// <summary>Its stage at an hour, by Byers and Braham: its tower growing, its rain falling under its updraft, or its rain running out once the gust front has cut the updraft off.</summary>
-    public CellStage Stage(double hours) => hours < RainHours ? CellStage.Growing : hours < CutHours ? CellStage.Mature : CellStage.RainingOut;
-
     /// <summary>The share of its rain and lightning that falls at a distance from its middle, a Gaussian over its own radius.</summary>
     public double Footprint(double metres) => Math.Exp(-metres * metres / (RadiusMetres * RadiusMetres));
 
@@ -92,11 +89,41 @@ public sealed record ConvectiveCell(
 
     public double FuelArea => Math.PI * FuelMetres * FuelMetres;
 
+    /// <summary>The ground its rain counts for, m²: a Gaussian's over its radius.</summary>
+    public double RainArea => Math.PI * RadiusMetres * RadiusMetres;
+
+    /// <summary>All the water it rains, mm m².</summary>
+    public double Water => PeakMmPerHour * RainArea * RainsFully;
+
+    /// <summary>How many hours of its hardest rain its rain comes to.</summary>
+    private double RainsFully => CutHours - RainHours + (EndHours - CutHours) / 2;
+
+    /// <summary>It and another as one downpour: the ground and the water of both, for as long as either rained, blowing and striking as the two did.</summary>
+    public ConvectiveCell With(ConvectiveCell other)
+    {
+        var strikes = Strikes + other.Strikes;
+        var one = this with
+        {
+            RadiusMetres = Math.Sqrt(RadiusMetres * RadiusMetres + other.RadiusMetres * other.RadiusMetres),
+            FuelMetres = Math.Sqrt(FuelMetres * FuelMetres + other.FuelMetres * other.FuelMetres),
+            RainHours = Math.Min(RainHours, other.RainHours),
+            CutHours = Math.Max(CutHours, other.CutHours),
+            EndHours = Math.Max(EndHours, other.EndHours),
+            GustConstant = Math.Max(GustConstant, other.GustConstant),
+            ColdKelvin = Math.Max(ColdKelvin, other.ColdKelvin),
+            TopMetres = Math.Max(TopMetres, other.TopMetres)
+        };
+        return one with { PeakMmPerHour = (Water + other.Water) / (one.RainArea * one.RainsFully), FlashesPerMinute = strikes / ((one.CutHours - one.RainHours) * MinutesPerHour) };
+    }
+
+    /// <summary>How far its outflow has spread by an hour, its rain at least.</summary>
+    public double SpreadMetres(double hours) => GustConstant > 0 ? FrontMetres(hours) : RadiusMetres;
+
     /// <summary>The instability it takes from the air it draws on, K m²: the warming of its rain over its fuel area.</summary>
     public double Spends => StabilisesKelvin * FuelArea;
 
     /// <summary>The farthest from its middle its rain, gust front or chill reaches over its life.</summary>
-    public double ReachMetres { get; } = Math.Max(FootprintRadii * RadiusMetres, GustConstant > 0 ? FrontMetres(RadiusMetres, GustConstant, EndHours - RainHours) : 0);
+    public double ReachMetres => Math.Max(FootprintRadii * RadiusMetres, SpreadMetres(EndHours));
 
     /// <summary>How much colder its outflow makes the air at a place: none ahead of its gust front, growing to all of its chill over its own radius behind it.</summary>
     public double Cooling(double metres, double hours) =>
@@ -113,20 +140,10 @@ public sealed record ConvectiveCell(
     }
 }
 
-/// <summary>A chain of convective cells: a cell, and the daughters its gust fronts set off, as long as they find food. By what it grows into it is a shower, a thunderstorm or a squall.</summary>
+/// <summary>A chain of convective cells: a cell, and the daughters its gust fronts set off, as long as they find food.</summary>
 public sealed record CellChain((int X, int Z, long Slot, int Index) Key, double BornHours, ConvectiveCell[] Cells)
 {
     public double DiesHours => Cells.Max(cell => cell.EndHours);
-
-    public double StrongestGustMps => Cells.Max(cell => cell.StrongestGustMps);
-
-    public double WettestMmPerHour => Cells.Max(cell => cell.PeakMmPerHour);
-
-    public bool Thunders => Cells.Sum(cell => cell.Strikes) >= 1;
-
-    /// <summary>What a player knows it as, from what it grew into: a thunderstorm if it is expected to strike, a squall if its gust front raises the wind as a squall does (WMO), else a shower.</summary>
-    public ConvectiveKind Kind(ConvectionConfig config) =>
-        Thunders ? ConvectiveKind.Thunderstorm : StrongestGustMps >= config.SquallRiseMps ? ConvectiveKind.Squall : ConvectiveKind.Shower;
 }
 
 public enum ConvectiveKind
@@ -136,16 +153,7 @@ public enum ConvectiveKind
     Squall
 }
 
-public enum CellStage
-{
-    Growing,
-    Mature,
-    RainingOut
-}
-
 public static class ConvectiveWords
 {
     public static string Of(ConvectiveKind kind) => kind.ToString().ToLowerInvariant();
-
-    public static string Of(CellStage stage) => stage == CellStage.RainingOut ? "raining out" : stage.ToString().ToLowerInvariant();
 }

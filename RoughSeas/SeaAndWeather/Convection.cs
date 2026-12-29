@@ -58,6 +58,7 @@ public class ConvectionConfig
     public double PropagationMps;
     public double SteeringMetres;
     public double AdjustmentHours;
+    public MergingLaw Merging = new();
 }
 
 public class TriggerLaw

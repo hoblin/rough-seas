@@ -27,8 +27,8 @@ public class SeaMapTests
 
     private static int Side => RegionSize / Fixtures.Config().Map.CellBlocks;
 
-    private SeaMapSnapshot Snapshot(params ConvectiveCell[] storms) =>
-        SeaMapSnapshot.Of(0, 0, hours, 4, Side, Enumerable.Repeat(Drizzle, Side * Side).ToArray(), convective: storms);
+    private SeaMapSnapshot Snapshot(params ConvectiveCell[] downpours) =>
+        SeaMapSnapshot.Of(0, 0, hours, 4, Side, Enumerable.Repeat(Drizzle, Side * Side).ToArray(), storms: new StormsNear(downpours, Light: []));
 
     private void Send() => map.Receive(Snapshot());
 

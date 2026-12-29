@@ -54,7 +54,7 @@ A high brings the opposite: light winds and quiet days, the time to make a long 
 
 ## Showers, thunderstorms and squalls
 
-Showers, thunderstorms and squalls are small storms, about ten kilometres across, that grow inside the weather the lows and highs bring. Each lives about an hour, though one can set off another beside it, and a chain of them can last for hours. They are the same everywhere for everyone: two players side by side see the same storm.
+Showers, thunderstorms and squalls are small storms that grow inside the weather the lows and highs bring. Each begins about ten kilometres across and lives about an hour. It can set off another beside it, and storms that run into each other become one: a wide cloud of light rain with heavy downpours in it, which can last for hours. They are the same everywhere for everyone: two players side by side see the same storm.
 
 A small storm grows where warm, moist air near the ground can rise through the air above it:
 
@@ -74,14 +74,14 @@ A thunderstorm brings a squall of its own too. Its rain drags cold air down, and
 
 ![Showers and thunderstorms over a coast through a summer day, from the weather map](images/weather/showers-day.webp)
 
-*A summer day over a subtropical coast, from the weather map: quiet in the morning, thunderstorms over the land from noon, gone by night. Each ring is a storm's rain, yellow for a thunderstorm, orange for a squall and blue for a shower, empty while the storm still grows; the dashed ring is its gust front, a bolt marks one striking, and the pale swaths are the ground its rain crossed.*
+*A summer day over a subtropical coast, from the weather map: quiet in the morning, thunderstorms over the land from noon, gone by night. Each small ring is a downpour, yellow in a thunderstorm, orange in a squall and blue in a shower, empty while it still grows; the wide ring round several is the light rain of the storm they have grown into, a bolt marks a downpour striking, and the pale swaths are the ground the downpours crossed.*
 
 ### Reading a small storm
 
 - A dark rain cloud stands with clear sky beside it, and it comes on the wind.
 - First the gust front hits: the wind jumps and swings round toward you from the storm, and the treetops bend.
 - The air turns cold, then the rain pours down, heavier than any low's.
-- After a quarter of an hour the rain eases and the wind settles back.
+- After a quarter of an hour the rain eases and the wind settles back. Under a storm grown of several, light rain goes on, and another downpour may follow.
 
 At sea the gust front raises a short, steep sea within minutes. Take in sail before it reaches you: it hits a sail all at once. A squall's rain also fills a [bilge](Bailing) fast.
 
