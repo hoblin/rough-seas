@@ -27,14 +27,14 @@ public class AirMassTests
     private static readonly IAirSurface FrozenLandEastOfTheSea = new SeaWestOfCoast(SeaCelsius, WinterLandCelsius, wetness: 1);
 
     /// <summary>The air over a country in the dark, without the day's sun.</summary>
-    private static AirMass Over(IAirSurface surface, double eastwardMps, double convergeMps = 0, double climbMps = 0, double tropics = 0)
+    private static AirMass Over(IAirSurface surface, double eastwardMps, double convergeMps = 0, double climbMps = 0)
     {
         var air = Fixtures.Config().Air;
         var polarNight = new Sunshine(Watts: 0, MeanWatts: 0, DarkShare: 1);
         return new AirMass(air, near: surface, far: surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks,
             wind: (x, z, hours) => new AirStep(x, z, hours, eastwardMps, WindZ: 0, Seconds: 0, Under: default, convergeMps, climbMps, GlideMps: 0),
             new OpenSea(air, Fixtures.Config().Lows.Surface.Ratio), new Ground(air, (_, _, _) => 0, (_, _) => polarNight, Fixtures.HoursPerDay),
-            new Sky(air, ConvectionPlace.Overhead, (_, _) => tropics), (ConvectionPlace.MuggyAfternoon with { Tropics = tropics }).Convection());
+            new Sky(air, ConvectionPlace.Overhead, (_, _) => 0), ConvectionPlace.MuggyAfternoon.Convection(), ConvectionPlace.Overhead);
     }
 
     private static AirState Inland(double km, double eastwardMps) =>
@@ -98,5 +98,11 @@ public class AirMassTests
     public void GrowsDrierWhereWindsPartAndTheAirAboveSinksIntoIt()
     {
         Assert.True(AtSea(convergeMps: -LiftMps).Humidity < AtSea().Humidity);
+    }
+
+    [Fact]
+    public void KeepsItsWaterAsItRunsDownASlope()
+    {
+        Assert.Equal(AtSea().Humidity, AtSea(climbMps: -LiftMps).Humidity, tolerance: 0.02 * AtSea().Humidity);
     }
 }

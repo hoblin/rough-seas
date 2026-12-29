@@ -16,21 +16,21 @@ public class ForcedLandTests
     private static List<XZ> Square(int x, int z, int side) =>
         Enumerable.Range(0, side * side).Select(i => new XZ(x + i % side, z + i / side)).ToList();
 
-    /// <summary>A world all of sea but for the land its story forces.</summary>
-    private static int[] OceanMap((int X, int Z) at) =>
-        GenMaps.GetOceanMapGen(seed: 1875, landcover: 0, TerraGenConfig.oceanMapScale, oceanScaleMul: 5, StoryLocations, requiresSpawnOffset: false)
-            .GenLayer(at.X, at.Z, RegionPixels, RegionPixels);
+    /// <summary>The ocean layer of a world all of sea but for the land its story forces, as one world has one.</summary>
+    private static MapLayerBase Oceans() =>
+        GenMaps.GetOceanMapGen(seed: 1875, landcover: 0, TerraGenConfig.oceanMapScale, oceanScaleMul: 5, StoryLocations, requiresSpawnOffset: false);
 
     [Fact]
-    public void KeepsTheOceanMapVanillaMakes()
+    public void KeepsTheOceanMapVanillaMakesRegionAfterRegion()
     {
-        (int X, int Z)[] places = [AtSpawn, AtAStoryLocation, AtItsCorner, FarFromAny];
-        var vanilla = places.Select(OceanMap).ToArray();
+        (int X, int Z)[] places = [AtSpawn, FarFromAny, AtAStoryLocation, AtItsCorner, AtSpawn];
+        int[][] MapsOf(MapLayerBase oceans) => [.. places.Select(at => oceans.GenLayer(at.X, at.Z, RegionPixels, RegionPixels))];
+        var vanilla = MapsOf(Oceans());
         Assert.Contains(vanilla[0], ocean => ocean < NoLandAnywhere);
         ForcedLand.Attach();
         try
         {
-            Assert.Equal(vanilla, places.Select(OceanMap).ToArray());
+            Assert.Equal(vanilla, MapsOf(Oceans()));
         }
         finally
         {

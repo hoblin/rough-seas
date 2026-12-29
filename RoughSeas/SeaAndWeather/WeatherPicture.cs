@@ -108,7 +108,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
         public override void Overlay(SeaWeatherModel model, double hours, MapView view)
         {
             var reach = view.RadiusBlocks * Math.Sqrt(2);
-            var storms = model.Cells.Reaching(view.CentreX - reach, view.CentreZ - reach, view.CentreX + reach, view.CentreZ + reach, hours - TrailHours, hours);
+            var storms = model.Storms.Reaching(view.CentreX - reach, view.CentreZ - reach, view.CentreX + reach, view.CentreZ + reach, hours - TrailHours, hours);
             using var swath = new SKPaint { Color = new SKColor(255, 255, 255, 40), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round };
             foreach (var cell in storms.SelectMany(storm => storm.Downpours).Where(cell => cell.RainHours <= hours))
             {
@@ -153,7 +153,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
             canvas.DrawPath(path, paint);
         }
 
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Cells.At(x, z, hours).RainMmPerHour;
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Storms.At(x, z, hours).RainMmPerHour;
     }
 
     private class Lightning() : WeatherLayer("lightning", "ground strikes a km² an hour", 0, 2)
@@ -162,7 +162,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
         public override int RadiusBlocks => 3000;
 
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Cells.At(x, z, hours).Strikes;
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Storms.At(x, z, hours).Strikes;
     }
 }
 

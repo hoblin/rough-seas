@@ -20,7 +20,17 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     private readonly ConcurrentDictionary<(int X, int Z), Region> regions = new(Environment.ProcessorCount, 0);
     private readonly BeaufortScale beaufort = new(config.Beaufort);
 
-    public SeaSample Sample(double x, double z)
+    public SeaSample Sample(double x, double z) =>
+        Fresh(RegionOf(x, z)) is { } region ? Large(x, z).With(region.Storms.At(x, z, Now, blockMetres())) : Large(x, z);
+
+    public (double X, double Z) LargeWind(double x, double z)
+    {
+        var sample = Large(x, z);
+        return (sample.WindX, sample.WindZ);
+    }
+
+    /// <summary>The large weather there, blended between the grid's points.</summary>
+    private SeaSample Large(double x, double z)
     {
         var cellBlocks = config.Map.CellBlocks;
         var cellX = x / cellBlocks - 0.5;
@@ -42,10 +52,8 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             (heaviest, rank) = (w, cell.StormRank);
         }
         if (weight <= 0) return default;
-        var storms = Fresh(RegionOf(x, z)) is { } region ? region.Storms.At(x, z, Now, blockMetres()) : default;
-        return new SeaSample(sum[0] / weight + storms.GustX, sum[1] / weight + storms.GustZ, sum[2] / weight, sum[3] / weight + storms.RainMmPerHour,
-            sum[4] / weight, sum[5] / weight, sum[6] / weight, sum[7] / weight, sum[8] / weight, sum[9] / weight, sum[10] / weight - storms.CoolingKelvin, rank,
-            sum[12] / weight, sum[13] / weight, storms.Strikes, storms.CoolingKelvin);
+        return new SeaSample(sum[0] / weight, sum[1] / weight, sum[2] / weight, sum[3] / weight, sum[4] / weight, sum[5] / weight, sum[6] / weight, sum[7] / weight,
+            sum[8] / weight, sum[9] / weight, sum[10] / weight, rank, sum[12] / weight, sum[13] / weight);
     }
 
     public (double X, double Z) Wind(double x, double z)

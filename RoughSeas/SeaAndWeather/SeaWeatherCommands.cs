@@ -219,7 +219,7 @@ public static class SeaWeatherCommands
         }
         var all = Raining(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
         var large = Raining(hour => weather.LargeRainMmPerHour(pos.X, pos.Z, hour));
-        var cells = Raining(hour => weather.Cells.At(pos.X, pos.Z, hour).RainMmPerHour);
+        var cells = Raining(hour => weather.Storms.At(pos.X, pos.Z, hour).RainMmPerHour);
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
             + $"Over the next {span:0} hours it rains {Share(all):P1} of the time ({Spells(all)}): the large weather {Share(large):P1} ({Spells(large)}), "
@@ -257,7 +257,7 @@ public static class SeaWeatherCommands
     private static string Cells(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
     {
         var now = sea.Clock.Hours;
-        var found = sea.Model.Weather.Cells.Alive(pos.X, pos.Z, now, range).Select(storm =>
+        var found = sea.Model.Weather.Storms.Alive(pos.X, pos.Z, now, range).Select(storm =>
         {
             var falling = storm.Downpours.Where(cell => cell.IsAlive(now)).ToArray();
             var light = storm.Light is { } rain && rain.Falls(now) ? rain : null;
@@ -267,7 +267,7 @@ public static class SeaWeatherCommands
                 + $"gust fronts to {falling.Max(cell => cell.GustFrontMps(now)):0.0} m/s, {falling.Sum(cell => cell.StrikesPerMinute):0.00} strikes a minute";
             var lightly = light == null ? "no light rain round it" : $"light rain of {light.MmPerHour:0.0} mm/h, {2 * light.RadiusMetres(now) / 1000:0} km across";
             return $"{ConvectiveWords.Of(storm.Kind)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
-                + $"grown of {storm.Cells} cells; {downpours}; {lightly}; born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";
+                + $"grown of {storm.CellCount} cells; {downpours}; {lightly}; born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";
         }).ToArray();
         return found.Length == 0 ? $"No showers or thunderstorms within {range:0} blocks" : string.Join("\n", found);
     }

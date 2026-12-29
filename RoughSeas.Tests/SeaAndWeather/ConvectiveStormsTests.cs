@@ -3,7 +3,7 @@ using static RoughSeas.Tests.SeaAndWeather.ConvectionPlace;
 
 namespace RoughSeas.Tests.SeaAndWeather;
 
-public class ConvectiveCellsTests
+public class ConvectiveStormsTests
 {
     private const double X = 5000, Z = 7000, Hours = 30.5, Range = 1000;
     private const double WhileRaining = (StormCells.RainsFrom + StormCells.CutAt) / 2;
@@ -13,16 +13,16 @@ public class ConvectiveCellsTests
 
     private static ConvectionHere Under(ConvectiveCell[] downpours, double x) => new StormsNear(downpours, Light: []).At(x, z: 0, WhileRaining, Fixtures.BlockMetres);
 
-    private static (double X, double Z) UnderARainingCell(ConvectiveCells cells)
+    private static (double X, double Z) UnderARainingCell(ConvectiveStorms storms)
     {
-        var cell = cells.Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).First(cell => cell.RainMmPerHour(metres: 0, Hours) > 0);
+        var cell = storms.Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).First(cell => cell.RainMmPerHour(metres: 0, Hours) > 0);
         return cell.At(Hours);
     }
 
     [Fact]
     public void GrowsTheSameStormsFromTheSameSeed()
     {
-        static double Rains() => Settled.Cells().Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).Sum(cell => cell.Water);
+        static double Rains() => Settled.Storms().Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).Sum(cell => cell.Water);
 
         Assert.True(Rains() > 0);
         Assert.Equal(Rains(), Rains());
@@ -32,54 +32,66 @@ public class ConvectiveCellsTests
     public void GrowsTheSameStormsWhicheverPlaceAsksFirst()
     {
         const double neighbourOff = 900;
-        var (alone, afterItsNeighbours) = (Settled.Cells(), Settled.Cells());
+        var (alone, afterItsNeighbours) = (Settled.Storms(), Settled.Storms());
         foreach (var hours in new[] { Hours + 1, Hours - 1 })
         foreach (var off in new[] { neighbourOff, -neighbourOff })
         {
             afterItsNeighbours.At(X + off, Z - off, hours);
         }
-        double[] Rain(ConvectiveCells cells) => [.. Enumerable.Range(0, 400).Select(i => cells.At(X + i % 20 * 25, Z + i / 20 * 25, Hours).RainMmPerHour)];
+        double[] Rain(ConvectiveStorms storms) => [.. Enumerable.Range(0, 400).Select(i => storms.At(X + i % 20 * 25, Z + i / 20 * 25, Hours).RainMmPerHour)];
 
         Assert.Contains(Rain(alone), rain => rain > 0);
         Assert.Equal(Rain(alone), Rain(afterItsNeighbours));
     }
 
-    [Fact]
-    public void FindsAStormInAFastWindFarDownwindOfWhereItWasBorn()
+    [Theory]
+    [InlineData(60, 0)]
+    [InlineData(-60, 0.01)]
+    public void FindsAStormInAFastOrUnevenWindFarDownwindOfWhereItWasBorn(double steerMps, double fasterEachBlockSouth)
     {
-        const double jetMps = 60, rightThere = 10;
-        var jet = Settled with { SteerMps = jetMps };
-        var old = jet.Cells().Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).Where(cell => cell.IsAlive(Hours)).MinBy(cell => cell.StartHours)!;
-        var (x, z) = old.At(Hours);
+        const double rightThere = 10, wide = 3000;
+        var place = Settled with { SteerMps = steerMps, SteerMpsPerBlockSouth = fasterEachBlockSouth };
+        var old = place.Storms().Alive(X, Z, Hours, wide).SelectMany(storm => storm.Downpours).Where(cell => cell.IsAlive(Hours)).ToArray();
 
-        Assert.Contains(jet.Cells().Alive(x, z, Hours, rightThere), storm => storm.Downpours.Contains(old));
+        Assert.NotEmpty(old);
+        Assert.All(old, cell =>
+        {
+            var (x, z) = cell.At(Hours);
+            Assert.Contains(place.Storms().Alive(x, z, Hours, rightThere), storm => storm.Downpours.Contains(cell));
+        });
+    }
+
+    [Fact]
+    public void LetsStormsMeetAndGrowIntoOneWithLightRainRoundIt()
+    {
+        Assert.Contains(MuggyAfternoon.Storms().Alive(X, Z, Hours, Range), storm => storm.CellCount > 1 && storm.Light != null);
     }
 
     [Fact]
     public void RainsOnAPlaceUnderAStormAndNotOnOneNoStormReaches()
     {
-        var (x, z) = UnderARainingCell(Settled.Cells());
+        var (x, z) = UnderARainingCell(Settled.Storms());
 
-        Assert.True(Settled.Cells().At(x, z, Hours).RainMmPerHour > 0);
-        Assert.Equal(0, DesertAfternoon.Cells().At(x, z, Hours).RainMmPerHour);
+        Assert.True(Settled.Storms().At(x, z, Hours).RainMmPerHour > 0);
+        Assert.Equal(0, DesertAfternoon.Storms().At(x, z, Hours).RainMmPerHour);
     }
 
     [Fact]
     public void FindsTheStormsThatCrossARegionInItsHoursAndNoneThatDont()
     {
         const double justAround = 1, longAfter = 5;
-        var cells = Settled.Cells();
-        var (x, z) = UnderARainingCell(cells);
-        var storm = cells.Alive(x, z, Hours, Range).First(storm => storm.Downpours.Any(cell => cell.IsAlive(Hours) && cell.At(Hours) == (x, z)));
+        var storms = Settled.Storms();
+        var (x, z) = UnderARainingCell(storms);
+        var storm = storms.Alive(x, z, Hours, Range).First(storm => storm.Downpours.Any(cell => cell.IsAlive(Hours) && cell.At(Hours) == (x, z)));
 
-        Assert.Contains(storm, cells.Reaching(x - justAround, z - justAround, x + justAround, z + justAround, Hours, Hours));
-        Assert.DoesNotContain(storm, cells.Reaching(x - justAround, z - justAround, x + justAround, z + justAround, Hours + longAfter, Hours + longAfter));
+        Assert.Contains(storm, storms.Reaching(x - justAround, z - justAround, x + justAround, z + justAround, Hours, Hours));
+        Assert.DoesNotContain(storm, storms.Reaching(x - justAround, z - justAround, x + justAround, z + justAround, Hours + longAfter, Hours + longAfter));
     }
 
     [Fact]
     public void GrowsMoreStormsWhereTheAirFeedsMore()
     {
-        static double Rains(ConvectionPlace place) => place.Cells().Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).Sum(cell => cell.Water);
+        static double Rains(ConvectionPlace place) => place.Storms().Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).Sum(cell => cell.Water);
 
         Assert.True(Rains(MuggyAfternoon with { AboveCelsius = 18 }) > Rains(MuggyAfternoon));
         Assert.True(Rains(MuggyAfternoon) > Rains(Settled));

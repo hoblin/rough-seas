@@ -168,7 +168,7 @@ public static class VanillaWeatherPatches
         var sea = On(EnumAppSide.Client);
         var player = ___capi.World.Player?.Entity;
         if (sea == null || player == null) return;
-        var wind = sea.Source.Wind(player.Pos.X, player.Pos.Z);
+        var wind = sea.Source.LargeWind(player.Pos.X, player.Pos.Z);
         var perMps = (float)sea.Config.Vanilla.CloudSpeedPerMps;
         ___cloudSpeedX = (float)wind.X * perMps;
         ___cloudSpeedZ = (float)wind.Z * perMps;

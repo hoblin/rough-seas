@@ -48,7 +48,7 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
 /// <param name="wind">The wind that carries the air at a place and hour, and how it rises there.</param>
 /// <param name="far">What lies under the rest of it, over a coarser grid.</param>
 public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe globe, int cellBlocks, Func<double, double, double, AirStep> wind,
-    OpenSea sea, Ground ground, Sky sky, Convection storms)
+    OpenSea sea, Ground ground, Sky sky, Convection storms, Column column)
 {
     private const int CacheLimit = 16384;
     private const double SecondsPerHour = 3600;
@@ -99,7 +99,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var held = (start.SeaShare + (1 - start.SeaShare) * start.Wetness) * Moisture.Saturation(start.Celsius, config.SurfacePascals);
         var humidity = Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals));
         var air = new Air(celsius, humidity, humidity * config.VapourAbove);
-        var rain = new Rain(config);
+        var rain = new Rain(config, column);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
             sea.Meet(air, steps[i]);

@@ -68,11 +68,12 @@ public class AirTests
     public void PutsALidOverItselfWhereTheColumnSinksAndRadiatesItAway()
     {
         var air = Muggy();
-        air.MoveAbove(footKelvin: 4);
+        const double lidKelvin = 4;
+        air.MoveAbove(lidKelvin);
         var lid = air.AboveCelsius - air.Celsius;
-        air.Radiate(kelvin: 2, restsKelvin: 0);
+        air.Radiate(lidKelvin * Column.MeanOfFoot, restsKelvin: 0);
 
-        Assert.Equal(4, lid, 9);
+        Assert.Equal(lidKelvin, lid, 9);
         Assert.Equal((20, 0), (Math.Round(air.AboveCelsius, 9), Math.Round(air.AloftKelvin, 9)));
     }
 

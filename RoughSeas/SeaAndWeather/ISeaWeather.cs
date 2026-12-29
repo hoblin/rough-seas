@@ -41,6 +41,9 @@ public interface ISeaSource
 
     (double X, double Z) Wind(double x, double z);
 
+    /// <summary>The wind of the large weather alone, without the gusts of showers and thunderstorms.</summary>
+    (double X, double Z) LargeWind(double x, double z);
+
     double StormPresence(double x, double z);
 
     SeaState At(double x, double z);

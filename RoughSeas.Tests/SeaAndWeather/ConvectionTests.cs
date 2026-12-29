@@ -56,7 +56,7 @@ public class ConvectionTests
         var sunk = new Air(MuggyAfternoon.AboveCelsius, humidity: 0, humidityAbove: 0);
         sunk.MoveAbove(footKelvin: 6);
 
-        Assert.False((MuggyAfternoon with { AboveCelsius = sunk.AboveCelsius, AloftKelvin = sunk.AloftKelvin }).Food().StormsPerHour > 0);
+        Assert.Equal(0, (MuggyAfternoon with { AboveCelsius = sunk.AboveCelsius, AloftKelvin = sunk.AloftKelvin }).Food().StormsPerHour);
     }
 
     [Fact]
@@ -87,22 +87,28 @@ public class ConvectionTests
     }
 
     [Fact]
+    public void FeedsNothingOverASeaColderAndDrierThanTheAirOnIt()
+    {
+        Assert.True((MuggyAfternoon with { SeaShare = 1, WaterCelsius = 30 }).Food().StormsPerHour > 0);
+        Assert.Equal(0, (MuggyAfternoon with { SeaShare = 1, WaterCelsius = 10 }).Food().StormsPerHour);
+    }
+
+    [Fact]
     public void FeedsNothingOverADesertHoweverHot()
     {
         Assert.Equal(0, DesertAfternoon.Food().StormsPerHour);
     }
 
-    /// <summary>A warm ocean's rain is 3 to 5 mm a day in the tropics' mean, about what its sky's heat loss condenses.</summary>
-    [Fact]
-    public void GoesOnStormingOverAnEvenWarmSeaByWhatItsSkyLoses()
+    /// <summary>What storms rain a day over an even sea of 28 °C once its column has settled, in a breeze, where the air rises so fast.</summary>
+    private static double MmADayOverAWarmSea(double convergeMps)
     {
         const double celsius = 28, breezeMps = 6, stretchSeconds = 3 * 3600, stretchesADay = 8, kilometreOfAirKg = 1150;
-        const int daysToSettle = 5, days = 10;
+        const int daysToSettle = 20, days = 10;
         var config = Fixtures.Config();
         var place = new ConvectionPlace(celsius, DayKelvin: 0, VapourGramsPerKg: 20, AboveCelsius: celsius, SeaShare: 1, WaterCelsius: celsius, Tropics: 1);
-        var (air, rain) = (new Air(celsius, place.Humidity, place.HumidityAbove), new Rain(config.Air));
+        var (air, rain) = (new Air(celsius, place.Humidity, place.HumidityAbove), new Rain(config.Air, Overhead));
         var (sea, sky, storms) = (new OpenSea(config.Air, config.Lows.Surface.Ratio), new Sky(config.Air, Overhead, (_, _) => 1), place.Convection());
-        var step = new AirStep(X: 0, Z: 0, Hours: 0, breezeMps, WindZ: 0, stretchSeconds, new Surface(celsius, celsius, Wetness: 1, SeaShare: 1), ConvergeMps: 0, ClimbMps: 0, GlideMps: 0);
+        var step = new AirStep(X: 0, Z: 0, Hours: 0, breezeMps, WindZ: 0, stretchSeconds, new Surface(celsius, celsius, Wetness: 1, SeaShare: 1), convergeMps, ClimbMps: 0, GlideMps: 0);
         double RainsOver(int more)
         {
             var before = rain.Fallen;
@@ -115,8 +121,23 @@ public class ConvectionTests
             return (rain.Fallen - before) * kilometreOfAirKg;
         }
         RainsOver(daysToSettle);
+        return RainsOver(days) / days;
+    }
 
-        Assert.InRange(RainsOver(days) / days, 3, 5);
+    /// <summary>The tropical oceans get 3 to 5 mm of rain a day on the mean, about what their sky's heat loss condenses.</summary>
+    [Fact]
+    public void GoesOnStormingOverAnEvenWarmSeaByWhatItsSkyLoses()
+    {
+        Assert.InRange(MmADayOverAWarmSea(convergeMps: 0), 3, 5);
+    }
+
+    [Fact]
+    public void StormsHardestWhereTheWindsMeetAndNotAtAllWhereTheyPart()
+    {
+        const double convergeMps = 0.005;
+
+        Assert.True(MmADayOverAWarmSea(convergeMps) > MmADayOverAWarmSea(convergeMps: 0));
+        Assert.Equal(0, MmADayOverAWarmSea(-convergeMps));
     }
 
     [Fact]

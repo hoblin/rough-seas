@@ -43,9 +43,16 @@ public sealed record ConvectiveCell(
 
     public (double X, double Z) At(double hours) => (X + VelocityX * (hours - StartHours), Z + VelocityZ * (hours - StartHours));
 
+    /// <summary>Another like it, born somewhere else and at another moment.</summary>
+    public ConvectiveCell BornAt(double x, double z, double hours)
+    {
+        var later = hours - StartHours;
+        return this with { X = x, Z = z, StartHours = hours, RainHours = RainHours + later, CutHours = CutHours + later, EndHours = EndHours + later };
+    }
+
     public bool IsAlive(double hours) => hours >= StartHours && hours < EndHours;
 
-    /// <summary>The share of its rain and lightning that falls at a distance from its middle, a Gaussian over its own radius.</summary>
+    /// <summary>How hard it rains and strikes at a distance from its middle, against under it: a Gaussian over its own radius.</summary>
     public double Footprint(double metres) => Math.Exp(-metres * metres / (RadiusMetres * RadiusMetres));
 
     /// <summary>How much of its rain, and the downburst its rain drives, still falls: all of it while mature, dying away as it rains out (Byers and Braham's dissipating stage).</summary>
@@ -93,7 +100,7 @@ public sealed record ConvectiveCell(
     /// <summary>How many hours of its hardest rain its rain comes to.</summary>
     private double RainsFully => CutHours - RainHours + (EndHours - CutHours) / 2;
 
-    /// <summary>It and another as one downpour: the ground and the water of both, for as long as either rained. It strikes as often as the two did, and its gust front is fed by both downbursts: the cube of its speed goes by the ground they fall on (Stull, eq. 15.14).</summary>
+    /// <summary>It and another as one downpour: the ground and the water of both, for as long as either rained. It strikes as many times as the two did.</summary>
     public ConvectiveCell With(ConvectiveCell other)
     {
         var strikes = Strikes + other.Strikes;
@@ -109,6 +116,7 @@ public sealed record ConvectiveCell(
             RainHours = Math.Min(RainHours, other.RainHours),
             CutHours = Math.Max(CutHours, other.CutHours),
             EndHours = Math.Max(EndHours, other.EndHours),
+            // Both downbursts feed one gust front: the cube of its speed goes by the ground they fall on (Stull, eq. 15.14).
             GustConstant = Math.Cbrt(Cube(GustConstant) + Cube(other.GustConstant)),
             ColdKelvin = Math.Max(ColdKelvin, other.ColdKelvin),
             TopMetres = Math.Max(TopMetres, other.TopMetres)

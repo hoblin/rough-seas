@@ -185,7 +185,7 @@ public class SeaWeatherModelTests
         const double apart = 3000, around = 700, mostlyLand = 0.2;
         var places = Enumerable.Range(0, placesEast).SelectMany(east => new[] { 30, 40, 50 }.Select(degrees => (X: X + (east - placesEast / 2) * apart, Z: ZAt(degrees))))
             .Where(at => Model.SeaShareAt(at.X, at.Z) < mostlyLand).ToArray();
-        return [.. places.SelectMany(at => Enumerable.Range(0, daysOn).SelectMany(day => Model.Cells.Alive(at.X, at.Z, Midsummer + day * Fixtures.HoursPerDay + clock, around)))];
+        return [.. places.SelectMany(at => Enumerable.Range(0, daysOn).SelectMany(day => Model.Storms.Alive(at.X, at.Z, Midsummer + day * Fixtures.HoursPerDay + clock, around)))];
     }
 
     [Fact]
@@ -207,6 +207,18 @@ public class SeaWeatherModelTests
         var behindFront = x + insideGusts * Model.Globe.Blocks(cell.GustFrontMetres(hours));
 
         Assert.True(Model.RainMmPerHour(x, z, hours) > Model.LargeRainMmPerHour(x, z, hours));
-        Assert.NotEqual(Model.LargeWind(behindFront, z, hours), Model.Wind(behindFront, z, hours));
+        Assert.True(Model.Wind(behindFront, z, hours).X > Model.LargeWind(behindFront, z, hours).X);
+        Assert.True(Model.GustyWinds(behindFront, z, hours).First().Mps > 0);
+    }
+
+    [Fact]
+    public void CarriesItsStormsWithTheFreeWindAndTheThermalWindOverIt()
+    {
+        var z = ZAt(45);
+        var (freeX, _) = Model.Pressure.Free(X, z, Midsummer);
+        var (steerX, _) = Model.CellSteering(X, z, Midsummer);
+        var warmerSouth = Eastward(z, towardX: 1);
+
+        Assert.True((steerX - freeX) * warmerSouth > 0);
     }
 }

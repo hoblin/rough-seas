@@ -11,9 +11,6 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="humidityAbove">The vapour the column over it holds there.</param>
 public class Air(double celsius, double humidity, double humidityAbove)
 {
-    /// <summary>The column's mean over its foot, for what falls away evenly from the one to nothing at its top.</summary>
-    private const double MeanOfFoot = 0.5;
-
     /// <summary>The temperature its travels have given it, without the day's warmth.</summary>
     public double Celsius { get; private set; } = celsius;
 
@@ -29,7 +26,7 @@ public class Air(double celsius, double humidity, double humidityAbove)
     /// <summary>The temperature at the ground the column over it stands on. The column learns of the warmth below it only from what rises into it.</summary>
     public double AboveCelsius { get; private set; } = celsius;
 
-    /// <summary>What storms and the column's own rising and sinking have warmed it by, K, the more the higher.</summary>
+    /// <summary>How much warmer the column is than its foot would have it, K, its mean, growing with height: what storms have warmed it by, less what sinking has warmed its foot by more.</summary>
     public double AloftKelvin { get; private set; }
 
     /// <summary>How far it has been lifted and not yet sunk back, m.</summary>
@@ -60,11 +57,11 @@ public class Air(double celsius, double humidity, double humidityAbove)
     {
         DayKelvin = Math.Max(0, DayKelvin - kelvin);
         var over = Math.Max(0, AboveCelsius - (Celsius - restsKelvin));
-        var lid = Math.Min(Math.Min(over, kelvin / MeanOfFoot), Math.Max(0, -AloftKelvin) / MeanOfFoot);
+        var lid = Math.Min(Math.Min(over, kelvin / Column.MeanOfFoot), Math.Max(0, -AloftKelvin) / Column.MeanOfFoot);
         MoveAbove(-lid);
-        var foot = Math.Min(over - lid, kelvin - lid * MeanOfFoot);
+        var foot = Math.Min(over - lid, kelvin - lid * Column.MeanOfFoot);
         AboveCelsius -= foot;
-        if (AloftKelvin > 0) AloftKelvin = Math.Max(0, AloftKelvin - (kelvin - lid * MeanOfFoot - foot));
+        if (AloftKelvin > 0) AloftKelvin = Math.Max(0, AloftKelvin - (kelvin - lid * Column.MeanOfFoot - foot));
     }
 
     /// <summary>The heat of rain warms the column over it: first its foot, by as much as that is colder than what rises into it, then all the way up.</summary>
@@ -79,7 +76,7 @@ public class Air(double celsius, double humidity, double humidityAbove)
     public void MoveAbove(double footKelvin)
     {
         AboveCelsius += footKelvin;
-        AloftKelvin -= footKelvin * MeanOfFoot;
+        AloftKelvin -= footKelvin * Column.MeanOfFoot;
     }
 
     /// <summary>Rises by so much, or sinks back.</summary>

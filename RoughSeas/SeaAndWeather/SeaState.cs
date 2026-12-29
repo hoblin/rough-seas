@@ -45,4 +45,15 @@ public readonly record struct SeaSample(
     double ChillKelvin = 0)
 {
     public double WindSpeed => Math.Sqrt(WindX * WindX + WindZ * WindZ);
+
+    /// <summary>The large weather it holds with what the storms there add to it.</summary>
+    public SeaSample With(ConvectionHere storms) => this with
+    {
+        WindX = WindX + storms.GustX,
+        WindZ = WindZ + storms.GustZ,
+        RainMmPerHour = RainMmPerHour + storms.RainMmPerHour,
+        AirWarmth = AirWarmth - storms.CoolingKelvin,
+        Strikes = storms.Strikes,
+        ChillKelvin = storms.CoolingKelvin
+    };
 }

@@ -98,7 +98,7 @@ public class FlashLaw
 /// What showers and thunderstorms make of the air: the food it offers them, and what they draw out of it. They spend its
 /// buoyancy within an adjustment time (Betts and Miller 1986), so while they can grow, as many do as bring the column over
 /// it to rest by the heat of their rain, as far as its water feeds them. The rain a player meets, the water the air loses
-/// and the heat its column gains are the same rain.
+/// and the heat its column gains are the same rain, but for the lift that kicks it off, which the air's way reads coarser.
 /// </summary>
 public class Convection(ConvectionConfig config, AirConfig air, Column column, Func<double, double, double, AirState> airAt, OpenSea sea, Ground ground,
     Func<double, double, double> seaShare, Func<double, double, double, double> waterCelsius, Func<double, double, double> tropics,

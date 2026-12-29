@@ -6,7 +6,7 @@ namespace RoughSeas.Tests.SeaAndWeather;
 public class GroundTests
 {
     private const double HourSeconds = 3600;
-    private const double Morning = 9, Afternoon = 15;
+    private const double Morning = 9, Afternoon = 16, Evening = 18;
     private const double SummerCelsius = 25, FrozenCelsius = -15;
 
     private static readonly Sunshine SummerDay = new(Watts: 800, MeanWatts: 450, DarkShare: 0.4);
@@ -67,21 +67,25 @@ public class GroundTests
         Assert.Equal(SummerCelsius + warmerKelvin, AfterAnHourOver(Ground(SummerDay, warmerKelvin)).WarmCelsius, precision: 9);
     }
 
-    [Fact]
-    public void SendsThermalsUpInTheMorningOnlyOnceItIsAsWarmAsTheAirYesterdayLeft()
-    {
-        var ground = Ground(SummerDay, dayKelvin: 3);
-
-        Assert.False(ground.Stirs(AirWarmedBy(dayKelvin: 5), x: 0, z: 0, Morning));
-        Assert.True(ground.Stirs(AirWarmedBy(dayKelvin: 2), x: 0, z: 0, Morning));
-    }
+    /// <summary>Ground as much warmer than its mean at each hour as the game's day has it: warmest at 16:00, by 4 K.</summary>
+    private static Ground Through(Sunshine sun) => new(Fixtures.Config().Air, (_, _, hours) => Fixtures.Daytime(rainfall: 10.0 / 13, hours) * 4, (_, _) => sun, Fixtures.HoursPerDay);
 
     [Fact]
-    public void SendsThermalsUpAllAfternoonAndNoneWithoutTheSun()
+    public void SendsThermalsUpFromWhenItHasGrownAsWarmAsTheAirYesterdayLeftUntilTheSunGivesItNoMore()
     {
         var air = AirWarmedBy(dayKelvin: 5);
 
-        Assert.True(Ground(SummerDay, dayKelvin: 3).Stirs(air, x: 0, z: 0, Afternoon));
-        Assert.False(Ground(SummerNight, dayKelvin: 3).Stirs(air, x: 0, z: 0, Afternoon));
+        Assert.False(Through(SummerDay).Stirs(air, x: 0, z: 0, Morning));
+        Assert.True(Through(SummerDay).Stirs(air, x: 0, z: 0, Afternoon));
+        Assert.True(Through(SummerDay).Stirs(air, x: 0, z: 0, Evening));
+        Assert.False(Through(SummerNight).Stirs(air, x: 0, z: 0, Evening));
+    }
+
+    [Fact]
+    public void SendsNoThermalsUpUnderASunSoLowThatItLosesMoreHeatThanItGets()
+    {
+        const double justAboveTheHorizon = 50;
+
+        Assert.False(Through(SummerDay with { Watts = justAboveTheHorizon }).Stirs(AirWarmedBy(dayKelvin: 5), x: 0, z: 0, Evening));
     }
 }

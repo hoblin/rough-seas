@@ -72,7 +72,7 @@ public class ConvectiveStormTests
 
         var grown = Alone().Gather(around);
 
-        Assert.Equal(4, grown.Cells);
+        Assert.Equal(4, grown.CellCount);
         Assert.Equal([farOff], around);
     }
 
@@ -143,5 +143,24 @@ public class ConvectiveStormTests
         Assert.Equal(ConvectiveKind.Thunderstorm, Kind(StormCells.Cell(gustMps: SquallMps, strikesPerMinute: 1)));
         Assert.Equal(ConvectiveKind.Squall, Kind(StormCells.Cell(gustMps: SquallMps)));
         Assert.Equal(ConvectiveKind.Shower, Kind(StormCells.Cell(gustMps: BreezeMps)));
+    }
+
+    [Fact]
+    public void StrikesAsManyTimesAsTheDownpoursItIsGrownOf()
+    {
+        static ConvectiveStorm Thunder(double x) => StormCells.Storm(StormCells.Cell(x, gustMps: SquallMps, strikesPerMinute: 1));
+        static double Strikes(ConvectiveStorm storm) => storm.Downpours.Sum(cell => cell.Strikes);
+
+        Assert.Equal(2 * Strikes(Thunder(x: 0)), Strikes(Thunder(x: 0).Absorb(Thunder(x: RainsTouchBlocks))), precision: 9);
+    }
+
+    [Fact]
+    public void CarriesItsLightRainAlongWithItsDownpours()
+    {
+        const double blocksAnHour = 150;
+        static ConvectiveStorm Going(double x) => StormCells.Storm(StormCells.Cell(x, gustMps: SquallMps) with { VelocityX = blocksAnHour });
+        var light = Going(x: 0).Absorb(Going(x: GustsMeetBlocks)).Light!;
+
+        Assert.Equal(blocksAnHour, light.At(light.StartHours + 1).X - light.At(light.StartHours).X, precision: 9);
     }
 }

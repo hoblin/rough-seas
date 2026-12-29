@@ -10,8 +10,8 @@ public class SeaMapTests
     private static readonly SeaSample Drizzle =
         new(WindX: 4, WindZ: 2, StormPresence: 0, RainMmPerHour: 2.28, WaveHeight: 0.5, WavePeriod: 4, CurrentX: 0, CurrentZ: 0, WaterCelsius: 12);
 
-    /// <summary>What vanilla's cloudness for the drizzle is: half for the clouds, the rest by its share of heavy rain.</summary>
-    private static readonly float DrizzlesCloudness = (float)Fixtures.Config().Air.Cloudness(Drizzle.RainMmPerHour);
+    /// <summary>Vanilla rains by what its cloudness has over a half, and its heaviest rain stands for 7.6 mm an hour: 2.28 is 0.3 of that.</summary>
+    private const float DrizzlesCloudness = 0.8f;
 
     private const double WhileRaining = (StormCells.RainsFrom + StormCells.CutAt) / 2;
 
@@ -89,6 +89,7 @@ public class SeaMapTests
 
         Assert.Equal(Drizzle.WindX + storm.Outflow(metresOff, southMetres: 0, hours).X, behind.WindX, precision: 6);
         Assert.Equal(-storm.Cooling(metresOff, hours), behind.AirWarmth, precision: 6);
+        Assert.Equal(Drizzle.WindX, map.LargeWind(X + blocksOff, Z).X, precision: 6);
         Assert.Equal(storm.Cooling(metresOff, hours), behind.ChillKelvin, precision: 6);
     }
 

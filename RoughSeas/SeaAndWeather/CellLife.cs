@@ -35,18 +35,13 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         return (globe.Blocks(steerX * SecondsPerHour), globe.Blocks(steerZ * SecondsPerHour));
     }
 
-    /// <param name="draw">
-    /// The seed's draw against how many storms its square hosts in its slot: as many as the air feeds on each fuel area the
-    /// square holds. The square's n-th seed draws from n to n + 1.
-    /// </param>
-    /// <returns>The cell, if one grows, and how many a square holding food like the seed's hosts in a slot.</returns>
-    public (ConvectiveCell? Cell, double Hosts) Live(double x, double z, double bornHours, double draw)
+    /// <returns>The cell the food here grows, if any, and how many a square holding such food hosts in a slot: as many as the air feeds on each fuel area the square holds.</returns>
+    public (ConvectiveCell? Cell, double Hosts) Live(double x, double z, double bornHours)
     {
         var food = convection.At(x, z, bornHours);
         if (food.StormsPerHour <= 0) return (null, 0);
         var cell = Cell(food, x, z, bornHours);
-        var hosts = food.StormsPerHour * config.SlotHours * SeedArea / cell.FuelArea;
-        return (draw < hosts && cell.EndHours - bornHours <= config.LongestLifeHours ? cell : null, hosts);
+        return cell.EndHours - bornHours <= config.LongestLifeHours ? (cell, food.StormsPerHour * config.SlotHours * SeedArea / cell.FuelArea) : (null, 0);
     }
 
     private double SeedArea => config.SeedKm * config.SeedKm * SquareMetresPerSquareKm;

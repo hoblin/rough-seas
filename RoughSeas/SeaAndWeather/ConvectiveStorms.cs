@@ -17,7 +17,7 @@ public readonly record struct ConvectionHere(double RainMmPerHour, double GustX,
 /// each growing into a cell where the food there sets it off. The storms of a patch run into each other and become one.
 /// A patch is worked out once, where something asks for it, near players, and is the same whoever asks and whenever.
 /// </summary>
-public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, CellLife life)
+public class ConvectiveStorms(ConvectionConfig config, long seed, Globe globe, CellLife life)
 {
     private const int TileBlocks = 512;
     private const int CacheLimit = 20000;
@@ -148,20 +148,23 @@ public class ConvectiveCells(ConvectionConfig config, long seed, Globe globe, Ce
         return [.. storms];
     }
 
-    /// <summary>The cells a square grows in a slot, each at its own place and moment, as many as the most storms the air feeds anywhere its draws fall.</summary>
+    /// <summary>
+    /// The cells a square grows in a slot: as many as the food where and when the seed looks feeds over all of it, the
+    /// fraction left over drawn, the first there and the rest at places and moments of their own.
+    /// </summary>
     private IEnumerable<ConvectiveCell> Brew(int squareX, int squareZ, long slot)
     {
         var rand = new LCGRandom(seed + 15485863);
         rand.InitPositionSeed(squareX, (int)slot, squareZ);
-        var most = 1.0;
-        for (var index = 0; index < most; index++)
+        (double X, double Z, double Hours) Drawn() =>
+            ((squareX + rand.NextDouble()) * SquareBlocks, (squareZ + rand.NextDouble()) * SquareBlocks, (slot + rand.NextDouble()) * config.SlotHours);
+        var (x, z, hours) = Drawn();
+        var (cell, hosts) = life.Live(x, z, hours);
+        if (cell == null) yield break;
+        for (var left = hosts + rand.NextDouble(); left >= 1; left--)
         {
-            var x = (squareX + rand.NextDouble()) * SquareBlocks;
-            var z = (squareZ + rand.NextDouble()) * SquareBlocks;
-            var bornHours = (slot + rand.NextDouble()) * config.SlotHours;
-            var (cell, hosts) = life.Live(x, z, bornHours, draw: index + rand.NextDouble());
-            most = Math.Max(most, hosts);
-            if (cell != null) yield return cell;
+            yield return cell.BornAt(x, z, hours);
+            (x, z, hours) = Drawn();
         }
     }
 }

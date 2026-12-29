@@ -89,13 +89,4 @@ public class CellLifeTests
 
         Assert.Equal((sameInBlocksAnHour, 0), (Math.Round(cell.VelocityX, digits: 6), cell.VelocityZ));
     }
-
-    [Fact]
-    public void GrowsOnlyTheSeedsWhoseDrawFallsWithinWhatTheSquareHosts()
-    {
-        var hosts = MuggyAfternoon.Hosts();
-
-        Assert.NotNull(MuggyAfternoon.Grown(draw: hosts * JustInside));
-        Assert.Null(MuggyAfternoon.Grown(draw: hosts * JustOutside));
-    }
 }

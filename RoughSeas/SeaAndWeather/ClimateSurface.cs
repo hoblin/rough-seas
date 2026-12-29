@@ -3,14 +3,15 @@ using RoughSeas.Climate;
 
 namespace RoughSeas.SeaAndWeather;
 
-public class ClimateSurface(ClimateMap map, Func<double, double> latitude, double hoursPerDay, double freezingCelsius) : IAirSurface
+/// <param name="currentKelvin">How much warmer than its climate's a current makes the water.</param>
+public class ClimateSurface(ClimateMap map, Func<double, double> latitude, double hoursPerDay, double freezingCelsius, Func<double, double, double> currentKelvin) : IAirSurface
 {
     public Surface At(double x, double z, double hours)
     {
         var cell = map.Static.CellAt(x, z);
         var (lat, yearRel) = (latitude(z), map.YearRel(hours / hoursPerDay));
         var land = map.LandCelsius(cell.Celsius, lat, yearRel);
-        var water = Math.Max(freezingCelsius, map.WaterCelsius(cell.Celsius, lat, yearRel));
+        var water = Math.Max(freezingCelsius, map.WaterCelsius(cell.Celsius, lat, yearRel) + (cell.SeaShare > 0 ? currentKelvin(x, z) : 0));
         return new Surface(land, water, cell.Wetness, cell.SeaShare);
     }
 

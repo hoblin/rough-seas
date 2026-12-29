@@ -8,7 +8,7 @@ namespace RoughSeas.Tests.SeaAndWeather;
 /// <param name="AboveCelsius">The temperature at the ground the column over it stands on.</param>
 /// <param name="AloftKelvin">What storms have already warmed that column by.</param>
 internal sealed record ConvectionPlace(double Celsius, double DayKelvin, double VapourGramsPerKg, double AboveCelsius, double AloftKelvin = 0,
-    double SeaShare = 0, double WaterCelsius = 0, double LiftMps = 0, double SteerMps = 8, bool Sunny = true, double Tropics = 0)
+    double SeaShare = 0, double WaterCelsius = 0, double LiftMps = 0, double SteerMps = 8, bool Sunny = true, double Tropics = 0, double SteerMpsPerBlockSouth = 0)
 {
     public const double Sea = 101325;
     public const double Grams = 1000;
@@ -47,12 +47,12 @@ internal sealed record ConvectionPlace(double Celsius, double DayKelvin, double 
         waterCelsius: (_, _, _) => WaterCelsius,
         tropics: (_, _) => Tropics,
         lift: (_, _, _) => LiftMps,
-        steering: (_, _, _) => (SteerMps, 0));
+        steering: (_, z, _) => (SteerMps + SteerMpsPerBlockSouth * z, 0));
 
     /// <summary>An air that has come here as this place has it, fed on by its storms for three hours.</summary>
     public (Air Air, Rain Rain) AfterStorms()
     {
-        var (air, rain) = (new Air(AboveCelsius, Humidity, HumidityAbove), new Rain(Air));
+        var (air, rain) = (new Air(AboveCelsius, Humidity, HumidityAbove), new Rain(Air, Overhead));
         air.Follow(Celsius, share: 1);
         air.Stir(DayKelvin, share: 1);
         air.WarmAbove(AloftKelvin, footShortKelvin: 0);
@@ -65,15 +65,7 @@ internal sealed record ConvectionPlace(double Celsius, double DayKelvin, double 
 
     public CellLife Life() => new(Config, Air, World, Convection());
 
-    /// <param name="draw">The seed's draw, 0 the luckiest, against how many storms the square hosts.</param>
-    public ConvectiveCell? Grown(double draw = 0) => Lived(draw).Cell;
-
-    /// <summary>How many storms a square of such air hosts in an hour.</summary>
-    public double Hosts() => Lived(draw: 0).Hosts;
-
     public ConvectiveCell Cell() => Life().Cell(Food(), x: 0, z: 0, hours: 0);
 
-    public ConvectiveCells Cells(long seed = 42) => new(Config, seed, World, Life());
-
-    private (ConvectiveCell? Cell, double Hosts) Lived(double draw) => Life().Live(x: 0, z: 0, bornHours: 0, draw);
+    public ConvectiveStorms Storms(long seed = 42) => new(Config, seed, World, Life());
 }

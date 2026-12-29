@@ -30,12 +30,14 @@ public static class Moisture
         return VapourToDryAir * vapour / (pascals - (1 - VapourToDryAir) * vapour);
     }
 
+    /// <summary>The vapour's share of the air's pressure.</summary>
+    public static double VapourPascals(double humidity, double pascals) => humidity * pascals / (VapourToDryAir + (1 - VapourToDryAir) * humidity);
+
     /// <summary>How high air must be lifted to condense.</summary>
     public static double CloudBaseMetres(double celsius, double humidity, double pascals)
     {
         if (humidity <= 0) return double.PositiveInfinity;
-        var vapourPascals = humidity * pascals / (VapourToDryAir + (1 - VapourToDryAir) * humidity);
-        var logarithm = Math.Log(vapourPascals / BoltonPascals);
+        var logarithm = Math.Log(VapourPascals(humidity, pascals) / BoltonPascals);
         var dewPoint = BoltonCelsius * logarithm / (BoltonSlope - logarithm);
         return Math.Max(0, MetresPerDewPointKelvin * (celsius - dewPoint));
     }

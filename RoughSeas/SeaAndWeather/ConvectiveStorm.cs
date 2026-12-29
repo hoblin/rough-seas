@@ -61,7 +61,7 @@ public sealed class ConvectiveStorm
     public static ConvectiveStorm Of(ConvectiveCell cell, ConvectionConfig config, double blockMetres) => new(config, blockMetres, [cell], [cell], null);
 
     /// <summary>How many cells it has grown of.</summary>
-    public int Cells => cells.Length;
+    public int CellCount => cells.Length;
 
     public ConvectiveCell[] Downpours { get; }
 

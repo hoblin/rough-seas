@@ -85,6 +85,7 @@ public class SurfaceFieldTests
         }
 
         public (double X, double Z) Wind(double x, double z) => (5, 0);
+        public (double X, double Z) LargeWind(double x, double z) => Wind(x, z);
 
         public double StormPresence(double x, double z) => 0;
 

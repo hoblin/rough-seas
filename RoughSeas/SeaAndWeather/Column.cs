@@ -4,7 +4,7 @@ namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
 /// The column a parcel rises through. It cools at the standard lapse rate up to the tropopause and holds its temperature
-/// above. What storms, rising and sinking have warmed it by comes in above the lowest kilometre and grows evenly to the
+/// above. What it is warmer by than its foot would have it comes in above the lowest kilometre and grows evenly to the
 /// tropopause, as the warmth of a moist adiabat does, which is where storms in the tropics bring it by themselves.
 /// </summary>
 public class Column(SoundingConfig config)
@@ -12,14 +12,21 @@ public class Column(SoundingConfig config)
     private const int LclHalvings = 30;
     private const double Rounding = 1e-6;
 
-    /// <summary>Warmth that grows evenly from nothing is at its top twice its mean.</summary>
-    private const double TopOverMean = 2;
+    /// <summary>The mean over all its air, by weight, of what falls away evenly from its foot to nothing at its top, over its foot's: most of its air lies low. 0.645 in the standard atmosphere up to 11 km, 0.68 up to 16.</summary>
+    public const double MeanOfFoot = 0.65;
+
+    /// <summary>What grows evenly from nothing at its foot is so many times its mean at its top.</summary>
+    private const double TopOverMean = 1 / (1 - MeanOfFoot);
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
 
-    /// <summary>How much a metre of sinking warms the column's foot, and rising cools it: the lapse of the air that moves, dry or in cloud, less the column's own.</summary>
+    /// <summary>
+    /// How much a metre of sinking warms the column's foot, and rising cools it: the lapse of the air that moves less the
+    /// column's own. The share of it in cloud cools by the moist one, and where that is the gentler warms nothing: it can't
+    /// leave the column warmer than itself.
+    /// </summary>
     public double SinkingWarmsKelvinPerMetre(double celsius, double surfacePascals, double cloudShare) =>
-        cloudShare * Moisture.MoistLapse(celsius, surfacePascals) + (1 - cloudShare) * Moisture.DryLapse - Lapse;
+        cloudShare * Math.Max(Lapse, Moisture.MoistLapse(celsius, surfacePascals)) + (1 - cloudShare) * Moisture.DryLapse - Lapse;
 
     /// <summary>How much colder its foot may stand than the air under it: any colder, and the kilometre thermals mix would lie under air colder than their own adiabat reaches, and warm it.</summary>
     public double MixedKelvin => (Moisture.DryLapse - Lapse) * config.WarmsFromMetres;
@@ -49,7 +56,7 @@ public class Column(SoundingConfig config)
     /// Lifts the lowest air through the column over it, and sinks what rain cools of it through the rest.
     /// </summary>
     /// <param name="columnCelsius">The temperature at the ground the column stands on.</param>
-    /// <param name="aloftKelvin">What it has been warmed by, its mean.</param>
+    /// <param name="aloftKelvin">How much warmer it is than its foot would have it, its mean.</param>
     /// <param name="tropics">How far inside the tropics, with their high tropopause, it stands.</param>
     public Sounding Lift(SurfaceAir lifted, double surfacePascals, double columnCelsius, double aloftKelvin, double tropics)
     {

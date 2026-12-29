@@ -66,7 +66,7 @@ public class SeaWeatherModel
             var (windX, windZ) = Pressure.BoundaryLayer(x, z, hours);
             return [windX, windZ, coarseRising.Converging(x, z, hours), coarseRising.Lifted(x, z, hours), Upglide!.MetresPerSecond(x, z, hours)];
         });
-        var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius);
+        var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius, (x, z) => Current(x, z, 0).WarmthCelsius ?? 0);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
         Upglide = new Upglide(config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Lows.FreeWind, surroundings,
             (z, hours) => Belts.Tropics(Globe.Degrees(z), hours));
@@ -84,8 +84,8 @@ public class SeaWeatherModel
         {
             var at = coarse.At(x, z, hours);
             return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]);
-        }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection);
-        Cells = new ConvectiveCells(config.Convection, seed, Globe, new CellLife(config.Convection, config.Air, Globe, Convection));
+        }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column);
+        Storms = new ConvectiveStorms(config.Convection, seed, Globe, new CellLife(config.Convection, config.Air, Globe, Convection));
     }
 
     public double RisingHere(double x, double z, double hours) => Rising.MetresPerSecond(x, z, hours) + Upglide.MetresPerSecond(x, z, hours);
@@ -112,7 +112,7 @@ public class SeaWeatherModel
 
     public Convection Convection { get; }
 
-    public ConvectiveCells Cells { get; }
+    public ConvectiveStorms Storms { get; }
 
     public WorldClimate Climate => climate;
 
@@ -153,13 +153,13 @@ public class SeaWeatherModel
     public double BackgroundRising(double x, double z, double hours) => backgroundRising.Converging(x, z, hours);
 
     /// <summary>The air's temperature less the place's usual one: what the wind has brought, less the chill of a storm's outflow.</summary>
-    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - Cells.At(x, z, hours).CoolingKelvin;
+    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - Storms.At(x, z, hours).CoolingKelvin;
 
     /// <summary>The rain of the large weather here: what its rising air drops.</summary>
-    public double LargeRainMmPerHour(double x, double z, double hours) => new Rain(config.Air).MmPerHour(Air.At(x, z, hours), RisingHere(x, z, hours));
+    public double LargeRainMmPerHour(double x, double z, double hours) => new Rain(config.Air, Convection.Column).MmPerHour(Air.At(x, z, hours), RisingHere(x, z, hours));
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
-    public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + Cells.At(x, z, hours).RainMmPerHour;
+    public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + Storms.At(x, z, hours).RainMmPerHour;
 
     public void Forget()
     {
@@ -167,7 +167,7 @@ public class SeaWeatherModel
         Belts.Forget();
         Thermal.Forget();
         Lows.Forget();
-        Cells.Forget();
+        Storms.Forget();
         Pressure.Forget();
         coarse.Forget();
         coarseSurface.Forget();
@@ -224,7 +224,7 @@ public class SeaWeatherModel
     public WindSample Wind(double x, double z, double hours)
     {
         var wind = LargeWind(x, z, hours);
-        var gusts = Cells.At(x, z, hours);
+        var gusts = Storms.At(x, z, hours);
         return wind with { X = wind.X + gusts.GustX, Z = wind.Z + gusts.GustZ };
     }
 
