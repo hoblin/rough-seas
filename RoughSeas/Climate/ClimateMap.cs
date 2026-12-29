@@ -36,7 +36,7 @@ public class ClimateMap(StaticMap map, Seasons seasons, WorldClimate climate, Fu
 
     public double LandOverSeaCelsius(double latitude, double yearRel) => LandCelsius(0, latitude, yearRel) - WaterCelsius(0, latitude, yearRel);
 
-    public double SunWattsPerSquareMetre(double latitude, double yearRel) => seasons.SunWattsPerSquareMetre(latitude, yearRel, seasonOverride());
+    public Sunshine Sun(double latitude, double totalDays) => seasons.Sun(latitude, YearRel(totalDays), totalDays - Math.Floor(totalDays), seasonOverride());
 
     public double SwingCelsius(ClimateCell cell, double yearRel) => seasons.Air(cell.Latitude, yearRel, seasonOverride(), cell.SeaShare);
 }

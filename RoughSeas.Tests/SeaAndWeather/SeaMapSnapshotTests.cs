@@ -5,7 +5,8 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class SeaMapSnapshotTests
 {
-    private static readonly SeaSample Gale = new(-18.37, 7.21, 0.836, 24.37, 4.37, 8.9, 0.412, -0.077, 14.62, 0, -3.4, 2, 1.85, 6.4);
+    private static readonly SeaSample Gale = new(WindX: -18.37, WindZ: 7.21, StormPresence: 0.836, RainMmPerHour: 24.37, WaveHeight: 4.37, WavePeriod: 8.9,
+        CurrentX: 0.412, CurrentZ: -0.077, WaterCelsius: 14.62, Depth: 0, AirWarmth: -3.4, StormRank: 2, EverydayWaveHeight: 1.85, EverydayWavePeriod: 6.4);
 
     [Fact]
     public void CarriesEveryCellToTheClient()
@@ -60,7 +61,11 @@ public class SeaMapSnapshotTests
     [Fact]
     public void CarriesTheShowersAndThunderstormsReachingTheRegion()
     {
-        ConvectiveCell[] storms = [new(1234.5, -987.25, 10.5, 140, -20, 4800, 12500, 10.9, 11.1, 11.3, 92.4, 180.2, 850, 6.3, 1.02, 11200, 3.1)];
+        ConvectiveCell[] storms =
+        [
+            new(X: 1234.5, Z: -987.25, StartHours: 10.5, VelocityX: 140, VelocityZ: -20, RadiusMetres: 4800, FuelMetres: 12500, RainHours: 10.9, CutHours: 11.1,
+                EndHours: 11.3, PeakMmPerHour: 92.4, GustConstant: 180.2, GustDepthMetres: 850, ColdKelvin: 6.3, FlashesPerMinute: 1.02, TopMetres: 11200, StabilisesKelvin: 3.1)
+        ];
         var sent = SerializerUtil.Deserialize<SeaMapSnapshot>(SerializerUtil.Serialize(SeaMapSnapshot.Of(0, 0, 0, 0, 1, [Gale], convective: storms)));
 
         Assert.Equal(storms, sent.StormCells());

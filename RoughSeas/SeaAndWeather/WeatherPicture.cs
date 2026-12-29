@@ -75,7 +75,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
     private class Rain() : WeatherLayer("rain", "mm/h", 0, 10)
     {
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Air.RainMmPerHour(x, z, hours);
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.LargeRainMmPerHour(x, z, hours);
     }
 
     private class Humidity() : WeatherLayer("humidity", "g/kg", 0, 25)
@@ -86,7 +86,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
     /// <summary>The food showers and thunderstorms grow on: the buoyancy the surface air would find if lifted.</summary>
     private class Cape() : WeatherLayer("cape", "J/kg the surface air finds rising", 0, 4000)
     {
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Convection.Sounding(x, z, hours).Sounding.Cape;
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Convection.Sounding(x, z, hours).Cape;
     }
 
     /// <summary>The showers' and thunderstorms' own rain, close enough to show each, in a picture the size of the large weather's.</summary>

@@ -4,7 +4,11 @@ using System.Collections.Generic;
 
 namespace RoughSeas.SeaAndWeather;
 
-public readonly record struct Surface(double Celsius, double Wetness, double SeaShare);
+/// <summary>What lies under the air: how warm its land and its water are, how wet its ground, 0 to 1, and its share of sea.</summary>
+public readonly record struct Surface(double LandCelsius, double WaterCelsius, double Wetness, double SeaShare)
+{
+    public double Celsius => SeaShare * WaterCelsius + (1 - SeaShare) * LandCelsius;
+}
 
 public interface IAirSurface
 {
@@ -13,116 +17,114 @@ public interface IAirSurface
     double UsualCelsius(double x, double z, double hours);
 }
 
-/// <param name="WarmthCelsius">The air's temperature less the place's usual one.</param>
-/// <param name="Humidity">Specific humidity, kg of vapour a kg of air.</param>
-public readonly record struct AirSample(double WarmthCelsius, double Humidity);
+/// <summary>An air as it reached a place, before the storms and the rain it feeds there, blended with its neighbours: <see cref="Air"/>'s own quantities, and the place's usual temperature.</summary>
+/// <param name="RainedKgPerKg">The water it has rained on its way.</param>
+public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double AboveCelsius, double AloftKelvin, double LiftedMetres, double RainedKgPerKg, double UsualCelsius)
+{
+    public double WarmCelsius => Celsius + DayKelvin;
+
+    /// <summary>What the wind has brought: its temperature less the place's usual one, the day's warmth apart, which the game adds itself.</summary>
+    public double WarmthCelsius => Celsius - UsualCelsius;
+
+    public static AirState Of(Air air) => new(air.Celsius, air.DayKelvin, air.Humidity, air.AboveCelsius, air.AloftKelvin, air.LiftedMetres, 0, 0);
+
+    public static AirState operator *(double weight, AirState air) => new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity,
+        weight * air.AboveCelsius, weight * air.AloftKelvin, weight * air.LiftedMetres, weight * air.RainedKgPerKg, weight * air.UsualCelsius);
+
+    public static AirState operator +(AirState a, AirState b) => new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity,
+        a.AboveCelsius + b.AboveCelsius, a.AloftKelvin + b.AloftKelvin, a.LiftedMetres + b.LiftedMetres, a.RainedKgPerKg + b.RainedKgPerKg, a.UsualCelsius + b.UsualCelsius);
+}
 
 /// <summary>
-/// The air mixed through the lowest kilometre, traced back along the wind: it takes the warmth and moisture of what it
-/// crosses and rains its moisture out where it climbs a slope. Where winds meet it loses none, since the air that comes in
-/// brings as much as the air that rises takes.
+/// The air over the world. The air at a place and hour began days ago where the wind brought it from, and has lived its
+/// way since: carried by the wind, meeting the sea, the ground, the sky, its own rain and the storms that feed on it.
+/// The same place and hour give the same air whoever asks.
 /// </summary>
-/// <param name="climbing">How fast the ground lifts the air on its way, m/s.</param>
-/// <param name="risingHere">All that lifts the air at a place, m/s, which its rain falls by.</param>
-public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Globe globe, int cellBlocks,
-    Func<double, double, double, (double X, double Z)> wind, Func<double, double> surfaceRatio, Func<double, double, double, double> climbing,
-    Func<double, double, double, double> risingHere)
+/// <param name="near">What lies under the last day of an air's way, cell by cell.</param>
+/// <param name="wind">The wind that carries the air at a place and hour, and how it rises there.</param>
+/// <param name="far">What lies under the rest of it, over a coarser grid.</param>
+public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe globe, int cellBlocks, Func<double, double, double, AirStep> wind,
+    OpenSea sea, Ground ground, Sky sky, Convection storms)
 {
     private const int CacheLimit = 16384;
     private const double SecondsPerHour = 3600;
+    private const double NearHours = 24;
 
-    private readonly ConcurrentDictionary<(int X, int Z, long Slot), AirSample> traced = new(Environment.ProcessorCount, 0);
+    private readonly ConcurrentDictionary<(int X, int Z, long Slot), AirState> lived = new(Environment.ProcessorCount, 0);
 
-    public AirSample At(double x, double z, double hours)
+    public AirState At(double x, double z, double hours)
     {
         var at = hours / config.StepHours;
         var slot = (long)Math.Floor(at);
         var later = at - slot;
         var before = Blended(x, z, slot);
-        if (later == 0) return before;
-        var after = Blended(x, z, slot + 1);
-        return new AirSample(before.WarmthCelsius + (after.WarmthCelsius - before.WarmthCelsius) * later, before.Humidity + (after.Humidity - before.Humidity) * later);
+        return later == 0 ? before : (1 - later) * before + later * Blended(x, z, slot + 1);
     }
 
-    public double RainMmPerHour(double x, double z, double hours)
-    {
-        var up = risingHere(x, z, hours);
-        return up > 0 ? config.AirDensity * up * At(x, z, hours).Humidity * SecondsPerHour : 0;
-    }
+    public void Forget() => lived.Clear();
 
-    public void Forget() => traced.Clear();
-
-    private AirSample Blended(double x, double z, long slot)
+    private AirState Blended(double x, double z, long slot)
     {
         var (cellX, cellZ) = (x / cellBlocks - 0.5, z / cellBlocks - 0.5);
         var (westX, northZ) = ((int)Math.Floor(cellX), (int)Math.Floor(cellZ));
         var (east, south) = (cellX - westX, cellZ - northZ);
-        double warmth = 0, humidity = 0;
+        var blended = default(AirState);
         for (var dz = 0; dz <= 1; dz++)
         for (var dx = 0; dx <= 1; dx++)
         {
             var weight = (dx == 0 ? 1 - east : east) * (dz == 0 ? 1 - south : south);
-            if (weight == 0) continue;
-            var sample = Traced(westX + dx, northZ + dz, slot);
-            warmth += weight * sample.WarmthCelsius;
-            humidity += weight * sample.Humidity;
+            if (weight > 0) blended += weight * Lived(westX + dx, northZ + dz, slot);
         }
-        return new AirSample(warmth, humidity);
+        return blended;
     }
 
-    private AirSample Traced(int cellX, int cellZ, long slot)
+    private AirState Lived(int cellX, int cellZ, long slot)
     {
-        if (traced.TryGetValue((cellX, cellZ, slot), out var sample)) return sample;
-        if (traced.Count > CacheLimit) traced.Clear();
-        return traced.GetOrAdd((cellX, cellZ, slot), static (key, air) => air.Trace(key.X, key.Z, key.Slot), this);
+        if (lived.TryGetValue((cellX, cellZ, slot), out var state)) return state;
+        if (lived.Count > CacheLimit) lived.Clear();
+        return lived.GetOrAdd((cellX, cellZ, slot), static (key, airs) => airs.Live(key.X, key.Z, key.Slot), this);
     }
 
-    private AirSample Trace(int cellX, int cellZ, long slot)
+    private AirState Live(int cellX, int cellZ, long slot)
     {
-        var step = config.StepHours;
-        var seconds = step * SecondsPerHour;
-        var blocks = globe.Blocks(seconds);
-        var (x, z, hours) = ((cellX + 0.5) * cellBlocks, (cellZ + 0.5) * cellBlocks, slot * step);
-        var usualHere = here.UsualCelsius(x, z, hours);
-        var path = new List<(Surface Under, double Taken, double Up)>();
+        var (x, z, hours) = ((cellX + 0.5) * cellBlocks, (cellZ + 0.5) * cellBlocks, slot * config.StepHours);
+        var usual = near.UsualCelsius(x, z, hours);
+        var steps = TraceBack(ref x, ref z, ref hours);
+        var start = far.At(x, z, hours);
+        var celsius = far.UsualCelsius(x, z, hours);
+        var held = (start.SeaShare + (1 - start.SeaShare) * start.Wetness) * Moisture.Saturation(start.Celsius, config.SurfacePascals);
+        var air = new Air(celsius, Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals)));
+        var rain = new Rain(config);
+        for (var i = steps.Count - 1; i >= 0; i--)
+        {
+            sea.Meet(air, steps[i]);
+            ground.Meet(air, steps[i]);
+            sky.Meet(air, steps[i]);
+            air.Lift(steps[i].RisingMps * steps[i].Seconds);
+            if (i == 0) break;
+            storms.Meet(air, steps[i], rain);
+            rain.Meet(air, steps[i]);
+        }
+        return AirState.Of(air) with { RainedKgPerKg = rain.Fallen, UsualCelsius = usual };
+    }
+
+    /// <summary>The way that brought an air here, latest stretch first, back to where what it carried from before no longer counts; leaves the place and hour it began at.</summary>
+    private List<AirStep> TraceBack(ref double x, ref double z, ref double hours)
+    {
+        var length = config.StepHours;
+        var blocks = globe.Blocks(length * SecondsPerHour);
+        var steps = new List<AirStep>();
         var left = 1.0;
-        for (var i = 0; i < config.MemoryHours / step && left > config.ForgottenShare; i++)
+        for (var ago = 0.0; ago < config.MemoryHours && left > config.ForgottenShare; ago += length)
         {
-            var (firstX, firstZ) = wind(x, z, hours);
-            var (midX, midZ, midHours) = (x - firstX * blocks / 2, z - firstZ * blocks / 2, hours - step / 2);
-            var (windX, windZ) = wind(midX, midZ, midHours);
-            var under = surface.At(midX, midZ, midHours);
-            var taken = 1 - Math.Exp(-Mixing(under, Math.Sqrt(windX * windX + windZ * windZ)) * seconds);
-            path.Add((under, taken, climbing(midX, midZ, midHours)));
-            left *= 1 - taken;
-            (x, z, hours) = (x - windX * blocks, z - windZ * blocks, hours - step);
+            var first = wind(x, z, hours);
+            var (midX, midZ, midHours) = (x - first.WindX * blocks / 2, z - first.WindZ * blocks / 2, hours - length / 2);
+            var under = (ago < NearHours ? near : far).At(midX, midZ, midHours);
+            var step = wind(midX, midZ, midHours) with { Seconds = length * SecondsPerHour, Under = under };
+            steps.Add(step);
+            left *= (1 - sea.Share(step)) * (1 - ground.Share(step));
+            (x, z, hours) = (x - step.WindX * blocks, z - step.WindZ * blocks, hours - length);
         }
-        var air = surface.UsualCelsius(x, z, hours);
-        var start = surface.At(x, z, hours);
-        var humidity = Math.Min(Saturation(air), Available(start) * Saturation(start.Celsius));
-        var drying = config.EntrainmentMps * (1 - config.FreeAirMoistureShare) / config.BoundaryLayerMetres;
-        for (var i = path.Count - 1; i >= 0; i--)
-        {
-            var (under, taken, up) = path[i];
-            air += taken * (under.Celsius - air);
-            var uptake = -Math.Log(1 - taken) / seconds;
-            var dried = drying * under.SeaShare;
-            var settled = uptake * Available(under) * Saturation(under.Celsius) / (uptake + dried);
-            humidity = settled + (humidity - settled) * Math.Exp(-(uptake + dried) * seconds);
-            if (up > 0) humidity *= Math.Exp(-up * seconds / config.BoundaryLayerMetres);
-        }
-        return new AirSample(air - usualHere, Math.Min(humidity, Saturation(air)));
+        return steps;
     }
-
-    /// <summary>The share of itself the air gives way to what is under it in a second: over the sea by the bulk transfer in the 10 m wind, over land by the way it goes.</summary>
-    private double Mixing(Surface under, double mps)
-    {
-        double Stirred(double wind) => Math.Sqrt(wind * wind + config.GustMps * config.GustMps);
-        return under.SeaShare * config.SeaTransfer * Stirred(surfaceRatio(under.SeaShare) * mps) / config.BoundaryLayerMetres
-               + (1 - under.SeaShare) * Stirred(mps) / (config.LandMixingKm * 1000);
-    }
-
-    private static double Available(Surface under) => under.SeaShare + (1 - under.SeaShare) * under.Wetness;
-
-    public double Saturation(double celsius) => Moisture.Saturation(celsius, config.SurfacePascals);
 }

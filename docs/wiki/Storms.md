@@ -58,8 +58,9 @@ Showers, thunderstorms and squalls are small storms, about ten kilometres across
 
 A small storm grows where warm, moist air near the ground can rise through the air above it:
 
-- **Warm land on a summer afternoon** brings the most. The sun heats the ground through the morning, and from noon the storms tower up wherever the air near the ground is warm and moist, first over the ground the sun heats most; dry air raises few. They die away in the evening.
-- **Rising air** sets them off at any hour: ahead of a low, where the winds meet and on windward slopes.
+- **Warm land on a summer afternoon** brings the most. The sun heats the ground through the morning, and from noon the storms tower up wherever the air near the ground is warm and moist, most of them in the late afternoon; dry air raises few. They thin out after sunset, and chains of them can last into the night.
+- **Rising air** sets them off at any hour, at night too: ahead of a low, where the winds meet and on windward slopes.
+- **Warm sea** raises them round the clock.
 - **Cold air over warm sea** raises showers on the water, with a light gust and little chill.
 - **A high** brings few. Its sinking air holds storms back; a hot, muggy day under it can still raise them.
 

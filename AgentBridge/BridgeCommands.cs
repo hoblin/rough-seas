@@ -37,7 +37,6 @@ public class BridgeCommands : ModSystem
     private BreathHold breath = null!;
     private CurrentOverride? current;
     private DriftSync? sync;
-    private RainLog? rainLog;
     private ChunkSettle settle = null!;
     private int suspendMs;
 
@@ -66,12 +65,6 @@ public class BridgeCommands : ModSystem
                 .WithDescription("Sea, weather and climate at the caller's position")
                 .RequiresPlayer()
                 .HandleWith(args => Reply(args.Caller, JsonSerializer.Serialize(Here(args.Caller.Pos, args.Caller.Entity?.Teleporting == true))))
-            .EndSubCommand()
-            .BeginSubCommand("rainlog")
-                .WithDescription("Write the rain vanilla has at the caller's position into the server's log every so many game hours; 0 stops it")
-                .RequiresPlayer()
-                .WithArgs(parsers.Double("hours"))
-                .HandleWith(args => LogRain(args.Caller.Pos, (double)args[0]))
             .EndSubCommand()
             .BeginSubCommand("entity")
                 .WithDescription("An entity's server-side attributes")
@@ -1210,14 +1203,6 @@ public class BridgeCommands : ModSystem
             weatherPattern = sim?.NewWePattern?.config.Code,
             weatherEvent = sim?.CurWeatherEvent?.config.Code
         };
-    }
-
-    private TextCommandResult LogRain(Vec3d pos, double everyHours)
-    {
-        rainLog ??= new RainLog(sapi, Mod.Logger);
-        if (everyHours > 0) rainLog.Start(pos.Clone(), everyHours);
-        else rainLog.Stop();
-        return TextCommandResult.Success(everyHours > 0 ? $"Logging the rain here every {everyHours} game hours" : "No longer logging the rain");
     }
 
     private TextCommandResult Entity(Caller caller, long id)

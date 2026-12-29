@@ -14,9 +14,11 @@ public static class Moisture
     private const double BoltonPascals = 611.2;
     private const double BoltonSlope = 17.67;
     private const double BoltonCelsius = 243.5;
+    /// <summary>How much lighter water vapour is than dry air, by its molecules' weight.</summary>
     private const double VapourToDryAir = 0.622;
-    private const double WaterHeat = 4190.0;
-    private const double VapourHeat = 1870.0;
+
+    /// <summary>How much higher air condenses for each kelvin its dew point lies below its temperature (Lawrence 2005).</summary>
+    private const double MetresPerDewPointKelvin = 125;
 
     /// <summary>The dry adiabatic lapse rate, g / c_p, K/m.</summary>
     public const double DryLapse = Gravity / SpecificHeat;
@@ -28,37 +30,21 @@ public static class Moisture
         return VapourToDryAir * vapour / (pascals - (1 - VapourToDryAir) * vapour);
     }
 
-    /// <summary>
-    /// The temperature a saturated parcel that keeps all its water has at a pressure, K, by its entropy (c_p + r_t c_l) ln T −
-    /// R ln p_d + L r / T, which reversible ascent conserves (AMS Glossary, equivalent potential temperature; Emanuel 1994),
-    /// found from a guess near it.
-    /// </summary>
-    /// <param name="total">Its vapour and cloud water together, kg a kg of dry air.</param>
-    public static double ReversibleKelvin(double entropy, double total, double pascals, double guessKelvin)
+    /// <summary>How high air must be lifted to condense.</summary>
+    public static double CloudBaseMetres(double celsius, double humidity, double pascals)
     {
-        var kelvin = guessKelvin;
-        for (var i = 0; i < 3; i++)
-        {
-            var ratio = SaturatedRatio(kelvin, pascals);
-            var slope = (SpecificHeat + total * WaterHeat + LatentHeat * LatentHeat * ratio * VapourToDryAir / (DryGasConstant * kelvin * kelvin)) / kelvin;
-            kelvin -= (SaturatedEntropy(kelvin, total, pascals) - entropy) / slope;
-        }
-        return kelvin;
+        if (humidity <= 0) return double.PositiveInfinity;
+        var vapourPascals = humidity * pascals / (VapourToDryAir + (1 - VapourToDryAir) * humidity);
+        var logarithm = Math.Log(vapourPascals / BoltonPascals);
+        var dewPoint = BoltonCelsius * logarithm / (BoltonSlope - logarithm);
+        return Math.Max(0, MetresPerDewPointKelvin * (celsius - dewPoint));
     }
 
-    public static double SaturatedEntropy(double kelvin, double total, double pascals)
+    /// <summary>How much more vapour saturated air holds for a kelvin more.</summary>
+    public static double SaturationPerKelvin(double celsius, double pascals)
     {
-        var ratio = SaturatedRatio(kelvin, pascals);
-        var dryPascals = pascals * VapourToDryAir / (VapourToDryAir + ratio);
-        var latent = LatentHeat - (WaterHeat - VapourHeat) * (kelvin - Kelvin);
-        return (SpecificHeat + total * WaterHeat) * Math.Log(kelvin) - DryGasConstant * Math.Log(dryPascals) + latent * ratio / kelvin;
-    }
-
-    /// <summary>The vapour saturated air holds, kg a kg of dry air.</summary>
-    public static double SaturatedRatio(double kelvin, double pascals)
-    {
-        var humidity = Saturation(kelvin - Kelvin, pascals);
-        return humidity / (1 - humidity);
+        const double halfKelvin = 0.5;
+        return Saturation(celsius + halfKelvin, pascals) - Saturation(celsius - halfKelvin, pascals);
     }
 
     /// <summary>

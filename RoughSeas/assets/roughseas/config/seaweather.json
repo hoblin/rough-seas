@@ -17,7 +17,7 @@
     "seaBuildHours": [0.5, 1, 2, 4, 8, 16, 24, 36, 48, 72],
     "seaSampleHours": 3,
     "convection": {
-        "column": { "lapseKelvinPerKm": 6.5, "tropopauseMetres": 11000, "tropicalTropopauseMetres": 16000, "stepMetres": 100, "topMetres": 20000 },
+        "column": { "lapseKelvinPerKm": 6.5, "tropopauseMetres": 11000, "tropicalTropopauseMetres": 16000, "stepMetres": 100, "topMetres": 20000, "warmsFromMetres": 1000 },
         "trigger": { "kelvinPerCubeRootMps": 4.64, "thresholdMps": 0.02, "thresholdLclMetres": 2000 },
         "updraftShare": 0.5,
         "downdraftShare": 0.5,
@@ -40,8 +40,9 @@
         "propagationMps": 10,
         "deepPascals": 20000,
         "steeringMetres": 3000,
+        "adjustmentHours": 2,
         "sources": {
-            "column": "Outside the tropics the air above the ground cools at the standard lapse rate, 6.5 K a km, up to the standard tropopause at 11 km and holds its temperature above (ICAO Standard Atmosphere, Doc 7488). Inside the Hadley cell convection holds the free troposphere on the adiabat of the air that convects there (convective quasi-equilibrium, Emanuel, Neelin and Bretherton 1994, QJRMS 120), and the tropics' upper air keeps no contrast (Sobel, Nilsson and Polvani 2001, JAS 58), so at a latitude the column is the same over sea, jungle and desert. The convecting air is the sea's at the tropics' mean temperature, which the water warm enough to convect follows (Johnson and Xie 2010, Nature Geoscience 3), or at the latitude's own where that is warmer, since vanilla's equator is some 9 K over that mean where Earth's is 2 or 3, and at the humidity our air settles at over a sea in the trades' mean wind (freeAirMoistureShare). The column is as heavy as that air rising with all its water, which the tropics are nearly neutral to (Xu and Emanuel 1989, MWR 117): the reversible adiabat (AMS Glossary, equivalent potential temperature; Emanuel 1994, Atmospheric Convection) less its cloud water's weight, up to the tropical tropopause at 16 km (Hoinka 1998, MWR 126); the two blend over the cell's edge as the thermal wind does. Outside the tropics the column stands on the place's own air, its usual temperature and the warmth the wind brings, so a cold air mass is cold aloft too. Over the sea the parcel lifted has the water's temperature and the air's humidity, the surface layer's own share of either not from data. A parcel is lifted through it every 100 m",
+            "column": "The air above the ground cools at the standard lapse rate, 6.5 K a km, up to the standard tropopause at 11 km and holds its temperature above (ICAO Standard Atmosphere, Doc 7488); inside the Hadley cell the tropopause stands at 16 km (Hoinka 1998, MWR 126). The column stands on the temperature its air had where it began, and learns of what has warmed or cooled the air below since only from what rises into it. What storms and its own rising and sinking have warmed it by comes in over the lowest kilometre, warmsFromMetres, and grows evenly to the tropopause, as the warmth of a moist adiabat does over the standard column's. So the tropics' warm upper air is not given: storms warm it until their air no longer rises, and radiation cools it again (radiative-convective balance). A parcel is lifted through it every 100 m",
             "trigger": "The large-scale lift sets a parcel off: it reaches its cloud base δT = k (w − c)^⅓ warmer, k = 4.64 K (m/s)^-⅓, c = 2 cm/s × min(1, z_LCL / 2 km), and no warmer where the air sinks or rises slower (Kain 2004, J. Appl. Meteor. 43, eq. 1, after Fritsch and Chappell 1980), read over the rising air's own 64 blocks, 12.8 km, about half the 20 to 25 km the trigger was fitted on",
             "updraftShare": "The likeliest strongest updraft is half the parcel's √(2 CAPE), which leaves out entrainment, drag and the weight of its water (Stull, Practical Meteorology, eqs. 14.7 and 14.8); a parcel of even buoyancy speeds up as the root of its height, so it takes twice depth over its top speed to reach its top",
             "downdraftShare": "A downburst falls at half √(2 DCAPE) for the air's drag (Stull, Practical Meteorology, eqs. 15.10 and 15.11); the sinking air is the lowest air's own, saturated by rain where it would condense, on its moist adiabat, which reaches the ground at that air's wet-bulb temperature (Normand's rule)",
@@ -59,11 +60,12 @@
             "calmShearMps": "Not physics: below this shear a daughter rises on the side of its mother the seed draws, as in calm air the gust front lifts every side alike",
             "warmestCelsius": "Not physics: the warmest surface air the search allows for, which sets the widest fuel area a storm can draw on",
             "shapes": "Not from data: a cell's rain and lightning fall as a Gaussian over its radius, its outflow grows from nothing at its middle to the gust front's speed at its radius, its chill grows over its radius behind the gust front, and both fade with the last of its rain",
-            "steeringMetres": "Thunderstorms move with the mean wind of the lowest 6 km (Stull, Practical Meteorology, 14.5.2.4), read at its middle, 3 km up"
+            "steeringMetres": "Thunderstorms move with the mean wind of the lowest 6 km (Stull, Practical Meteorology, 14.5.2.4), read at its middle, 3 km up",
+            "adjustmentHours": "Storms spend the buoyancy their air holds within 2 hours, the adjustment time of deep convection fitted to the GATE soundings (Betts and Miller 1986, QJRMS 112)"
         }
     },
     "air": {
-        "stepHours": 6,
+        "stepHours": 3,
         "memoryHours": 240,
         "forgottenShare": 0.05,
         "airDensity": 1.225,
@@ -74,8 +76,8 @@
         "landMixingKm": 4000,
         "gustMps": 0.5,
         "entrainmentMps": 0.0068,
-        "freeAirMoistureShare": 0.53,
-        "evaporation": { "priestleyTaylor": 1.26, "netShareOfSun": 0.58, "drySwingCelsius": 18 },
+        "freeAirMoistureShare": 0.80,
+        "ground": { "priestleyTaylor": 1.26, "netShareOfSun": 0.58, "heldShare": 0.1 },
         "divergenceStepBlocks": 32,
         "coarseNodeBlocks": 2048,
         "traceRainMmPerHour": 0.1,
@@ -83,7 +85,7 @@
         "inPlayDays": 1,
         "sources": {
             "memoryHours": "Over the sea the air takes on the water's warmth and moisture at the bulk transfer's rate, C·U/h, about a day at 10 m/s over 1 km of mixed air; over land it gives way over landMixingKm of its way, five or six days at 8 m/s; ten days back leave a sixth of what it carried before over land, nothing over the sea",
-            "stepHours": "The air's path is stepped every 6 hours, a quarter of the day the sea takes to change it",
+            "stepHours": "The air's life is lived every 3 hours, an eighth of the day its ground warms and cools by",
             "forgottenShare": "The air's path is followed back until what it carried from further still counts for under a twentieth of its warmth and moisture: three days over the sea at 10 m/s, up to memoryHours over land",
             "airDensity": "Air at sea level, 1.225 kg m⁻³ (International Standard Atmosphere)",
             "radiativeCoolingKelvinPerDay": "The free troposphere cools to space by about 1.5 K a day (Hartmann, Global Physical Climatology), and so sinks where nothing lifts it, about half a centimetre a second; air a passing low or high carries toward colder air rises along the sloping isentropes against it, w = g (Q − V·∇θ) / (θ N²) (Holton and Hakim), the front's rain. V is their wind alone: the climate's temperature is the one that stands under the steady wind, whose heating makes up for what it carries",
@@ -91,8 +93,8 @@
             "seaTransfer": "The neutral bulk transfer of heat and vapour over the sea, 1.2 × 10⁻³ for winds of 4 to 14 m/s (the Dalton number of the HEXOS and earlier records, DeCosmo et al. 1996, JGR 101); TOGA COARE gives 1.1 × 10⁻³ (Fairall et al. 1996, JGR 101)",
             "landMixingKm": "Over land the sea's air gives way to the land's over 3,100 to 4,900 km of its way, an e-folding fitted to the seasons' ranges of Plymouth 10 °C, Prague 18, Vienna 20 and Moscow 29 from the Atlantic (IPCC regional tables, in #416's handover): the ground has little heat of its own and follows the air, so the air sheds its warmth by radiation, far slower than over water",
             "entrainmentMps": "The boundary layer draws in the drier free air above it at its top: 0.60 to 0.76 cm/s measured under marine stratocumulus in DYCOMS-II (Faloona et al. 2005, JAS 62, as Wyant et al. 2007, JGR 112, give it); the middle of that, over the sea, where it was measured; over land a day's convective layer draws in faster and takes up the ground's water faster too, neither of which the air's path holds yet, so the land keeps its own slower mixing",
-            "freeAirMoistureShare": "The free air just above the boundary layer holds about half its moisture: 5 g/kg over 9.45 g/kg below the inversion in DYCOMS-II's second flight (Wyant et al. 2007, JGR 112, eq. 2), the closest measured case; with the sea's bulk transfer, the air over a sea in a 7 m/s wind settles near 72 percent humidity",
-            "evaporation": "Vanilla's day swings 18 K over ground without rain and 13 K less over the wettest (ModTemperature.updateTemperature): the heat missing over wet ground evaporated its water. It evaporates no more than wet ground can, α s / (s + c_p / L) of the day's net energy with α = 1.26 (Priestley and Taylor 1972, MWR 100), by the ground's wetness. The net energy is 0.58 of the sun above the air: a clear sky lets three quarters through and grass keeps 0.77 of that (FAO Irrigation and Drainage Paper 56, eqs. 37 and 38), the ground's own longwave loss left out, so it is a bound. It is spread over the kilometre the surface mixes, as the day's swing is: midsummer's sun at 45° then warms dry air 20 K, beside vanilla's 18",
+            "freeAirMoistureShare": "The air just above the lowest kilometre holds 0.8 of its vapour: vapour falls off with height by a factor of e over 1.5 to 2.3 km (radiosondes at Antofagasta, arXiv 1103.3025, fig. of scale heights), and the top of the kilometre lies half a kilometre over its middle. DYCOMS-II's 0.53 (Wyant et al. 2007, JGR 112) was measured under a strong inversion, where the air sinks; the air's own sinking draws in more here. The air over a sea then settles near the 80 percent humidity ships find (Dai 2006, J. Climate 19)",
+            "ground": "Wet ground spends α s / (s + c_p / L) of the sun's net energy on its water, α = 1.26 (Priestley and Taylor 1972, MWR 100), s how fast saturated air takes up vapour as it warms, by the ground's wetness. The net energy is 0.58 of the sun above the air: a clear sky lets three quarters through and grass keeps 0.77 of that (FAO Irrigation and Drainage Paper 56, eqs. 37 and 38), the ground's own longwave loss left out, so it is a bound. Ground under grass holds back a tenth of the day's energy (eq. 45) and spends it in the dark",
             "gustMps": "In a calm, convection still stirs the air over the ground: the bulk formulas add a gust velocity of 1.25 times the convective velocity (Fairall et al. 1996, JGR 101), half a metre a second where COARE starts it",
             "coarseNodeBlocks": "The air's path is followed over the coarse weather, the wind and the rising air every 2048 blocks, about 400 km, a tenth of a low's wave; the rain that falls at a place reads its own rising air",
             "divergenceStepBlocks": "The rising air is the convergence of the boundary layer's flow across the isobars, the ground's stress over the planet's turning, τ / (ρ f) (Ekman; Holton and Hakim), with the same drag that fills the lows, and friction's own turning where that fades at the equator, read over 32 blocks either side, under the smallest eye's radius",

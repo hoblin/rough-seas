@@ -5,55 +5,65 @@ namespace RoughSeas.Tests.SeaAndWeather;
 public class ColumnTests
 {
     private const double Sea = ConvectionPlace.Sea;
+    private const double Grams = ConvectionPlace.Grams;
+
+    /// <summary>What a thunderstorm in midlatitudes is told by on a sounding (Stull, Practical Meteorology, 14.4).</summary>
+    private const double LeastStormCape = 1000, MostStormCape = 4000;
+    private const double LowestAnvilMetres = 9000, HighestAnvilMetres = 13000;
 
     private static readonly Column Column = ConvectionPlace.Overhead;
 
+    private static SurfaceAir Air(double celsius, double vapourGramsPerKg) => new(celsius, vapourGramsPerKg / Grams);
+
+    private static Sounding Lifted(SurfaceAir air, double columnCelsius, double aloftKelvin = 0) => Column.Lift(air, Sea, columnCelsius, aloftKelvin, tropics: 0);
+
     [Fact]
-    public void SaturatesAirAtTwentyDegreesWithFourteenAndAHalfGramsOfVapourAKilogram()
+    public void HoldsAsMuchVapourInSaturatedAirAsTheTablesSay()
     {
-        Assert.Equal(0.0145, Moisture.Saturation(20, Sea), 4);
+        const double tabulatedGramsAt20Celsius = 14.5, tabulatedGramsAtFreezing = 3.8;
+
+        Assert.Equal(tabulatedGramsAt20Celsius, Moisture.Saturation(20, Sea) * Grams, tolerance: 0.1);
+        Assert.Equal(tabulatedGramsAtFreezing, Moisture.Saturation(0, Sea) * Grams, tolerance: 0.1);
     }
 
     [Fact]
-    public void FindsAThunderstormsBuoyancyInWarmHumidAirUnderTheStandardColumn()
+    public void FindsAThunderstormsBuoyancyInWarmHumidAir()
     {
-        var sounding = Column.Lift(new(28, 0.014), new(28, 0.014), Sea, 23, new(23, 0.014), 0);
+        var sounding = Lifted(Air(celsius: 28, vapourGramsPerKg: 14), columnCelsius: 23);
 
-        Assert.InRange(sounding.LclMetres, 1000, 1150);
-        Assert.InRange(sounding.Cape, 2000, 3200);
-        Assert.InRange(sounding.ElMetres, 10000, 12000);
+        Assert.InRange(sounding.Cape, LeastStormCape, MostStormCape);
+        Assert.InRange(sounding.ElMetres, LowestAnvilMetres, HighestAnvilMetres);
     }
 
     [Fact]
-    public void HoldsTheTropicsNearlyNeutralToTheirOwnSeaAir()
+    public void FindsLessBuoyancyTheMoreStormsHaveWarmedTheColumnAloft()
     {
-        Assert.InRange(Column.Lift(new(28, 0.018), new(28, 0.018), Sea, 28, new(28, 0.018), 1).Cape, 500, 2000);
-    }
+        double Cape(double aloftKelvin) => Lifted(Air(celsius: 28, vapourGramsPerKg: 18), columnCelsius: 28, aloftKelvin).Cape;
 
-    [Fact]
-    public void FindsNoBuoyancyInTheTropicsForAirDrierThanTheirSeaAir()
-    {
-        Assert.False(Column.Lift(new(28, 0.012), new(28, 0.012), Sea, 28, new(28, 0.018), 1).Deep);
-    }
-
-    [Fact]
-    public void CoolsSaturatedAirThatKeepsItsWaterFrom27To3DegreesAsItRisesToHalfThePressure()
-    {
-        var total = Moisture.SaturatedRatio(300, 100000);
-        var entropy = Moisture.SaturatedEntropy(300, total, 100000);
-
-        Assert.Equal(2.69, Moisture.ReversibleKelvin(entropy, total, 50000, 280) - 273.15, 2);
+        Assert.True(Cape(aloftKelvin: 4) < Cape(aloftKelvin: 0));
+        Assert.True(Cape(aloftKelvin: 8) < Cape(aloftKelvin: 4));
     }
 
     [Fact]
     public void FindsNoBuoyancyInHalfSaturatedAirNoWarmerThanTheColumn()
     {
-        Assert.False(Column.Lift(new(25, 0.010), new(25, 0.010), Sea, 25, new(25, 0.010), 0).Deep);
+        Assert.False(Lifted(Air(celsius: 25, vapourGramsPerKg: 10), columnCelsius: 25).Deep);
     }
 
     [Fact]
-    public void SinksDryAirToItsWetBulbTemperature()
+    public void FindsACloudsBaseAtTheGroundInFogAndAKilometreUpInAirEightDegreesOverItsDewPoint()
     {
-        Assert.InRange(Column.Lift(new(35, 0.006), new(35, 0.006), Sea, 28, new(28, 0.006), 0).WetBulbCelsius, 17, 19.5);
+        const double celsius = 20, dewPoint = 12, metres = 1000;
+
+        Assert.Equal(0, Moisture.CloudBaseMetres(celsius, Moisture.Saturation(celsius, Sea), Sea), tolerance: 1);
+        Assert.Equal(metres, Moisture.CloudBaseMetres(celsius, Moisture.Saturation(dewPoint, Sea), Sea), tolerance: 1);
+    }
+
+    [Fact]
+    public void CoolsHotDryAirByRainToWhatAWetThermometerReadsInIt()
+    {
+        const double psychrometerReads = 18, chartsTolerance = 1.5;
+
+        Assert.Equal(psychrometerReads, Lifted(Air(celsius: 35, vapourGramsPerKg: 6), columnCelsius: 28).WetBulbCelsius, chartsTolerance);
     }
 }

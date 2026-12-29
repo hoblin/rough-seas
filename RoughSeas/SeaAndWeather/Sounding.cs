@@ -43,4 +43,5 @@ public class SoundingConfig
     public double TropicalTropopauseMetres;
     public double StepMetres;
     public double TopMetres;
+    public double WarmsFromMetres;
 }

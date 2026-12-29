@@ -37,6 +37,11 @@ public sealed record ConvectiveCell(
     double StabilisesKelvin)
 {
     private const double SecondsPerHour = 3600;
+    private const double MinutesPerHour = 60;
+    private const double SquareMetresPerSquareKm = 1e6;
+
+    /// <summary>A front that slows as the cube root of its radius spreads so that its radius to this power grows evenly: dR/dt = A R^(-1/3).</summary>
+    private const double SpreadPower = 4.0 / 3;
 
     /// <summary>How many of its radii out its rain and lightning are still counted.</summary>
     public const double FootprintRadii = 3;
@@ -59,7 +64,7 @@ public sealed record ConvectiveCell(
 
     /// <summary>Ground strikes a square kilometre an hour.</summary>
     public double Flashes(double metres, double hours) =>
-        hours >= RainHours && hours < CutHours ? FlashesPerMinute * 60 / (Math.PI * RadiusMetres * RadiusMetres / 1e6) * Footprint(metres) : 0;
+        hours >= RainHours && hours < CutHours ? FlashesPerMinute * MinutesPerHour / (Math.PI * RadiusMetres * RadiusMetres / SquareMetresPerSquareKm) * Footprint(metres) : 0;
 
     /// <summary>How far its gust front has spread from its middle: dR/dt = A R^(-1/3) from its own radius as the rain begins.</summary>
     public double GustFrontMetres(double hours)
@@ -71,7 +76,11 @@ public sealed record ConvectiveCell(
     private double FrontMetres(double hours) => FrontMetres(RadiusMetres, GustConstant, hours - RainHours);
 
     private static double FrontMetres(double radiusMetres, double gustConstant, double sinceRainHours) =>
-        Math.Pow(Math.Pow(radiusMetres, 4.0 / 3) + 4.0 / 3 * gustConstant * sinceRainHours * SecondsPerHour, 0.75);
+        Math.Pow(Math.Pow(radiusMetres, SpreadPower) + SpreadPower * gustConstant * sinceRainHours * SecondsPerHour, 1 / SpreadPower);
+
+    /// <summary>How long a gust front takes from one radius to another.</summary>
+    public static double SpreadHours(double fromMetres, double toMetres, double gustConstant) =>
+        (Math.Pow(toMetres, SpreadPower) - Math.Pow(fromMetres, SpreadPower)) / (SpreadPower * gustConstant) / SecondsPerHour;
 
     public double GustFrontMps(double hours) => GustFrontMetres(hours) is > 0 and var front ? GustConstant / Math.Cbrt(front) : 0;
 
@@ -79,7 +88,7 @@ public sealed record ConvectiveCell(
     public double StrongestGustMps => GustConstant > 0 ? GustConstant / Math.Cbrt(RadiusMetres) : 0;
 
     /// <summary>The ground strikes it is expected to bring over its life.</summary>
-    public double Strikes => FlashesPerMinute * (CutHours - RainHours) * 60;
+    public double Strikes => FlashesPerMinute * (CutHours - RainHours) * MinutesPerHour;
 
     public double FuelArea => Math.PI * FuelMetres * FuelMetres;
 

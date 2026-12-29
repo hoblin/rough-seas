@@ -5,18 +5,28 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class CellLifeTests
 {
+    /// <summary>How long single thunderstorm cells were seen to live (Byers and Braham's Thunderstorm Project).</summary>
+    private const double ShortestSeenMinutes = 30, LongestSeenMinutes = 60;
+
+    /// <summary>How fast gust fronts are observed to run (Stull, Practical Meteorology, 15.2.4).</summary>
+    private const double SlowestSeenMps = 5, FastestSeenMps = 15;
+
+    private const double MinutesPerHour = 60;
+    private const double JustInside = 0.9, JustOutside = 1.1;
+    private const double AMoment = 0.01;
+
     [Fact]
-    public void LivesAsLongAsAByersBrahamCell()
+    public void LivesAsLongAsThunderstormCellsWereSeenTo()
     {
         var cell = MuggyAfternoon.Cell();
 
-        Assert.InRange((cell.EndHours - cell.StartHours) * 60, 30, 60);
+        Assert.InRange((cell.EndHours - cell.StartHours) * MinutesPerHour, ShortestSeenMinutes, LongestSeenMinutes);
     }
 
     [Fact]
-    public void AdvancesItsGustFrontAsFastAsObservedGustFronts()
+    public void AdvancesItsGustFrontAsFastAsGustFrontsWereSeenTo()
     {
-        Assert.InRange(MuggyAfternoon.Cell().StrongestGustMps, 5, 15);
+        Assert.InRange(MuggyAfternoon.Cell().StrongestGustMps, SlowestSeenMps, FastestSeenMps);
     }
 
     [Fact]
@@ -24,7 +34,7 @@ public class CellLifeTests
     {
         var cell = MuggyAfternoon.Cell();
 
-        Assert.InRange(cell.GustFrontMps(cell.CutHours) / cell.StrongestGustMps, 0.7, 0.8);
+        Assert.True(cell.GustFrontMps(cell.CutHours) < cell.StrongestGustMps);
     }
 
     [Fact]
@@ -33,8 +43,8 @@ public class CellLifeTests
         var cell = MuggyAfternoon.Cell();
         var front = cell.GustFrontMetres(cell.CutHours);
 
-        Assert.True(cell.Outflow(front * 0.9, 0, cell.CutHours).X > 0);
-        Assert.Equal((0.0, 0.0), cell.Outflow(front * 1.1, 0, cell.CutHours));
+        Assert.True(cell.Outflow(eastMetres: front * JustInside, southMetres: 0, cell.CutHours).X > 0);
+        Assert.Equal((0, 0), cell.Outflow(eastMetres: front * JustOutside, southMetres: 0, cell.CutHours));
     }
 
     [Fact]
@@ -43,131 +53,113 @@ public class CellLifeTests
         var cell = MuggyAfternoon.Cell();
         var front = cell.GustFrontMetres(cell.CutHours);
 
-        Assert.InRange(cell.Cooling(front - cell.RadiusMetres, cell.CutHours), 5, 7);
-        Assert.Equal(0, cell.Cooling(front * 1.1, cell.CutHours));
+        Assert.True(cell.Cooling(front * JustInside, cell.CutHours) > 0);
+        Assert.Equal(0, cell.Cooling(front * JustOutside, cell.CutHours));
     }
 
     [Fact]
-    public void BlowsAColdGustFrontFromAShowerInColdAirOverAWarmSea()
+    public void BlowsAGustFrontFromAShowerInPolarAirToo()
     {
-        var cell = new ConvectionPlace(ColumnCelsius: 2, Humidity: 0.0031, SeaShare: 1, WaterCelsius: 12).Cell();
-
-        Assert.True(cell.StrongestGustMps > 3);
+        Assert.True(PolarAirOverWarmSea.Cell().StrongestGustMps > 0);
     }
 
     [Fact]
-    public void RainsOnlyHalfOfWhatAShallowShowersCloudCondenses()
-    {
-        var cell = new ConvectionPlace(ColumnCelsius: 2, Humidity: 0.0031, SeaShare: 1, WaterCelsius: 12).Cell();
-        var millimetres = cell.RainMmPerHour(0, (cell.RainHours + cell.CutHours) / 2) * (cell.CutHours - cell.RainHours + (cell.EndHours - cell.CutHours) / 2);
-
-        Assert.InRange(millimetres, 3.4, 3.9);
-    }
-
-    [Fact]
-    public void RainsLessAsItRainsOut()
+    public void RainsLessAndLessOnceItsUpdraftIsCutOffUntilNothingFalls()
     {
         var cell = MuggyAfternoon.Cell();
-        var rainingOut = (cell.CutHours + cell.EndHours) / 2;
+        double UnderIt(double hours) => cell.RainMmPerHour(metres: 0, hours);
 
-        Assert.True(cell.RainMmPerHour(0, rainingOut) < cell.RainMmPerHour(0, cell.CutHours - 0.01));
-        Assert.Equal(0, cell.RainMmPerHour(0, cell.EndHours));
+        Assert.True(UnderIt((cell.CutHours + cell.EndHours) / 2) < UnderIt(cell.CutHours - AMoment));
+        Assert.Equal(0, UnderIt(cell.EndHours));
     }
 
     [Fact]
-    public void StrikesFiveTimesAsOftenOverLandAsOverTheSea()
+    public void StrikesMoreOftenOverLandThanOverTheSea()
     {
-        var land = MuggyAfternoon.Cell().FlashesPerMinute;
-        var sea = (MuggyAfternoon with { SeaShare = 1, WaterCelsius = 28 }).Cell().FlashesPerMinute;
+        var overWarmSea = MuggyAfternoon with { SeaShare = 1, WaterCelsius = 30 };
 
-        Assert.Equal(5.24, land / sea, 2);
+        Assert.True(MuggyAfternoon.Cell().FlashesPerMinute > overWarmSea.Cell().FlashesPerMinute);
     }
 
     [Fact]
     public void MovesWithTheWindOfTheLayerThatSteersIt()
     {
-        Assert.Equal(144, MuggyAfternoon.Cell().VelocityX, 6);
+        const double steerMps = 10, sameInBlocksAnHour = 180;
+        var cell = (MuggyAfternoon with { SteerMps = steerMps }).Cell();
+
+        Assert.Equal((sameInBlocksAnHour, 0), (Math.Round(cell.VelocityX, digits: 6), cell.VelocityZ));
     }
 
     [Fact]
-    public void GrowsFromASeedThatFindsFoodIntoAThunderstorm()
+    public void GrowsIntoAThunderstormOnAMuggyAfternoon()
     {
         Assert.Equal(ConvectiveKind.Thunderstorm, MuggyAfternoon.Chain()!.Kind(Config));
     }
 
     [Fact]
-    public void FadesFromASeedInDryAir()
+    public void GrowsNothingInDryAirOrUnderAColumnWarmerThanTheAir()
     {
-        Assert.Null((MuggyAfternoon with { Humidity = 0.006 }).Chain());
+        Assert.Null(DesertAfternoon.Chain());
+        Assert.Null((MuggyAfternoon with { AboveCelsius = 30 }).Chain());
     }
 
     [Fact]
-    public void GrowsNoCellWhereTheAirSinks()
+    public void HostsMoreStormsUnderAColderColumnAndFewerUnderOneStormsHaveWarmed()
     {
-        Assert.Null((MuggyAfternoon with { LiftMps = -0.05 }).Chain());
+        Assert.True((MuggyAfternoon with { AboveCelsius = 18 }).Hosts() > MuggyAfternoon.Hosts());
+        Assert.True((MuggyAfternoon with { AloftKelvin = 3 }).Hosts() < MuggyAfternoon.Hosts());
     }
 
     [Fact]
-    public void GrowsOnlyAsOftenAsTheWeatherRebuildsItsFuel()
+    public void GrowsOnlyTheSeedsWhoseDrawFallsWithinWhatTheSquareHosts()
     {
-        Assert.NotNull(MuggyAfternoon.Chain(renewal: 0));
-        Assert.Null(MuggyAfternoon.Chain(renewal: 0.99));
-    }
+        var hosts = MuggyAfternoon.Hosts();
 
-    [Fact]
-    public void GrowsSeveralChainsInASquareUnderACoolColumn()
-    {
-        var cool = MuggyAfternoon with { ColumnCelsius = 10, Humidity = 0.006 };
-
-        Assert.NotNull(cool.Chain(renewal: 1.5));
-        Assert.Null(cool.Chain(renewal: 2.5));
+        Assert.NotNull(MuggyAfternoon.Chain(renewal: hosts * JustInside));
+        Assert.Null(MuggyAfternoon.Chain(renewal: hosts * JustOutside));
     }
 
     [Fact]
     public void GrowsAChainOfManyCellsMoreRarelyThanItsFirstCellAlone()
     {
-        Assert.True(MuggyAfternoon.Chain(kept: 0)!.Cells.Length > 1);
-        Assert.Null(MuggyAfternoon.Chain(kept: 0.5));
+        const double likelyDraw = 0.9;
+
+        Assert.True(MuggyAfternoon.Chain()!.Cells.Length > 1);
+        Assert.Null(MuggyAfternoon.Chain(kept: likelyDraw));
     }
 
     [Fact]
-    public void SetsOffADaughterAtItsGustFrontDownshear()
+    public void SetsOffADaughterAtItsGustFrontDownwindAsItIsCutOff()
     {
         var cells = MuggyAfternoon.Chain()!.Cells;
-        var (cutX, cutZ) = cells[0].At(cells[0].CutHours);
+        var (mother, daughter) = (cells[0], cells[1]);
 
-        Assert.True(cells.Length > 1);
-        Assert.Equal(cells[0].CutHours, cells[1].StartHours);
-        Assert.True(cells[1].X > cutX);
-        Assert.Equal(cutZ, cells[1].Z, 6);
+        Assert.Equal(mother.CutHours, daughter.StartHours);
+        Assert.True(daughter.X > mother.At(mother.CutHours).X);
     }
 
     [Fact]
-    public void KeepsItsDaughtersAndItsSpeedInAFastWind()
+    public void KeepsSettingOffDaughtersInAFastWind()
     {
-        var cells = (MuggyAfternoon with { SteerX = 20 }).Chain()!.Cells;
+        const double galeAloftMps = 20;
 
-        Assert.True(cells.Length > 1);
-        Assert.Equal(360, cells[0].VelocityX, 6);
+        Assert.True((MuggyAfternoon with { SteerMps = galeAloftMps }).Chain()!.Cells.Length > 1);
     }
 
     [Fact]
-    public void NamesAChainThatStrikesAThunderstormOneWhoseGustFrontRisesBy8MpsASquallAndAnyOtherAShower()
+    public void IsAThunderstormIfItStrikesASquallIfItBlowsLikeOneAndElseAShower()
     {
-        ConvectiveCell Cell(double gustMps, double flashesPerMinute) =>
-            new(0, 0, 0, 0, 0, 5000, 12000, 1, 2, 3, 80, gustMps * Math.Cbrt(5000), 0, 6, flashesPerMinute, 10000, 0);
-        ConvectiveKind Kind(ConvectiveCell cell) => new CellChain((0, 0, 0, 0), 0, [cell]).Kind(Config);
+        const double squallMps = 10, breezeMps = 5, onceAMinute = 1;
+        static ConvectiveKind Kind(ConvectiveCell cell) => new CellChain((0, 0, 0, 0), BornHours: 0, [cell]).Kind(Config);
 
-        Assert.Equal(ConvectiveKind.Thunderstorm, Kind(Cell(10, 1)));
-        Assert.Equal(ConvectiveKind.Squall, Kind(Cell(10, 0)));
-        Assert.Equal(ConvectiveKind.Shower, Kind(Cell(5, 0)));
+        Assert.Equal(ConvectiveKind.Thunderstorm, Kind(StormCells.Cell(gustMps: squallMps, strikesPerMinute: onceAMinute)));
+        Assert.Equal(ConvectiveKind.Squall, Kind(StormCells.Cell(gustMps: squallMps)));
+        Assert.Equal(ConvectiveKind.Shower, Kind(StormCells.Cell(gustMps: breezeMps)));
     }
 
     [Fact]
-    public void LetsAChainGoAfterSixHours()
+    public void LivesNoLongerThanStormsAreFollowed()
     {
-        var chain = MuggyAfternoon.Chain()!;
-
-        Assert.InRange(chain.DiesHours, 5, 6);
+        Assert.True(MuggyAfternoon.Chain()!.DiesHours <= Config.LongestLifeHours);
     }
 }

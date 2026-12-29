@@ -218,7 +218,7 @@ public static class SeaWeatherCommands
             return spells.Count == 0 ? "no spells" : $"{spells.Count} spells, the longest {spells.Max():0.0} h, {spells.Count(hoursLong => hoursLong >= 12)} of 12 h or more";
         }
         var all = Raining(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
-        var large = Raining(hour => weather.Air.RainMmPerHour(pos.X, pos.Z, hour));
+        var large = Raining(hour => weather.LargeRainMmPerHour(pos.X, pos.Z, hour));
         var cells = Raining(hour => weather.Cells.At(pos.X, pos.Z, hour).RainMmPerHour);
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
@@ -278,7 +278,7 @@ public static class SeaWeatherCommands
         return $"Surface air {sounding.ParcelCelsius:0.0} °C with {food.Humidity * 1000:0.0} g/kg under a column of {food.ColumnCelsius:0.0} °C, sea {food.SeaShare:P0}: "
             + $"cloud base {sounding.LclMetres:0} m, free from {sounding.LfcMetres:0} m to {sounding.ElMetres:0} m, CAPE {sounding.Cape:0} J/kg, "
             + $"{sounding.LclExcessKelvin:0.0} K against the column at its base and {food.TriggerKelvin:0.0} K from {food.LiftMps * 100:0.0} cm/s of lift: {(food.Triggered ? "set off" : "held back")}; "
-            + $"wet bulb {sounding.WetBulbCelsius:0.0} °C, DCAPE {sounding.Dcape:0} J/kg; rebuilt at {food.RebuildKelvinPerHour:0.00} K/h; "
+            + $"wet bulb {sounding.WetBulbCelsius:0.0} °C, DCAPE {sounding.Dcape:0} J/kg; {(food.Stirring ? "stirred from below" : "no thermals")}, feeding {food.StormsPerHour:0.00} storms an hour; "
             + $"storms move toward {Compass.TowardDegrees(food.SteerX, food.SteerZ):0}° at {Math.Sqrt(food.SteerX * food.SteerX + food.SteerZ * food.SteerZ):0.0} m/s, shear {Math.Sqrt(food.ShearX * food.ShearX + food.ShearZ * food.ShearZ):0.0} m/s";
     }
 

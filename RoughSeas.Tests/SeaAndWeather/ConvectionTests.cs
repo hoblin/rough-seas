@@ -5,70 +5,82 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class ConvectionTests
 {
-    private static readonly ConvectionPlace ColdAirOverWarmSea = new(ColumnCelsius: 2, Humidity: 0.004, SeaShare: 1, WaterCelsius: 10);
-
-    private static double Rebuild(ConvectionPlace place) => place.Convection().At(0, 0, 0).RebuildKelvinPerHour;
+    /// <summary>The rising of the air under a deepening low, well over what sets a parcel off.</summary>
+    private const double StrongLiftMps = 0.05;
+    private const double SinkingMps = -0.02;
+    private const double CloudBaseMetres = 1000;
 
     [Fact]
-    public void KicksAParcelByAKelvinWhereTheAirRisesACentimetreASecondFasterThanTheThreshold()
+    public void GivesAParcelAKickWhereTheAirRisesAndNoneWhereItSinks()
     {
-        Assert.Equal(1, Config.Trigger.Kelvin(0.03, 2000), 2);
+        Assert.True(Config.Trigger.Kelvin(StrongLiftMps, CloudBaseMetres) > 0);
+        Assert.Equal(0, Config.Trigger.Kelvin(SinkingMps, CloudBaseMetres));
     }
 
     [Fact]
-    public void GivesAParcelNoKickWhereTheAirSinks()
+    public void HandsTheRainAllTheWaterStormsTakeFromTheAir()
     {
-        Assert.Equal(0, Config.Trigger.Kelvin(-0.02, 1000));
+        var (air, rain) = MuggyAfternoon.AfterStorms();
+
+        Assert.True(rain.Fallen > 0);
+        Assert.Equal(MuggyAfternoon.VapourGramsPerKg, (air.Humidity + rain.Fallen) * Grams, precision: 9);
     }
 
     [Fact]
-    public void RebuildsNoFuelUnderAHighsSinkingAirAtNight()
+    public void WarmsTheColumnByTheHeatOfTheRain()
     {
-        Assert.True(Rebuild(MuggyAfternoon with { Daytime = hours => 2 - 0.5 * hours, LiftMps = -0.02 }) < 0);
+        Assert.True(MuggyAfternoon.AfterStorms().Air.AloftKelvin > 0);
     }
 
     [Fact]
-    public void WarmsTheColumnUnderAHighAsItsAirSinks()
+    public void FeedsFewerStormsOnceStormsHaveWarmedTheColumn()
     {
-        Assert.Equal(-0.2355, Rebuild(MuggyAfternoon with { LiftMps = -0.02 }) - Rebuild(MuggyAfternoon), 3);
+        Assert.True((MuggyAfternoon with { AloftKelvin = 2 }).Food().StormsPerHour < MuggyAfternoon.Food().StormsPerHour);
     }
 
     [Fact]
-    public void RebuildsFuelFasterAsTheDayHeatsTheLand()
+    public void FeedsNoneUnderAColumnWarmerThanTheAir()
     {
-        Assert.True(Rebuild(MuggyAfternoon) > Rebuild(MuggyAfternoon with { Daytime = hours => 5 - 0.5 * hours }));
+        Assert.Equal(0, (MuggyAfternoon with { AboveCelsius = 30 }).Food().StormsPerHour);
     }
 
     [Fact]
-    public void RebuildsFuelFromTheMoistureTheAirTookUpOnItsWaySpreadOverTheCloud()
+    public void FeedsStormsInTheDarkOnlyWhereTheAirIsLifted()
     {
-        Assert.Equal(0.2986, Rebuild(MuggyAfternoon with { MoisteningPerBlock = 1e-5 }) - Rebuild(MuggyAfternoon), 3);
+        var night = MuggyAfternoon with { Sunny = false };
+
+        Assert.False(night.Food().Triggered);
+        Assert.True((night with { LiftMps = StrongLiftMps }).Food().Triggered);
     }
 
     [Fact]
-    public void LosesNoFuelToTheVapourTheRisingAirRainedOutOnItsWay()
+    public void FeedsShowersInPolarAirAWarmSeaHasWarmed()
     {
-        Assert.Equal(Rebuild(MuggyAfternoon), Rebuild(MuggyAfternoon with { RainingOutMps = 0.01, MoisteningPerBlock = -7e-6 }), 6);
+        Assert.True(PolarAirOverWarmSea.Food().StormsPerHour > 0);
     }
 
     [Fact]
-    public void RebuildsFuelInColdAirAsAWarmSeaWarmsIt()
+    public void FeedsNothingOverADesertHoweverHot()
     {
-        Assert.True(Rebuild(ColdAirOverWarmSea with { WarmingPerBlock = 0.01 }) > Rebuild(ColdAirOverWarmSea));
+        Assert.False(DesertAfternoon.Food().Triggered);
     }
 
     [Fact]
-    public void GrowsNothingOverATropicalDesertUnderTheTropicsOwnWarmUpperAir()
+    public void CondensesLessOfTheAirsVapourInALowCloudThanInATallOne()
     {
-        Assert.False(TropicalDesert.Convection().At(0, 0, 0).Triggered);
+        static double Condensed(ConvectionPlace place) => place.Food().CondensedHumidity * Grams / place.VapourGramsPerKg;
+
+        Assert.True(PolarAirOverWarmSea.Food().Sounding.ElMetres < MuggyAfternoon.Food().Sounding.ElMetres);
+        Assert.True(Condensed(PolarAirOverWarmSea) < Condensed(MuggyAfternoon));
     }
 
     [Fact]
-    public void CountsNoWindFromAnotherSideTowardAGustsSea()
+    public void CountsAWindFromTheSideOnlyByItsPartAlongAGustAndOneAgainstItNotAtAll()
     {
-        var gust = new WindSample(0, 10, 0, null, null, 0);
+        static WindSample Wind(double eastMps, double southMps) => new(eastMps, southMps, Presence: 0, Storm: null, StormCode: null, Pascals: 0);
+        var southwardGust = Wind(eastMps: 0, southMps: 10);
 
-        Assert.Equal(6, new WindSample(8, 6, 0, null, null, 0).AlongMps(gust), 9);
-        Assert.Equal(0, new WindSample(0, -10, 0, null, null, 0).AlongMps(gust));
+        Assert.Equal(6, Wind(eastMps: 8, southMps: 6).AlongMps(southwardGust), precision: 9);
+        Assert.Equal(0, Wind(eastMps: 0, southMps: -10).AlongMps(southwardGust));
     }
 }

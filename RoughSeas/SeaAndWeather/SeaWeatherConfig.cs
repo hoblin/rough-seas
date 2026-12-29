@@ -33,19 +33,15 @@ public class AirConfig
     public double GustMps;
     public double EntrainmentMps;
     public double FreeAirMoistureShare;
-    public EvaporationLaw Evaporation = new();
+    public GroundLaw Ground = new();
     public int DivergenceStepBlocks;
     public int CoarseNodeBlocks;
     public double TraceRainMmPerHour;
     public double HeavyRainMmPerHour;
     public double InPlayDays;
 
-    /// <summary>The share of the water's saturation the air over a sea settles at in a 10 m wind, taking up its vapour below and the drier free air above.</summary>
-    public double SettledHumidityShare(double tenMetreMps)
-    {
-        var uptake = SeaTransfer * Math.Sqrt(tenMetreMps * tenMetreMps + GustMps * GustMps);
-        return uptake / (uptake + EntrainmentMps * (1 - FreeAirMoistureShare));
-    }
+    /// <summary>A wind with the gusts convection stirs even in a calm.</summary>
+    public double Gusty(double mps) => Math.Sqrt(mps * mps + GustMps * GustMps);
 
     /// <summary>
     /// Rain on vanilla's scale for <c>WeatherSystemBase.GetRainCloudness</c>: clouds gather from 0 and rain falls above 0.5,

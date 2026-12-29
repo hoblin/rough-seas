@@ -14,6 +14,11 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
     private const double MillimetresPerMetre = 1000;
     private const double MetresPerKm = 1000;
     private const double TraceHours = 0.5;
+    private const double SquareMetresPerSquareKm = 1e6;
+    private const double RoundingMetres = 1;
+
+    /// <summary>A parcel that speeds up as the root of its height takes this many times as long as it would at its top speed.</summary>
+    private const double ClimbOverTopSpeed = 2;
 
     /// <summary>The farthest from its middle a cell's rain, gust front or chill reaches: the fuel radius of the tallest cell the column allows, and its footprint beyond.</summary>
     public double WidestReachMetres { get; } = Widest(config, air, convection.Column);
@@ -76,11 +81,11 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         {
             var food = convection.At(x, z, hours);
             var set = food.Triggered || (cells.Count > 0 && food.Sounding.Deep && lifted >= food.Sounding.LfcMetres);
-            if (!set || !Deep(food)) break;
+            if (!set || food.StabilisesKelvin <= 0) break;
             var cell = Cell(food, x, z, hours);
             if (cells.Count == 0)
             {
-                hosts = food.RebuildKelvinPerHour * config.SlotHours / cell.StabilisesKelvin * SeedArea / cell.FuelArea;
+                hosts = food.StormsPerHour * config.SlotHours * SeedArea / cell.FuelArea;
                 if (renewal >= hosts) break;
             }
             path ??= Trace(seedX, seedZ, bornHours, bornHours + config.LongestLifeHours);
@@ -104,15 +109,12 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         {
             var (x, z) = cell.At(hours);
             var (pathX, pathZ) = path.At(hours);
-            return globe.Metres(Math.Sqrt((x - pathX) * (x - pathX) + (z - pathZ) * (z - pathZ))) <= BandMetres(hours - bornHours) + 1;
+            return globe.Metres(Math.Sqrt((x - pathX) * (x - pathX) + (z - pathZ) * (z - pathZ))) <= BandMetres(hours - bornHours) + RoundingMetres;
         }
         return Within(cell.StartHours) && Within(cell.EndHours);
     }
 
-    private double SeedArea => config.SeedKm * config.SeedKm * 1e6;
-
-    /// <summary>Whether its cloud is a cell of its own: deep convection.</summary>
-    private bool Deep(Food food) => food.Sounding.LclPascals - food.Sounding.ElPascals > config.DeepPascals;
+    private double SeedArea => config.SeedKm * config.SeedKm * SquareMetresPerSquareKm;
 
     public ConvectiveCell Cell(Food food, double x, double z, double hours)
     {
@@ -120,7 +122,7 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var depth = sounding.ElMetres - sounding.LclMetres;
         var radius = depth / config.AspectRatio / 2;
         var updraft = config.UpdraftShare * Math.Sqrt(2 * sounding.Cape);
-        var risen = hours + 2 * depth / updraft / SecondsPerHour;
+        var risen = hours + ClimbOverTopSpeed * depth / updraft / SecondsPerHour;
         var falls = (sounding.LclMetres + sounding.ElMetres) / 2 / config.DropMps / SecondsPerHour;
         var rain = risen + falls;
 
@@ -132,12 +134,11 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var cold = food.AirCelsius - sounding.WetBulbCelsius;
         var downburst = config.DowndraftShare * Math.Sqrt(2 * sounding.Dcape);
         var gust = Math.Cbrt(config.GustFront.SpeedConstant * radius * radius * downburst * Moisture.Gravity * cold / kelvin);
-        var cut = gust > 0 ? rain + (Math.Pow(fuel, 4.0 / 3) - Math.Pow(radius, 4.0 / 3)) / (4.0 / 3 * gust) / SecondsPerHour : rain + falls;
+        var cut = rain + (gust > 0 ? ConvectiveCell.SpreadHours(radius, fuel, gust) : falls);
         var end = cut + falls;
         var gustDepth = gust > 0 ? config.GustFront.DepthConstant * Math.Cbrt(kelvin / (Moisture.Gravity * cold) * Math.Pow(downburst * radius * radius / fuel, 2)) : 0;
 
-        var condensed = Math.Max(0, food.Humidity - Moisture.Saturation(sounding.TopCelsius, sounding.ElPascals));
-        var rained = config.PrecipitationEfficiency * condensed * cloudPascals / (WaterDensity * Moisture.Gravity) * MillimetresPerMetre;
+        var rained = config.PrecipitationEfficiency * food.CondensedHumidity * cloudPascals / (WaterDensity * Moisture.Gravity) * MillimetresPerMetre;
         var flashes = sounding.TopCelsius < 0
             ? config.Lightning.PerMinute(sounding.ElMetres / MetresPerKm, food.SeaShare)
               * config.Lightning.GroundShare((sounding.ElMetres - sounding.FreezingMetres) / MetresPerKm)
@@ -145,6 +146,6 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
 
         return new ConvectiveCell(x, z, hours, globe.Blocks(food.SteerX * SecondsPerHour), globe.Blocks(food.SteerZ * SecondsPerHour), radius, fuel,
             rain, cut, end, rained / (cut - rain + (end - cut) / 2), gust, gustDepth, cold, flashes, sounding.ElMetres,
-            Moisture.LatentHeat * config.PrecipitationEfficiency * condensed * layerPascals / (Moisture.SpecificHeat * cloudPascals));
+            food.StabilisesKelvin);
     }
 }

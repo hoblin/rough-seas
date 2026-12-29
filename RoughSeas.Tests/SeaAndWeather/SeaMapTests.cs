@@ -7,7 +7,13 @@ public class SeaMapTests
     private const int RegionSize = 512;
     private const double X = 100;
     private const double Z = 100;
-    private static readonly SeaSample Drizzle = new(4, 2, 0, 2.28, 0.5, 4, 0, 0, 12);
+    private static readonly SeaSample Drizzle =
+        new(WindX: 4, WindZ: 2, StormPresence: 0, RainMmPerHour: 2.28, WaveHeight: 0.5, WavePeriod: 4, CurrentX: 0, CurrentZ: 0, WaterCelsius: 12);
+
+    /// <summary>What vanilla's cloudness for the drizzle is: half for the clouds, the rest by its share of heavy rain.</summary>
+    private static readonly float DrizzlesCloudness = (float)Fixtures.Config().Air.Cloudness(Drizzle.RainMmPerHour);
+
+    private const double WhileRaining = (StormCells.RainsFrom + StormCells.CutAt) / 2;
 
     private double hours;
     private double realSeconds;
@@ -20,8 +26,6 @@ public class SeaMapTests
     }
 
     private static int Side => RegionSize / Fixtures.Config().Map.CellBlocks;
-
-    private static readonly ConvectiveCell Thunderstorm = new(X, Z, 0, 0, 0, 5000, 12000, 0.1, 1, 1.5, 80, 0, 0, 0, 0, 10000, 0);
 
     private SeaMapSnapshot Snapshot(params ConvectiveCell[] storms) =>
         SeaMapSnapshot.Of(0, 0, hours, 4, Side, Enumerable.Repeat(Drizzle, Side * Side).ToArray(), convective: storms);
@@ -38,7 +42,7 @@ public class SeaMapTests
             hours += 23;
         }
 
-        Assert.Equal(0.8f, map.RainCloudness(X, Z, hours / 24)!.Value, 3);
+        Assert.Equal(DrizzlesCloudness, map.RainCloudness(X, Z, hours / 24)!.Value, precision: 3);
     }
 
     [Fact]
@@ -64,32 +68,35 @@ public class SeaMapTests
     [Fact]
     public void RainsUnderAThunderstormItsSnapshotCarriesAsTheStormItselfRains()
     {
-        hours = 0.5;
-        map.Receive(Snapshot(Thunderstorm));
+        const double blocksOff = 16;
+        var storm = StormCells.Cell(X, Z);
+        hours = WhileRaining;
+        map.Receive(Snapshot(storm));
 
-        Assert.Equal(2.28 + 80, map.Sample(X, Z).RainMmPerHour, 6);
-        Assert.Equal(2.28 + Thunderstorm.RainMmPerHour(16 * Fixtures.BlockMetres, hours), map.Sample(X + 16, Z).RainMmPerHour, 6);
+        Assert.Equal(Drizzle.RainMmPerHour + StormCells.DownpourMmPerHour, map.Sample(X, Z).RainMmPerHour, precision: 6);
+        Assert.Equal(Drizzle.RainMmPerHour + storm.RainMmPerHour(blocksOff * Fixtures.BlockMetres, hours), map.Sample(X + blocksOff, Z).RainMmPerHour, precision: 6);
     }
 
     [Fact]
-    public void BlowsAndChillsBehindAGustFrontItsSnapshotCarries()
+    public void BlowsAndChillsBehindAGustFrontItsSnapshotCarriesAsTheStormItselfDoes()
     {
-        hours = 0.1;
-        map.Receive(Snapshot(new ConvectiveCell(X, Z, 0, 0, 0, 5000, 12000, 0.1, 1, 1.5, 80, 10 * Math.Cbrt(5000), 0, 6, 0, 10000, 0)));
+        const double blocksOff = 10, metresOff = blocksOff * Fixtures.BlockMetres;
+        var storm = StormCells.Cell(X, Z, gustMps: 10, chillKelvin: 6);
+        hours = WhileRaining;
+        map.Receive(Snapshot(storm));
 
-        var behind = map.Sample(X + 10, Z);
+        var behind = map.Sample(X + blocksOff, Z);
 
-        Assert.Equal(8, behind.WindX, 6);
-        Assert.Equal(2, behind.WindZ, 6);
-        Assert.Equal(-3.6, behind.AirWarmth, 6);
+        Assert.Equal(Drizzle.WindX + storm.Outflow(metresOff, southMetres: 0, hours).X, behind.WindX, precision: 6);
+        Assert.Equal(-storm.Cooling(metresOff, hours), behind.AirWarmth, precision: 6);
     }
 
     [Fact]
     public void RainsNothingFromAThunderstormThatHasRainedOut()
     {
-        hours = 2;
-        map.Receive(Snapshot(Thunderstorm));
+        hours = StormCells.EndsAt;
+        map.Receive(Snapshot(StormCells.Cell(X, Z)));
 
-        Assert.Equal(2.28, map.Sample(X, Z).RainMmPerHour, 6);
+        Assert.Equal(Drizzle.RainMmPerHour, map.Sample(X, Z).RainMmPerHour, precision: 6);
     }
 }

@@ -3,15 +3,17 @@ using System;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// The column a parcel rises through. Outside the tropics it cools at the standard lapse rate up to the tropopause and
-/// holds its temperature above; inside the Hadley cell convection holds the free troposphere on the reversible adiabat of
-/// the air that convects there, the sea's, up to the tropical tropopause (Emanuel, Neelin and Bretherton 1994), the same over
-/// every place, since the tropics' upper air keeps no contrast; across the cell's edge the two blend by its
-/// share of the tropics.
+/// The column a parcel rises through. It cools at the standard lapse rate up to the tropopause and holds its temperature
+/// above. What storms, rising and sinking have warmed it by comes in over the lowest kilometre and grows evenly to the
+/// tropopause, as the warmth of a moist adiabat does, which is where storms in the tropics bring it by themselves.
 /// </summary>
 public class Column(SoundingConfig config)
 {
     private const int LclHalvings = 30;
+    private const double Rounding = 1e-6;
+
+    /// <summary>Warmth that grows evenly from nothing is at its top twice its mean.</summary>
+    private const double TopOverMean = 2;
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
 
@@ -30,21 +32,20 @@ public class Column(SoundingConfig config)
     }
 
     /// <summary>
-    /// Lifts surface air through the column over it, and sinks its rain-cooled air through the lowest air round it.
+    /// Lifts the lowest air through the column over it, and sinks what rain cools of it through the rest.
     /// </summary>
-    /// <param name="lowest">The air mixed through the lowest kilometre, which a downdraft falls through.</param>
-    /// <param name="columnCelsius">The temperature at the ground the column outside the tropics stands on.</param>
-    /// <param name="tropical">The air whose moist adiabat the tropics' column follows.</param>
-    /// <param name="tropics">The share of the tropics' column in this one.</param>
-    public Sounding Lift(SurfaceAir lifted, SurfaceAir lowest, double surfacePascals, double columnCelsius, SurfaceAir tropical, double tropics)
+    /// <param name="columnCelsius">The temperature at the ground the column stands on.</param>
+    /// <param name="aloftKelvin">What it has been warmed by, its mean.</param>
+    /// <param name="tropics">How far inside the tropics, with their high tropopause, it stands.</param>
+    public Sounding Lift(SurfaceAir lifted, double surfacePascals, double columnCelsius, double aloftKelvin, double tropics)
     {
         var parcelCelsius = lifted.Celsius;
         var humidity = Math.Min(lifted.Humidity, Moisture.Saturation(parcelCelsius, surfacePascals));
         var step = config.StepMetres;
-        var profile = Profile(surfacePascals, columnCelsius, tropical, tropics);
+        var profile = Profile(columnCelsius, aloftKelvin, tropics);
         double Environment(double metres)
         {
-            var at = Math.Min(metres / step, profile.Length - 1.000001);
+            var at = Math.Min(metres / step, profile.Length - 1 - Rounding);
             var below = (int)at;
             return profile[below] + (profile[below + 1] - profile[below]) * (at - below);
         }
@@ -68,7 +69,7 @@ public class Column(SoundingConfig config)
         if (last > 0) lfc = lcl;
         while (metres < config.TopMetres)
         {
-            var next = (Math.Floor(metres / step + 1e-9) + 1) * step;
+            var next = (Math.Floor(metres / step + Rounding) + 1) * step;
             var risen = next - metres;
             parcel = MoistStep(parcel, metres, risen, surfacePascals, columnCelsius);
             metres = next;
@@ -88,7 +89,7 @@ public class Column(SoundingConfig config)
         }
         if (!double.IsNaN(lfc) && double.IsNaN(el)) el = config.TopMetres;
 
-        var (wetBulb, dcape) = Sinking(lowest, surfacePascals, columnCelsius);
+        var (wetBulb, dcape) = Sinking(lifted, surfacePascals, columnCelsius);
         var top = double.IsNaN(el) ? lcl : el;
         var freezing = Array.FindIndex(profile, celsius => celsius <= 0);
         return new Sounding(parcelCelsius, surfacePascals, lcl, lfc, el, double.IsNaN(lfc) ? 0 : cape, -cin,
@@ -97,45 +98,16 @@ public class Column(SoundingConfig config)
     }
 
     /// <summary>The column's temperature every step from the ground to the top.</summary>
-    private double[] Profile(double surfacePascals, double columnCelsius, SurfaceAir tropical, double tropics)
+    private double[] Profile(double columnCelsius, double aloftKelvin, double tropics)
     {
         var step = config.StepMetres;
+        var tropopause = config.TropopauseMetres + tropics * (config.TropicalTropopauseMetres - config.TropopauseMetres);
         var profile = new double[(int)(config.TopMetres / step) + 1];
         for (var i = 0; i < profile.Length; i++)
         {
-            var metres = i * step;
-            var standard = columnCelsius - Lapse * Math.Min(metres, config.TropopauseMetres);
-            profile[i] = standard;
-        }
-        if (tropics <= 0) return profile;
-        var warm = Tropical(surfacePascals, tropical);
-        for (var i = 0; i < profile.Length; i++) profile[i] += tropics * (warm[i] - profile[i]);
-        return profile;
-    }
-
-    /// <summary>
-    /// The temperature of air as heavy as the convecting air rising with all its water, which the tropics' column is nearly
-    /// neutral to (Xu and Emanuel 1989): that air's reversible adiabat, less the weight of the cloud water it carries.
-    /// </summary>
-    private double[] Tropical(double surfacePascals, SurfaceAir convecting)
-    {
-        var step = config.StepMetres;
-        var profile = new double[(int)(config.TopMetres / step) + 1];
-        var lcl = CondensationMetres(convecting.Celsius, convecting.Humidity, surfacePascals, convecting.Celsius);
-        var total = convecting.Humidity / (1 - convecting.Humidity);
-        var kelvin = Moisture.Kelvin + convecting.Celsius - Moisture.DryLapse * lcl;
-        var entropy = Moisture.SaturatedEntropy(kelvin, total, Pascals(surfacePascals, convecting.Celsius, lcl));
-        for (var i = 0; i < profile.Length; i++)
-        {
-            var metres = Math.Min(i * step, config.TropicalTropopauseMetres);
-            if (metres <= lcl)
-            {
-                profile[i] = convecting.Celsius - Moisture.DryLapse * metres;
-                continue;
-            }
-            var pascals = Pascals(surfacePascals, convecting.Celsius, metres);
-            kelvin = Moisture.ReversibleKelvin(entropy, total, pascals, kelvin);
-            profile[i] = kelvin / (1 + total - Moisture.SaturatedRatio(kelvin, pascals)) - Moisture.Kelvin;
+            var metres = Math.Min(i * step, tropopause);
+            var wayUp = Math.Max(0, metres - config.WarmsFromMetres) / (tropopause - config.WarmsFromMetres);
+            profile[i] = columnCelsius - Lapse * metres + TopOverMean * aloftKelvin * wayUp;
         }
         return profile;
     }
