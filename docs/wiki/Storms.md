@@ -44,13 +44,15 @@ Where two lows overlap, their pressure and their winds add up.
 A depression warns you before it arrives:
 
 - ahead of it, the wind freshens and backs, turning against the sun (from west to south-west, say, north of the equator);
-- the clouds thicken and darken, and rain begins;
+- the sky closes in: the clouds spread and thicken over it, their undersides turn grey, the day dims, and then rain begins;
 - the treetops sway harder and harder;
 - the waves rise, more slowly than the wind, since the sea takes hours to build.
 
 That is your time to make for shore, or to [anchor](Anchoring) far out where the waves can't [throw your vessel ashore](Mooring#thrown-ashore). Once the centre has passed, the wind veers, turning with the sun, and the sky clears. The sea goes on running high for hours after the wind drops.
 
-A high brings the opposite: light winds and quiet days, the time to make a long crossing.
+A high brings the opposite: light winds, a clear sky or a few small cumulus, and quiet days, the time to make a long crossing.
+
+Over a cool sea a thin grey deck of low cloud lies on most days, high or low. Read the coming of a low there from the deck: it thickens and darkens, and the day grows dimmer.
 
 ## Showers, thunderstorms and squalls
 
@@ -78,7 +80,7 @@ A thunderstorm brings a squall of its own too. Its rain drags cold air down, and
 
 ### Reading a small storm
 
-- A dark rain cloud stands with clear sky beside it, and it comes on the wind.
+- A tower of cloud rises with clear sky beside it before any rain falls, and it comes on the wind. Under it the cloud is dark.
 - First the gust front hits: the wind jumps and swings round toward you from the storm, and the treetops bend.
 - The air turns cold, then the rain pours down, heavier than any low's.
 - After a quarter of an hour the rain eases and the wind settles back. Under a storm grown of several, light rain goes on, and another downpour may follow.

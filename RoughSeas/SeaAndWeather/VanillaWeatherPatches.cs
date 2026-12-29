@@ -24,7 +24,6 @@ public static class VanillaWeatherPatches
     private static readonly FieldInfo PatternWeight = AccessTools.Field(typeof(ConditionalPatternConfig), nameof(ConditionalPatternConfig.Weight));
     private static readonly FieldInfo HereChance = AccessTools.Field(typeof(WeatherEvent), "hereChance");
     private static readonly ConcurrentDictionary<EnumAppSide, SeaWeatherSystem> systems = [];
-    private static readonly ConditionalWeakTable<WeatherDataReaderBase, StrongBox<double>> stormPresence = [];
     private static readonly object patchLock = new();
     private static Harmony? harmony;
 
@@ -43,10 +42,6 @@ public static class VanillaWeatherPatches
             var loadLerp = AccessTools.Method(typeof(WeatherDataReaderBase), nameof(WeatherDataReaderBase.LoadLerp),
                 [typeof(Vec3d), typeof(bool), typeof(float), typeof(float), typeof(float)]);
             Setting(loadLerp, nameof(UnloadedRainCloudness));
-            Postfix(loadLerp, nameof(StormUnderCloud));
-            Postfix(AccessTools.Method(typeof(WeatherDataReaderBase), "pgetBlendedCloudBrightness"), nameof(StormCloudBrightness));
-            Setting(AccessTools.Method(typeof(CloudRenderer), nameof(CloudRenderer.CloudTick)), nameof(CloudDrift));
-            Setting(AccessTools.Method(typeof(FluffyClouds.CloudRendererMap), nameof(FluffyClouds.CloudRendererMap.CloudTick)), nameof(CloudDrift));
             WindAsStrength(AccessTools.Method(typeof(DefaultShaderUniforms), nameof(DefaultShaderUniforms.Update)), nameof(SurfaceWindStrength), nameof(SurfaceWindRestore));
         }
     }
@@ -61,9 +56,6 @@ public static class VanillaWeatherPatches
             harmony = null;
         }
     }
-
-    public static double CloudBrightness(double brightness, double stormPresence, VanillaConfig vanilla) =>
-        GameMath.Lerp(brightness, vanilla.StormCloudBrightness, Math.Sqrt(stormPresence));
 
     private static HarmonyMethod Yielding(string patch) => new(typeof(VanillaWeatherPatches), patch) { priority = Priority.Low };
 
@@ -132,22 +124,6 @@ public static class VanillaWeatherPatches
         __instance.lerpRainOverlay = GameMath.Clamp(cloudness - 0.5f, 0, 1);
     }
 
-    private static void StormUnderCloud(Vec3d pos, WeatherDataReaderBase __instance, WeatherSystemBase ___ws)
-    {
-        if (__instance is not WeatherDataReaderPreLoad) return;
-        var sea = On(___ws.api.Side);
-        var presence = sea != null && ___ws.OverridePrecipitation == null && __instance.lerpRainCloudOverlay > 0 ? sea.Source.StormPresence(pos.X, pos.Z) : 0;
-        stormPresence.GetOrCreateValue(__instance).Value = presence;
-    }
-
-    [ReliesOn("Vintagestory.GameContent.WeatherDataReaderBase", "pgetBlendedCloudBrightness", "holds the brightness itself; its public wrapper is inlined past any patch")]
-    private static void StormCloudBrightness(ref double __result, WeatherDataReaderBase __instance)
-    {
-        var sea = On(EnumAppSide.Client);
-        if (sea == null || !stormPresence.TryGetValue(__instance, out var presence)) return;
-        __result = CloudBrightness(__result, presence.Value, sea.Config.Vanilla);
-    }
-
     [ReliesOn("Vintagestory.API.Client.DefaultShaderUniforms", "Update", "reads CurrentSurfaceWindSpeedClient.X alone as the wind's strength")]
     private static void SurfaceWindStrength(out float __state) => __state = SwapInStrength(GlobalConstants.CurrentSurfaceWindSpeedClient);
 
@@ -159,18 +135,5 @@ public static class VanillaWeatherPatches
         var x = wind.X;
         wind.X = MathF.Sqrt(wind.X * wind.X + wind.Z * wind.Z);
         return x;
-    }
-
-    [ReliesOn("Vintagestory.GameContent.CloudRenderer", "CloudTick", "eases cloudSpeedX and cloudSpeedZ toward random targets, which this postfix overwrites")]
-    [ReliesOn("FluffyClouds.CloudRendererMap", "CloudTick", "eases cloudSpeedX and cloudSpeedZ toward random targets, which this postfix overwrites")]
-    private static void CloudDrift(ICoreClientAPI ___capi, ref float ___cloudSpeedX, ref float ___cloudSpeedZ)
-    {
-        var sea = On(EnumAppSide.Client);
-        var player = ___capi.World.Player?.Entity;
-        if (sea == null || player == null) return;
-        var wind = sea.Source.LargeWind(player.Pos.X, player.Pos.Z);
-        var perMps = (float)sea.Config.Vanilla.CloudSpeedPerMps;
-        ___cloudSpeedX = (float)wind.X * perMps;
-        ___cloudSpeedZ = (float)wind.Z * perMps;
     }
 }

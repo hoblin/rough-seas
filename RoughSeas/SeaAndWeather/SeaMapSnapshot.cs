@@ -9,7 +9,7 @@ namespace RoughSeas.SeaAndWeather;
 public class SeaMapSnapshot
 {
     public const string ModdataKey = "roughseas:seamap";
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     private static readonly (Func<SeaSample, double> Read, double Scale)[] Fields =
     [
@@ -26,20 +26,26 @@ public class SeaMapSnapshot
         (sample => sample.AirWarmth, 100),
         (sample => sample.StormRank, 1),
         (sample => sample.EverydayWaveHeight, 100),
-        (sample => sample.EverydayWavePeriod, 100)
+        (sample => sample.EverydayWavePeriod, 100),
+        (sample => sample.Clouds.LayerCover, 10000),
+        (sample => sample.Clouds.LayerOpticalDepth, 10),
+        (sample => sample.Clouds.CumulusCover, 10000),
+        (sample => sample.Clouds.CumulusOpticalDepth, 10),
+        (sample => sample.Clouds.CumulusMetres, 1),
+        (sample => sample.Humidity, 100000)
     ];
 
     private static readonly Func<ConvectiveCell, double>[] CellFields =
     [
         cell => cell.X, cell => cell.Z, cell => cell.StartHours, cell => cell.VelocityX, cell => cell.VelocityZ, cell => cell.RadiusMetres,
         cell => cell.FuelMetres, cell => cell.RainHours, cell => cell.CutHours, cell => cell.EndHours, cell => cell.PeakMmPerHour,
-        cell => cell.GustConstant, cell => cell.ColdKelvin, cell => cell.StrikesPerMinute, cell => cell.TopMetres
+        cell => cell.GustConstant, cell => cell.ColdKelvin, cell => cell.StrikesPerMinute, cell => cell.TopMetres, cell => cell.CloudKgPerSquareMetre
     ];
 
     private static readonly Func<LightRain, double>[] LightFields =
     [
         light => light.X, light => light.Z, light => light.VelocityX, light => light.VelocityZ, light => light.WidestRadiusMetres, light => light.StartHours,
-        light => light.EndHours, light => light.MmPerHour
+        light => light.EndHours, light => light.MmPerHour, light => light.CloudKgPerSquareMetre
     ];
 
     [ProtoMember(1)] public int Version = CurrentVersion;
@@ -95,15 +101,16 @@ public class SeaMapSnapshot
             {
                 values[field] = BinaryPrimitives.ReadInt16LittleEndian(Cells.AsSpan((i * Fields.Length + field) * sizeof(short))) / Fields[field].Scale;
             }
-            samples[i] = new SeaSample(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13]);
+            samples[i] = new SeaSample(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13],
+                new CloudCover(values[14], values[15], values[16], values[17], values[18]), values[19]);
         }
         return samples;
     }
 
     public StormsNear Storms() => new(
         (StormCellValues ?? []).Chunk(CellFields.Length).Select(v => new ConvectiveCell(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12],
-            v[13], v[14])).ToArray(),
-        (LightRainValues ?? []).Chunk(LightFields.Length).Select(v => new LightRain(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7])).ToArray());
+            v[13], v[14], v[15])).ToArray(),
+        (LightRainValues ?? []).Chunk(LightFields.Length).Select(v => new LightRain(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])).ToArray());
 
     public WaveGeneration[] Generations() =>
         (WaveTowards ?? []).Zip(WavePeriods ?? [], (toward, period) => new WaveGeneration(toward, period)).ToArray();

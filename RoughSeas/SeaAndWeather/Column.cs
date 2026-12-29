@@ -112,17 +112,25 @@ public class Column(SoundingConfig config)
     /// <summary>The column's temperature every step from the ground to the top.</summary>
     private double[] Profile(double columnCelsius, double aloftKelvin, double tropics)
     {
-        var step = config.StepMetres;
-        var tropopause = Tropopause(tropics);
-        var profile = new double[(int)(config.TopMetres / step) + 1];
-        for (var i = 0; i < profile.Length; i++)
-        {
-            var metres = Math.Min(i * step, tropopause);
-            var wayUp = Math.Max(0, metres - config.WarmsFromMetres) / (tropopause - config.WarmsFromMetres);
-            profile[i] = columnCelsius - Lapse * metres + aloftKelvin / MeanOfTop * wayUp;
-        }
+        var profile = new double[(int)(config.TopMetres / config.StepMetres) + 1];
+        for (var i = 0; i < profile.Length; i++) profile[i] = CelsiusAt(i * config.StepMetres, columnCelsius, aloftKelvin, tropics);
         return profile;
     }
+
+    /// <summary>The column's temperature at a height.</summary>
+    public double CelsiusAt(double metres, double columnCelsius, double aloftKelvin, double tropics)
+    {
+        var tropopause = Tropopause(tropics);
+        var below = Math.Min(metres, tropopause);
+        var wayUp = Math.Max(0, below - config.WarmsFromMetres) / (tropopause - config.WarmsFromMetres);
+        return columnCelsius - Lapse * below + aloftKelvin / MeanOfTop * wayUp;
+    }
+
+    /// <summary>How the vapour of the column over the lowest air lies, at its foot's temperature and its warmth aloft.</summary>
+    public ColumnVapour VapourOver(double surfacePascals, double columnCelsius, double aloftKelvin, double layerMetres) =>
+        new(this, surfacePascals, columnCelsius, aloftKelvin, layerMetres, config.TropopauseMetres);
+
+    public double StepMetres => config.StepMetres;
 
     private double MoistStep(double celsius, double metres, double step, double surfacePascals, double columnCelsius)
     {
@@ -160,4 +168,70 @@ public class Column(SoundingConfig config)
         }
         return (sinking, dcape);
     }
+}
+
+/// <summary>
+/// The vapour of the column over the lowest air, as it lies with height: by the relative humidity Manabe and Wetherald
+/// (1967) took from Möller's climatology, falling with pressure as (p / p_s − 0.02) / 0.98, over the column's own
+/// temperature, scaled to all it holds, up to the standard tropopause, above which next to none lies. The column holds no
+/// more than brings its foot to saturation: the rest rains. Amounts are kg a kg of the lowest air.
+/// </summary>
+public sealed class ColumnVapour
+{
+    private const double StepMetres = 500;
+    private const double ShapeTop = 0.02;
+
+    private readonly Column column;
+    private readonly double surfacePascals, columnCelsius, aloftKelvin, layerMetres;
+
+    /// <summary>The column's vapour, all of it at saturation's share by the shape, over the lowest air's mass: what a scale of 1 holds.</summary>
+    private readonly double shaped;
+
+    private readonly double footShape;
+    private readonly double layerPascals;
+
+    internal ColumnVapour(Column column, double surfacePascals, double columnCelsius, double aloftKelvin, double layerMetres, double topMetres)
+    {
+        (this.column, this.surfacePascals, this.columnCelsius, this.aloftKelvin, this.layerMetres, TopMetres) = (column, surfacePascals, columnCelsius, aloftKelvin, layerMetres, topMetres);
+        var below = column.Pascals(surfacePascals, columnCelsius, layerMetres);
+        layerPascals = surfacePascals - below;
+        footShape = Shape(below);
+        for (var metres = layerMetres + StepMetres; metres <= topMetres + StepMetres / 2; metres += StepMetres)
+        {
+            var above = column.Pascals(surfacePascals, columnCelsius, metres);
+            shaped += Saturated(metres - StepMetres / 2) * (below - above);
+            below = above;
+        }
+        shaped /= layerPascals;
+    }
+
+    /// <summary>The most vapour it can hold.</summary>
+    public double Holds => shaped / footShape;
+
+    /// <summary>Its vapour at a height, kg/kg there, when it holds so much.</summary>
+    public double At(double metres, double held) => Math.Min(held, Holds) / shaped * Saturated(metres);
+
+    /// <summary>The column's temperature at a height.</summary>
+    public double CelsiusAt(double metres) => column.CelsiusAt(metres, columnCelsius, aloftKelvin, 0);
+
+    public double PascalsAt(double metres) => column.Pascals(surfacePascals, columnCelsius, metres);
+
+    /// <summary>Its top: the standard tropopause.</summary>
+    public double TopMetres { get; }
+
+    /// <summary>Its vapour just above the lowest air.</summary>
+    public double JustAbove(double held) => At(layerMetres, held);
+
+    /// <summary>How deep its vapour would stand at the density it has just above the lowest air: the depth sinking air empties of it by a share a metre.</summary>
+    public double DepthMetres => shaped * layerPascals / (Moisture.Gravity * Density(layerMetres) * Saturated(layerMetres));
+
+    private double Saturated(double metres)
+    {
+        var pascals = PascalsAt(metres);
+        return Shape(pascals) * Moisture.Saturation(CelsiusAt(metres), pascals);
+    }
+
+    private double Density(double metres) => PascalsAt(metres) / (Moisture.DryGasConstant * (Moisture.Kelvin + CelsiusAt(metres)));
+
+    private double Shape(double pascals) => Math.Max(0, (pascals / surfacePascals - ShapeTop) / (1 - ShapeTop));
 }

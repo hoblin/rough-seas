@@ -19,7 +19,9 @@ public interface IAirSurface
 
 /// <summary>An air as it reached a place, before the storms and the rain it feeds there, blended with its neighbours: <see cref="Air"/>'s own quantities, and the place's usual temperature.</summary>
 /// <param name="RainedKgPerKg">The water it has rained on its way.</param>
-public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double AboveCelsius, double AloftKelvin, double LiftedMetres, double RainedKgPerKg, double UsualCelsius)
+/// <param name="HumidityAbove">All the vapour of the column over it, kg for each kg of it.</param>
+public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double AboveCelsius, double AloftKelvin, double LiftedMetres, double RainedKgPerKg, double UsualCelsius,
+    double HumidityAbove = 0)
 {
     public double WarmCelsius => Celsius + DayKelvin;
 
@@ -30,13 +32,14 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
     public double CloudShare(AirConfig config) =>
         Math.Clamp(1 - (Moisture.CloudBaseMetres(WarmCelsius, Humidity, config.SurfacePascals) - LiftedMetres) / config.BoundaryLayerMetres, 0, 1);
 
-    public static AirState Of(Air air) => new(air.Celsius, air.DayKelvin, air.Humidity, air.AboveCelsius, air.AloftKelvin, air.LiftedMetres, 0, 0);
+    public static AirState Of(Air air) => new(air.Celsius, air.DayKelvin, air.Humidity, air.AboveCelsius, air.AloftKelvin, air.LiftedMetres, 0, 0, air.HumidityAbove);
 
     public static AirState operator *(double weight, AirState air) => new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity,
-        weight * air.AboveCelsius, weight * air.AloftKelvin, weight * air.LiftedMetres, weight * air.RainedKgPerKg, weight * air.UsualCelsius);
+        weight * air.AboveCelsius, weight * air.AloftKelvin, weight * air.LiftedMetres, weight * air.RainedKgPerKg, weight * air.UsualCelsius, weight * air.HumidityAbove);
 
     public static AirState operator +(AirState a, AirState b) => new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity,
-        a.AboveCelsius + b.AboveCelsius, a.AloftKelvin + b.AloftKelvin, a.LiftedMetres + b.LiftedMetres, a.RainedKgPerKg + b.RainedKgPerKg, a.UsualCelsius + b.UsualCelsius);
+        a.AboveCelsius + b.AboveCelsius, a.AloftKelvin + b.AloftKelvin, a.LiftedMetres + b.LiftedMetres, a.RainedKgPerKg + b.RainedKgPerKg, a.UsualCelsius + b.UsualCelsius,
+        a.HumidityAbove + b.HumidityAbove);
 }
 
 /// <summary>
@@ -98,7 +101,8 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var celsius = far.UsualCelsius(x, z, hours);
         var held = (start.SeaShare + (1 - start.SeaShare) * start.Wetness) * Moisture.Saturation(start.Celsius, config.SurfacePascals);
         var humidity = Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals));
-        var air = new Air(celsius, humidity, humidity * config.VapourOfColumnOverKilometre);
+        var above = column.VapourOver(config.SurfacePascals, celsius, 0, config.BoundaryLayerMetres);
+        var air = new Air(celsius, humidity, humidity / Moisture.Saturation(celsius, config.SurfacePascals) * above.Holds);
         var rain = new Rain(config, column);
         for (var i = steps.Count - 1; i >= 0; i--)
         {

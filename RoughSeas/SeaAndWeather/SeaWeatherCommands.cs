@@ -127,6 +127,35 @@ public static class SeaWeatherCommands
                     return days > 0 ? Later(sea, sapi, args, () => Rain(sea, pos, days * sapi.World.Calendar.HoursPerDay, world)) : NoDays;
                 })
             .EndSubCommand()
+            .BeginSubCommand("sky")
+                .WithDescription("The cloud over a place, height by height: the air's temperature, its water over saturation, the share of it in cloud and its optical depth")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var pos = ((Vec3d)args[0]).Clone();
+                    return Later(sea, sapi, args, () => Sky(sea, pos, sea.Clock.Hours));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("fog")
+                .WithDescription("The nearest open sea in fog now within a range of you, where the air cools to the water below its dew point")
+                .RequiresPlayer()
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("range", DefaultStormRange))
+                .HandleWith(args =>
+                {
+                    var (pos, range) = (args.Caller.Pos.Clone(), (double)args[0]);
+                    return Later(sea, sapi, args, () => Fog(sea, sapi, pos, range));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("cloudiness")
+                .WithDescription("How cloudy a place is over the coming days: the mean cover, and the share of hours clear, broken and overcast, of each part of the cloud")
+                .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultSeriesDays),
+                    sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
+                .HandleWith(args =>
+                {
+                    var (days, pos) = ((double)args[0], ((Vec3d)args[1]).Clone());
+                    return days > 0 ? Later(sea, sapi, args, () => Cloudiness(sea, pos, sea.Clock.Hours, days * sapi.World.Calendar.HoursPerDay)) : NoDays;
+                })
+            .EndSubCommand()
             .BeginSubCommand("series")
                 .WithDescription("The weather at a place every few hours over the coming days: pressure, wind, rain, the air's warmth and the storm over it")
                 .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("days", DefaultSeriesDays),
@@ -181,6 +210,9 @@ public static class SeaWeatherCommands
         capi.ChatCommands.Create("seas")
             .WithDescription("Rough Seas: the sea and weather state as this client reads it from the server's map")
             .HandleWith(_ => TextCommandResult.Success(Here(sea, capi, capi.World.Player.Entity.Pos.XYZ)));
+        capi.ChatCommands.Create("sky")
+            .WithDescription("Rough Seas: the sky over you as this client draws it: the cloud on the map, the tile overhead, the light through it and the fog")
+            .HandleWith(_ => TextCommandResult.Success(VanillaSky.Describe()));
     }
 
     private static string Here(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos)
@@ -294,16 +326,71 @@ public static class SeaWeatherCommands
     private static string Series(SeaWeatherSystem sea, Vec3d pos, double fromHours, double hours, double stepHours)
     {
         var weather = sea.Model.Weather;
-        var lines = new List<string> { "hour: hPa, wind from° m/s, rain mm/h (rising cm/s: converging, slope, upglide), air's warmth °C, storm" };
+        var lines = new List<string> { "hour: hPa, wind from° m/s, rain mm/h (rising cm/s: converging, slope, upglide), air's warmth °C, storm; cloud: layer cover τ, cumulus cover τ m" };
         for (var at = fromHours; at <= fromHours + hours; at += stepHours)
         {
             var wind = weather.Wind(pos.X, pos.Z, at);
             lines.Add($"{at - fromHours,5:0}: {weather.Pascals(pos.X, pos.Z, at) / 100,6:0.0}, {Compass.FromDegrees(wind.X, wind.Z),3:0}° {wind.Speed,4:0.0}, "
                 + $"{weather.RainMmPerHour(pos.X, pos.Z, at),4:0.0} ({weather.Rising.Converging(pos.X, pos.Z, at) * 100,5:0.0} {weather.Rising.Lifted(pos.X, pos.Z, at) * 100,5:0.0} "
-                + $"{weather.Upglide.MetresPerSecond(pos.X, pos.Z, at) * 100,5:0.0}), {weather.AirWarmth(pos.X, pos.Z, at),5:0.0}, {wind.StormCode ?? "-"}");
+                + $"{weather.Upglide.MetresPerSecond(pos.X, pos.Z, at) * 100,5:0.0}), {weather.AirWarmth(pos.X, pos.Z, at),5:0.0}, {wind.StormCode ?? "-"}; "
+                + Cloud(weather.CloudsAt(pos.X, pos.Z, at)));
         }
         return string.Join("\n", lines);
     }
+
+    private static string Sky(SeaWeatherSystem sea, Vec3d pos, double hours)
+    {
+        var weather = sea.Model.Weather;
+        var air = weather.Air.At(pos.X, pos.Z, hours);
+        var lines = new List<string>
+        {
+            $"air {air.WarmCelsius:0.0} °C, {air.Humidity * 1000:0.00} g/kg, column over it {air.HumidityAbove * 1000:0.00} g/kg, its foot {air.AboveCelsius:0.0} °C, aloft {air.AloftKelvin:+0.0;-0.0} K, lifted {air.LiftedMetres:0} m",
+            "cloud: layer cover τ, cumulus cover τ m: " + Cloud(weather.CloudsAt(pos.X, pos.Z, hours)),
+            "m: °C, of saturation, in cloud, τ"
+        };
+        lines.AddRange(weather.Clouds.Levels(air).Where((_, i) => i % 5 == 0)
+            .Select(level => $"{level.Metres,6:0}{(level.Low ? "*" : " ")}: {level.Celsius,6:0.0}, {level.Saturation,5:0.00}, {level.Share,4:0.00}, {level.OpticalDepth,6:0.00}"));
+        return string.Join("\n", lines);
+    }
+
+    private static string Fog(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
+    {
+        const int stepBlocks = 256;
+        const double foggy = 0.5;
+        var weather = sea.Model.Weather;
+        var hours = sea.Clock.Hours;
+        var steps = (int)(range / stepBlocks);
+        var found = Enumerable.Range(-steps, 2 * steps + 1)
+            .SelectMany(i => Enumerable.Range(-steps, 2 * steps + 1).Select(j => (X: pos.X + i * stepBlocks, Z: pos.Z + j * stepBlocks)))
+            .Where(at => sea.Model.IsSea(at.X, at.Z))
+            .OrderBy(at => (at.X - pos.X) * (at.X - pos.X) + (at.Z - pos.Z) * (at.Z - pos.Z))
+            .Select(at => (at.X, at.Z, Water: weather.Current(at.X, at.Z, hours).WaterCelsius, Air: weather.Air.At(at.X, at.Z, hours)))
+            .Select(at => (at.X, at.Z, at.Water, at.Air, Fog: Clouds.Condenses(sea.Config.Sky, at.Air.Humidity, at.Water, sea.Config.Air.SurfacePascals)))
+            .FirstOrDefault(at => at.Fog.Share > foggy);
+        return found.Air.Humidity == 0 ? $"No open sea in fog within {range:0} blocks"
+            : $"fog at {Coordinates(api, found.X, found.Z)}: air {found.Air.WarmCelsius:0.0} °C at {found.Air.Humidity * 1000:0.00} g/kg over water at {found.Water:0.0} °C, {found.Fog.Share:P0} of it in fog";
+    }
+
+    private static string Cloudiness(SeaWeatherSystem sea, Vec3d pos, double fromHours, double hours)
+    {
+        const double clear = 0.1, overcast = 0.9, stepHours = 3;
+        var weather = sea.Model.Weather;
+        var all = Enumerable.Range(0, (int)(hours / stepHours)).Select(i => weather.CloudsAt(pos.X, pos.Z, fromHours + i * stepHours)).ToArray();
+        string Shares(System.Func<CloudCover, double> of) =>
+            $"mean {all.Average(of):0.00}, clear {all.Count(c => of(c) < clear) / (double)all.Length:P0}, overcast {all.Count(c => of(c) > overcast) / (double)all.Length:P0}";
+        var optics = sea.Config.Sky.Optics;
+        return $"{all.Length} hours every {stepHours} h\nall: {Shares(c => c.Cover)}\nlayer: {Shares(c => c.LayerCover)}, in-cloud τ median {Median(all.Where(c => c.LayerCover > clear).Select(c => c.LayerOpticalDepth)):0.0}\n"
+            + $"cumulus: {Shares(c => c.CumulusCover)}\nlight through: mean {all.Average(c => c.Transmits(optics)):0.00}";
+    }
+
+    private static double Median(IEnumerable<double> values)
+    {
+        var sorted = values.Order().ToArray();
+        return sorted.Length == 0 ? 0 : sorted[sorted.Length / 2];
+    }
+
+    private static string Cloud(CloudCover clouds) =>
+        $"{clouds.LayerCover,4:0.00} {clouds.LayerOpticalDepth,5:0.0}, {clouds.CumulusCover,4:0.00} {clouds.CumulusOpticalDepth,5:0.0} {clouds.CumulusMetres,4:0}";
 
     private static string Draw(SeaWeatherSystem sea, WeatherLayer layer, Vec3d pos, int radius, double hours)
     {

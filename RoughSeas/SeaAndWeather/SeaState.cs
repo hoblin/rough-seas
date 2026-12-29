@@ -24,6 +24,8 @@ public readonly record struct SeaState(
     public double WindFromDegrees => Compass.FromDegrees(WindX, WindZ);
 }
 
+/// <param name="Clouds">The cloud the large weather's air holds, without the showers' and thunderstorms' own.</param>
+/// <param name="Humidity">The specific humidity of the lowest kilometre of air, kg/kg.</param>
 /// <param name="Strikes">Ground strikes from showers and thunderstorms, a square kilometre an hour.</param>
 /// <param name="ChillKelvin">How much colder a storm's outflow has made the air here, already taken from <see cref="AirWarmth"/>.</param>
 public readonly record struct SeaSample(
@@ -41,6 +43,8 @@ public readonly record struct SeaSample(
     double StormRank = 0,
     double EverydayWaveHeight = 0,
     double EverydayWavePeriod = 0,
+    CloudCover Clouds = default,
+    double Humidity = 0,
     double Strikes = 0,
     double ChillKelvin = 0)
 {

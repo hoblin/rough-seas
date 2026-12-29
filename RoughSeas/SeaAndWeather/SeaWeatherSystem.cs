@@ -68,6 +68,7 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         map.Start();
         new VanillaRain(this, capi).Follow();
         WindOnCoordinates.Attach(this, capi);
+        VanillaSky.Attach(this, capi);
         SeaWeatherCommands.Register(this, capi);
     }
 

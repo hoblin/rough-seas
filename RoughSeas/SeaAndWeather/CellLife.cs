@@ -67,13 +67,14 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var cut = rain + (gust > 0 ? ConvectiveCell.SpreadHours(radius, fuel, gust) : falls);
         var end = cut + falls;
 
-        var rained = config.PrecipitationEfficiency * food.CondensedHumidity * cloudPascals / (WaterDensity * Moisture.Gravity) * MillimetresPerMetre;
+        var condensed = food.CondensedHumidity * cloudPascals / Moisture.Gravity;
+        var rained = config.PrecipitationEfficiency * condensed / WaterDensity * MillimetresPerMetre;
         var strikes = sounding.TopCelsius < 0
             ? config.Lightning.PerMinute(sounding.ElMetres / MetresPerKm, food.SeaShare)
               * config.Lightning.GroundShare((sounding.ElMetres - sounding.FreezingMetres) / MetresPerKm)
             : 0;
 
         return new ConvectiveCell(x, z, hours, globe.Blocks(food.SteerX * SecondsPerHour), globe.Blocks(food.SteerZ * SecondsPerHour), radius, fuel,
-            rain, cut, end, rained / (cut - rain + (end - cut) / 2), gust, cold, strikes, sounding.ElMetres);
+            rain, cut, end, rained / (cut - rain + (end - cut) / 2), gust, cold, strikes, sounding.ElMetres, condensed / 2);
     }
 }

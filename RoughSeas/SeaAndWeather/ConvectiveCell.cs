@@ -14,6 +14,7 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="GustConstant">A in the gust front's speed A R^(-1/3), m^(4/3)/s.</param>
 /// <param name="ColdKelvin">How much colder than the surface air its outflow reaches the ground.</param>
 /// <param name="StrikesPerMinute">The flashes that strike the ground a minute while it is mature.</param>
+/// <param name="CloudKgPerSquareMetre">The water its cloud holds over a square metre: an adiabatic tower's, half what its rising air condenses from its base to its top.</param>
 public sealed record ConvectiveCell(
     double X,
     double Z,
@@ -29,7 +30,8 @@ public sealed record ConvectiveCell(
     double GustConstant,
     double ColdKelvin,
     double StrikesPerMinute,
-    double TopMetres)
+    double TopMetres,
+    double CloudKgPerSquareMetre = 0)
 {
     private const double SecondsPerHour = 3600;
     private const double MinutesPerHour = 60;
@@ -51,6 +53,10 @@ public sealed record ConvectiveCell(
     }
 
     public bool IsAlive(double hours) => hours >= StartHours && hours < EndHours;
+
+    /// <summary>How tall its cloud stands: its top rising evenly from the ground at its birth to its top as its rain begins.</summary>
+    public double TowerMetres(double hours) =>
+        IsAlive(hours) ? TopMetres * Math.Clamp((hours - StartHours) / Math.Max(RainHours - StartHours, double.Epsilon), 0, 1) : 0;
 
     /// <summary>How hard it rains and strikes at a distance from its middle, against under it: a Gaussian over its own radius.</summary>
     public double Footprint(double metres) => Math.Exp(-metres * metres / (RadiusMetres * RadiusMetres));
@@ -119,7 +125,8 @@ public sealed record ConvectiveCell(
             // Both downbursts feed one gust front: the cube of its speed goes by the ground they fall on (Stull, eq. 15.14).
             GustConstant = Math.Cbrt(Cube(GustConstant) + Cube(other.GustConstant)),
             ColdKelvin = Math.Max(ColdKelvin, other.ColdKelvin),
-            TopMetres = Math.Max(TopMetres, other.TopMetres)
+            TopMetres = Math.Max(TopMetres, other.TopMetres),
+            CloudKgPerSquareMetre = Math.Max(CloudKgPerSquareMetre, other.CloudKgPerSquareMetre)
         };
         return one with { PeakMmPerHour = (Water + other.Water) / (one.RainArea * one.RainsFully), StrikesPerMinute = strikes / ((one.CutHours - one.RainHours) * MinutesPerHour) };
     }

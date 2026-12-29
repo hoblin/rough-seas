@@ -4,7 +4,7 @@ namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
 /// The rain out of one air: it takes the water the air can no longer hold as it climbs a slope or glides up over colder
-/// air, what storms draw out of it, and what neither it nor the column over it can hold, which small clouds shed. Where winds meet, the air that comes in brings as much as the air that rises takes.
+/// air, what storms draw out of it, and what neither it nor the column over it can hold at its own temperatures, which small clouds shed. Where winds meet, the air that comes in brings as much as the air that rises takes.
 /// </summary>
 public class Rain(AirConfig config, Column column)
 {
@@ -20,7 +20,7 @@ public class Rain(AirConfig config, Column column)
         var lift = AirState.Of(air).CloudShare(config) * Math.Max(0, step.ClimbMps + step.GlideMps);
         Receive(air.Take(air.Humidity * (1 - Math.Exp(-lift * step.Seconds / config.BoundaryLayerMetres))));
         var spills = air.Take(air.Humidity - Moisture.Saturation(air.WarmCelsius, config.SurfacePascals))
-            + air.TakeFromAbove(air.HumidityAbove - config.VapourOfColumnOverKilometre * Moisture.Saturation(air.Celsius, config.SurfacePascals));
+            + air.TakeFromAbove(air.HumidityAbove - column.VapourOver(config.SurfacePascals, air.AboveCelsius, air.AloftKelvin, config.BoundaryLayerMetres).Holds);
         Receive(spills);
         air.WarmAbove(column.WarmthOf(spills, config.SurfacePascals, air.AboveCelsius, config.BoundaryLayerMetres, tropics: 0), footShortKelvin: 0);
     }

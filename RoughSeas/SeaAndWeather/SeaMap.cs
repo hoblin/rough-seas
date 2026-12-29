@@ -23,6 +23,16 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     public SeaSample Sample(double x, double z) =>
         Fresh(RegionOf(x, z)) is { } region ? Large(x, z).With(region.Storms.At(x, z, Now, blockMetres())) : Large(x, z);
 
+    /// <summary>The clouds of the showers and thunderstorms over a place, or as many blocks round it as a margin.</summary>
+    public StormCloud StormCloudAt(double x, double z, double marginBlocks = 0) =>
+        Fresh(RegionOf(x, z)) is { } region ? region.Storms.CloudAt(x, z, Now, blockMetres(), marginBlocks * blockMetres()) : default;
+
+    /// <summary>The game hour the map shows.</summary>
+    public double Hours => Now;
+
+    /// <summary>How many metres of the weather a block stands for.</summary>
+    public double BlockMetres => blockMetres();
+
     public (double X, double Z) LargeWind(double x, double z)
     {
         var sample = Large(x, z);
@@ -39,21 +49,22 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var topZ = (int)Math.Floor(cellZ);
         var (tx, tz) = (cellX - leftX, cellZ - topZ);
 
-        Span<double> sum = stackalloc double[14];
-        var (weight, heaviest, rank) = (0.0, 0.0, 0.0);
+        Span<double> sum = stackalloc double[15];
+        var (weight, heaviest, rank, clouds) = (0.0, 0.0, 0.0, default(CloudCover));
         for (var dx = 0; dx <= 1; dx++)
         for (var dz = 0; dz <= 1; dz++)
         {
             if (Cell(leftX + dx, topZ + dz) is not { } cell) continue;
             var w = (dx == 0 ? 1 - tx : tx) * (dz == 0 ? 1 - tz : tz);
             Accumulate(sum, cell, w);
+            clouds += w * cell.Clouds;
             weight += w;
             if (w <= heaviest) continue;
             (heaviest, rank) = (w, cell.StormRank);
         }
         if (weight <= 0) return default;
         return new SeaSample(sum[0] / weight, sum[1] / weight, sum[2] / weight, sum[3] / weight, sum[4] / weight, sum[5] / weight, sum[6] / weight, sum[7] / weight,
-            sum[8] / weight, sum[9] / weight, sum[10] / weight, rank, sum[12] / weight, sum[13] / weight);
+            sum[8] / weight, sum[9] / weight, sum[10] / weight, rank, sum[12] / weight, sum[13] / weight, 1 / weight * clouds, sum[14] / weight);
     }
 
     public (double X, double Z) Wind(double x, double z)
@@ -174,6 +185,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         sum[10] += cell.AirWarmth * w;
         sum[12] += cell.EverydayWaveHeight * w;
         sum[13] += cell.EverydayWavePeriod * w;
+        sum[14] += cell.Humidity * w;
     }
 
     private sealed record Region(SeaSample[] From, SeaSample[] To, double SnapshotHours, double ReceivedSeconds, double SpanHours, int Side, double Mps,
@@ -203,6 +215,8 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             a.AirWarmth + (b.AirWarmth - a.AirWarmth) * t,
             t < 0.5 ? a.StormRank : b.StormRank,
             a.EverydayWaveHeight + (b.EverydayWaveHeight - a.EverydayWaveHeight) * t,
-            a.EverydayWavePeriod + (b.EverydayWavePeriod - a.EverydayWavePeriod) * t);
+            a.EverydayWavePeriod + (b.EverydayWavePeriod - a.EverydayWavePeriod) * t,
+            (1 - t) * a.Clouds + t * b.Clouds,
+            a.Humidity + (b.Humidity - a.Humidity) * t);
     }
 }

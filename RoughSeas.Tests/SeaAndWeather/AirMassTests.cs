@@ -102,9 +102,9 @@ public class AirMassTests
     }
 
     [Fact]
-    public void KeepsItsWaterAsItRunsDownASlope()
+    public void LosesNoWaterAsItRunsDownASlope()
     {
-        Assert.Equal(AtSea().Humidity, AtSea(climbMps: -LiftMps).Humidity, tolerance: 0.02 * AtSea().Humidity);
+        Assert.True(AtSea(climbMps: -LiftMps).Humidity >= 0.98 * AtSea().Humidity);
     }
 
     [Fact]

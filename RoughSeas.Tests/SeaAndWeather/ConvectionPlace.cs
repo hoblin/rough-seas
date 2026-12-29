@@ -37,7 +37,7 @@ internal sealed record ConvectionPlace(double Celsius, double DayKelvin, double 
 
     public double Humidity => VapourGramsPerKg / Grams;
 
-    public double HumidityAbove => Humidity * Air.VapourOfColumnOverKilometre;
+    public double HumidityAbove => Humidity / Moisture.Saturation(AboveCelsius, Air.SurfacePascals) * Overhead.VapourOver(Air.SurfacePascals, AboveCelsius, AloftKelvin, Air.BoundaryLayerMetres).Holds;
 
     public Convection Convection() => new(Config, Air, Overhead,
         airAt: (_, _, _) => new AirState(Celsius, DayKelvin, Humidity, AboveCelsius, AloftKelvin, LiftedMetres: 0, RainedKgPerKg: 0, UsualCelsius: Celsius),

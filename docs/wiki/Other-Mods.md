@@ -27,6 +27,8 @@ Both mods add to the temperature vanilla works out, each in its own postfix on `
 
 [Better and Improved Weather Continued](https://mods.vintagestory.at/biwc) 2.0.5. Compatible: each mod works as it does alone.
 
+Its fixes to vanilla's weather patterns' clouds show only beyond our sea map: within it our sky sets every cloud tile, the light under the cloud and the fog.
+
 ## Realistic Water
 
 [Realistic Water](https://mods.vintagestory.at/realisticwater) 0.4.0. Compatible: each mod works as it does alone.
@@ -71,7 +73,7 @@ Sandstorms, heat waves and cold snaps still roll as Extreme Weathers decides. Th
 - A sandstorm dries the world, our storms included: no rain falls under one.
 - A heat wave or a cold snap shifts the temperature our lows read. A cold snap can silence a gale's thunder and a thunderstorm's [lightning](Lightning), since both need warm air. The showers and thunderstorms themselves grow on the air's own temperature and the day's warming, which neither moves.
 
-Extreme Weathers' own weather patterns and events (`supercell`, `torrential`, `zephyr` and the rest) join the game's rotation as usual and play [by their own conditions](Weather-Events#they-fire-by-their-own-conditions).
+Extreme Weathers' own weather patterns and events (`supercell`, `torrential`, `zephyr` and the rest) join the game's rotation as usual and play [by their own conditions](Weather-Events#they-fire-by-their-own-conditions). A pattern's clouds and fog show only beyond our sea map; within it our sky draws them.
 
 ### A rare whiteout
 

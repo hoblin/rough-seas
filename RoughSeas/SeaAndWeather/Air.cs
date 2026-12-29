@@ -101,6 +101,9 @@ public class Air(double celsius, double humidity, double humidityAbove)
         HumidityAbove -= down;
     }
 
+    /// <summary>The column over it sinks by a share of its vapour's depth: the drier air above comes down in its place, and the vapour it held flows out sideways below.</summary>
+    public void SinkAbove(double share) => HumidityAbove *= 1 - share;
+
     /// <summary>More of the same air flows in and carries its vapour up into the column.</summary>
     public void Gather(double humidity) => HumidityAbove += humidity;
 

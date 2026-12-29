@@ -26,6 +26,15 @@ Where a page touches physics, it says what the mod does and links [The science b
 
 If you build on these pages, or need something they don't give, tell us on the [issue tracker](https://github.com/hoblin/rough-seas/issues).
 
+### The sky
+
+Clouds and fog follow from the weather ([The look of the sea](The-Look-of-the-Sea), [the science](The-Science-of-the-Weather#the-sky)).
+
+- `config/seaweather.json` gained `sky`: what share of air at a share of saturation is in cloud and what water it holds, the cloud's optics, the cumulus, how tiles are laid out and blend, and the fog's and the rain's extinction. `air.vapourScaleMetres` is gone: the column's vapour lies by a measured profile of relative humidity. `vanilla.cloudSpeedPerMps` and `vanilla.stormCloudBrightness` are gone.
+- `SeaSample.Clouds` gives the large weather's cloud at a place: the layer's and the cumulus' cover and optical depth, and how deep the cumulus stand. `SeaSample.Humidity` is the lowest kilometre's specific humidity. A storm's cells and light rain carry the water their cloud holds (`ConvectiveCell.CloudKgPerSquareMetre`, `LightRain.CloudKgPerSquareMetre`). The sea map's snapshots are `SeaMapSnapshot` version 10.
+- Vanilla's weather patterns no longer set the clouds, the scene's brightness or the fog where our map reaches ([Reading the weather](Reading-the-Weather#changing-it)). `GetClimateAt(pos)`'s `RainCloudOverlay` is still the rain's cloud, as before.
+- On the server, `/seas sky` lists a place's cloud height by height, `/seas cloudiness` how often it is clear and overcast, `/seas fog` the nearest sea in fog, and `/seas series` the cloud beside the rest of the weather; on a client, `.sky` the sky drawn over the player.
+
 ### Weather from pressure
 
 The wind, the storms and the rain follow from one field of pressure over the world, and the air carries its warmth and moisture with the wind ([Wind and waves](Wind-and-Waves#wind), [Storms](Storms), [the science](The-Science-of-the-Weather)).

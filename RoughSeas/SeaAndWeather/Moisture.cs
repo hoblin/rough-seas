@@ -30,6 +30,21 @@ public static class Moisture
         return VapourToDryAir * vapour / (pascals - (1 - VapourToDryAir) * vapour);
     }
 
+    /// <summary>
+    /// The specific humidity of saturated air as clouds form in it: over water above freezing and over ice below it, as
+    /// Wood and Field (2000) measured cloud against it; over ice by Buck (1981), 611.15 exp(22.452 T / (272.55 + T)) Pa.
+    /// </summary>
+    public static double CloudSaturation(double celsius, double pascals)
+    {
+        if (celsius >= 0) return Saturation(celsius, pascals);
+        var vapour = BuckIcePascals * Math.Exp(BuckIceSlope * celsius / (celsius + BuckIceCelsius));
+        return VapourToDryAir * vapour / (pascals - (1 - VapourToDryAir) * vapour);
+    }
+
+    private const double BuckIcePascals = 611.15;
+    private const double BuckIceSlope = 22.452;
+    private const double BuckIceCelsius = 272.55;
+
     /// <summary>The vapour's share of the air's pressure.</summary>
     public static double VapourPascals(double humidity, double pascals) => humidity * pascals / (VapourToDryAir + (1 - VapourToDryAir) * humidity);
 

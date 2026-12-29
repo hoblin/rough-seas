@@ -75,7 +75,6 @@
         "landMixingKm": 4000,
         "gustMps": 0.5,
         "entrainmentMps": 0.0042,
-        "vapourScaleMetres": 2000,
         "ground": { "priestleyTaylor": 1.26, "netShareOfSun": 0.58, "heldShare": 0.1 },
         "divergenceStepBlocks": 32,
         "coarseNodeBlocks": 2048,
@@ -92,7 +91,6 @@
             "seaTransfer": "The neutral bulk transfer of heat and vapour over the sea, 1.2 × 10⁻³ for winds of 4 to 14 m/s (the Dalton number of the HEXOS and earlier records, DeCosmo et al. 1996, JGR 101); TOGA COARE gives 1.1 × 10⁻³ (Fairall et al. 1996, JGR 101)",
             "landMixingKm": "Over land the sea's air gives way to the land's over 3,100 to 4,900 km of its way, an e-folding fitted to the seasons' ranges of Plymouth 10 °C, Prague 18, Vienna 20 and Moscow 29 from the Atlantic (IPCC regional tables, in #416's handover): the ground has little heat of its own and follows the air, so the air sheds its warmth by radiation, far slower than over water",
             "entrainmentMps": "The boundary layer draws in the free air above it at its top: 0.12 to 0.72 cm/s measured under marine stratocumulus over DYCOMS-II's flights (Faloona et al. 2005, JAS 62), the middle of that. Over land, where a day's convective layer draws in faster and a night's hardly at all, it stands for the closest measured case",
-            "vapourScaleMetres": "Vapour falls off with height by a factor of e over 1.5 to 2.3 km (radiosondes at Antofagasta, arXiv 1103.3025, fig. of scale heights), about 2 km. So the air just above the lowest kilometre holds 0.77 of that kilometre's vapour, and all the column above holds 1.54 times as much as it. DYCOMS-II's 0.53 just above (Wyant et al. 2007, JGR 112) was measured under a strong inversion, where the air sinks; the air's own sinking dries the column here",
             "columnCoolingWatts": "All the sky's heat loss, cloudy and clear, which the rain's latent heat of 80 W m⁻² and the ground's warmth of 17 make up for (Trenberth, Fasullo and Kiehl 2009, BAMS 90); the free air of a clear sky cools faster, by radiativeCoolingKelvinPerDay",
             "ground": "Wet ground spends α s / (s + c_p / L) of the sun's net energy on its water, α = 1.26 (Priestley and Taylor 1972, MWR 100), s how fast saturated air takes up vapour as it warms, by the ground's wetness. The net energy is 0.58 of the sun above the air: a clear sky lets three quarters through and grass keeps 0.77 of that (FAO Irrigation and Drainage Paper 56, eqs. 37 and 38), less what the ground radiates to a clear sky, σ T⁴ (0.34 − 0.14 √e), e the vapour's pressure in kPa (eq. 39). Ground under grass holds back a tenth of the day's energy (eq. 45) and spends it in the dark",
             "gustMps": "In a calm, convection still stirs the air over the ground: the bulk formulas add a gust velocity of 1.25 times the convective velocity (Fairall et al. 1996, JGR 101), half a metre a second where COARE starts it",
@@ -191,13 +189,38 @@
             "depthMetres": "Air colder or warmer than the sea at its latitude through 3 km: a cold continental high is confined below 500 hPa (D'Arrigo et al. 2005, GRL), a heat low reaches the depth of the mixed layer, 3 to 4 km (after Rácz and Smith 1999, QJRMS 125); the surface pressure follows by hydrostatics, p g h ΔT / (R T²)"
         }
     },
+    "sky": {
+        "optics": { "liquidRadiusMicrons": 10, "iceRadiusMicrons": 30, "asymmetry": 0.85, "displayGamma": 2.2 },
+        "coverSteepness": 17,
+        "coverMidpoint": 0.95,
+        "condensateGrowth": 75,
+        "cumulusCover": 0.2,
+        "cumulusLifeHours": 0.5,
+        "layerLifeHours": 3,
+        "layerPatchTiles": 6,
+        "tileBlendSeconds": 5,
+        "fogExtinctionPerKm": 144.7,
+        "fogExtinctionPower": 0.88,
+        "rainExtinctionPerKm": 0.25,
+        "rainExtinctionPower": 0.63,
+        "sources": {
+            "cover": "The share of air in cloud rises from none where its water is 0.80 to 0.85 of saturation to all where it is 1.00 to 1.05, as C = ½ (1 + tanh(17 (q_t / q_s − 0.95))), and the water held in it as C = 1 − exp(−75 q_c / q_s), both fitted to aircraft runs through stratocumulus (FIRE, ASTEX) and midlevel ice cloud (EUCREX), saturation taken over water above freezing and over ice below (Wood and Field 2000, J. Atmos. Sci. 57); no less is held than the water beyond saturation. Cloud at heights one over another overlaps as much as it can where it touches and at random where clear air lies between (Geleyn and Hollingsworth 1979)",
+            "optics": "A cloud's optical depth is 3 W / (2 ρ r_e) of the water it holds, W kg/m² (Stephens 1978, J. Atmos. Sci. 35); droplets of stratiform cloud are about 10 µm in effective radius (event means of 5.6 to 12.3 µm, Brookhaven's surface retrievals), ice crystals are not from data in hand: tens of µm. Light scattered through a cloud comes out below it as 1 / (1 + ¾ (1 − g) τ), g = 0.85 for droplets (the two-stream approximation, Bohren 1987, Am. J. Phys. 55), and goes straight through as e^(−τ). The screen shows a share of the full light as its sRGB value, the share to the power 1 / 2.2 (IEC 61966-2-1)",
+            "cumulusCover": "Shallow cumulus, of clouds under 200 hPa deep that thermals raise (ECMWF IFS, Cy47r3, Part IV, 6.4.2), cover about a fifth of the sky over the trade-wind sea (RICO's observed cloud fraction, Nuijens et al. 2009, as recalled), the closest measured case; a cloud of them holds half what its rising air condenses from its base to its top, as an adiabatic one does",
+            "column": "The column's vapour lies by the relative humidity Manabe and Wetherald (1967, J. Atmos. Sci. 24) took from Möller's climatology, falling with pressure as (p / p_s − 0.02) / 0.98 over the column's own temperature, up to the standard tropopause, scaled to all the vapour the column holds and no more than brings its foot to saturation (ColumnVapour). The air, its rain and its clouds read it alike: a fall of e every 2 km, as radiosondes find in the lower air (Antofagasta, arXiv 1103.3025), would leave the upper troposphere ice-saturated everywhere. Where nothing lifts it the free air sinks under its radiative cooling and empties the column of its vapour by the share a metre its vapour stands deep",
+            "cumulusLifeHours": "A fair-weather cumulus lives about 5 to 20 minutes, the larger ones up to half an hour (Plank 1969, J. Appl. Meteor. 8, as commonly quoted); here each lives an hour, two generations of half an hour overlapping, drifting with the wind",
+            "layerLifeHours": "Not physics: the patches a broken layer is drawn in last as long as a step of the air's life, then give way to new ones",
+            "layerPatchTiles": "Not from data: a broken layer is drawn in patches about six of vanilla's 50-block cloud tiles across",
+            "tileBlendSeconds": "Not physics: how fast vanilla's cloud tiles follow the sky, short against the half minute a cloud takes to cross a tile",
+            "fog": "Fog's extinction is 144.7 LWC^0.88 per km of its liquid water, g/m³ (Kunkel 1984, J. Climate Appl. Meteor. 23), which vanilla's distance fog takes per block; its water and share are the cloud's own at the ground, against the water's temperature at sea and the air's on land",
+            "rain": "Rain lets one see V = 11.6 R^-0.63 km at a contrast of 0.055 (Atlas, as Albany's 1973 thesis on optical techniques gives it), an extinction of 0.25 R^0.63 per km"
+        }
+    },
     "vanilla": {
         "unitsPerMps": 0.04,
         "regionRefreshHours": 0.02,
         "windLeaseHours": 1,
-        "windResendStrength": 0.01,
-        "cloudSpeedPerMps": 0.2,
-        "stormCloudBrightness": 0.05
+        "windResendStrength": 0.01
     },
     "currents": {
         "gyreDegrees": 30,

@@ -28,14 +28,18 @@ The weather a player meets is whatever the last hand to touch it left. Where we 
 - **Harmony.** A postfix of ours that sets a value runs first (`Priority.High`), so a postfix of yours at the default priority adjusts our value instead of being overwritten by it. These set the rain and the clouds:
   - `WeatherSystemBase.GetPrecipitation`, both overloads;
   - `WeatherDataReaderBase.LoadLerp`, the rain where no climate is loaded;
-  - `CloudRenderer.CloudTick` and `CloudRendererMap.CloudTick`, the clouds' drift with our wind.
+  - on a client, `WeatherDataReaderBase`'s `pgetBlendedCloudThicknessAt`, `pgetBlendedCloudOpaqueness`, `pgetBlendedCloudBrightness`, `pgetBlendedThinCloudModeness` and `pgetBlendedUndulatingCloudModeness`: each cloud tile vanilla draws, from our sky ([The look of the sea](The-Look-of-the-Sea));
+  - on a client, `WeatherDataReaderBase.updateAdjacentAndBlendWeatherData`: the scene's and the fog's brightness under our cloud, and the fog's density from our fog and rain, in the weather's ambient at the player;
+  - on a client, `CloudRenderer.CloudTick` and `CloudRendererMap.CloudTick`, which hold vanilla's own drift of the clouds at nothing: ours drift with the wind in our sky, the same for every player.
+
+  Our sky stands only where our sea map reaches and while no `/weather setprecip` overrides the weather. A weather pattern's clouds and fog, vanilla's or another mod's, show only beyond our map.
 
   A postfix of ours on `ModTemperature.updateTemperature`, at the default priority, adds the difference between our season and vanilla's to the temperature it worked out. A postfix of yours that adds to the temperature there adds to ours, whichever runs first; one that sets it runs after both of ours at a priority below `Priority.Low`.
 
   Everything else of ours runs late (`Priority.Low`), after yours:
   - a second postfix on `ModTemperature.updateTemperature`, which adds the wind's warmth or cold;
   - a transpiler on `WeatherSimulationRegion.RandomWeatherEvent` ([Weather events](Weather-Events));
-  - postfixes on `LoadLerp` and `pgetBlendedCloudBrightness` that darken a storm's clouds;
+  - a postfix on `LoadLerp` that names the cloud tile the getters above answer for;
   - a prefix and postfix pair around `DefaultShaderUniforms.Update` and `EntityBoat.OnRenderFrame`, which read the wind's X as its strength: we hand them the vector's length for the call and put X back after. At the default priority, a prefix of yours on them runs before ours and sees the wind's X; a postfix of yours runs before ours and sees the length.
 
 How each region's wind is set is on [Wind patterns](Wind-Patterns), and how weather events are picked on [Weather events](Weather-Events).
