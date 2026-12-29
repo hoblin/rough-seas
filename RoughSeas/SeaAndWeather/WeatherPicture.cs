@@ -122,7 +122,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
             using var strike = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f };
             foreach (var storm in storms)
             {
-                edge.Color = model.Cells.Kind(storm) switch
+                edge.Color = storm.Kind switch
                 {
                     ConvectiveKind.Thunderstorm => new SKColor(255, 210, 0),
                     ConvectiveKind.Squall => new SKColor(255, 120, 40),
@@ -133,7 +133,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
                 {
                     var radius = model.Globe.Blocks(cell.RadiusMetres);
                     Ring(view, cell.At(hours), radius, edge);
-                    if (cell.Flashes(0, hours) <= 0) continue;
+                    if (cell.StrikesAt(0, hours) <= 0) continue;
                     var (x, z) = cell.At(hours);
                     Bolt(view.Canvas, view.Pixel(x + radius, z - radius), strike);
                 }
@@ -162,7 +162,7 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
 
         public override int RadiusBlocks => 3000;
 
-        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Cells.At(x, z, hours).Flashes;
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.Cells.At(x, z, hours).Strikes;
     }
 }
 

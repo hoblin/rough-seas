@@ -19,10 +19,7 @@ public readonly record struct Food(Sounding Sounding, double AirCelsius, double 
     /// <summary>The vapour a storm's cloud condenses out of the air, kg/kg.</summary>
     public double CondensedHumidity { get; init; }
 
-    /// <summary>How much the heat of a storm's rain warms the column over the air it feeds on.</summary>
-    public double StabilisesKelvin { get; init; }
-
-    /// <summary>How many storms an hour the air feeds, each on the air it draws in.</summary>
+    /// <summary>How many storms an hour the air feeds, each on the air it draws in: as many as would spend its buoyancy, but no more than its water feeds, since each leaves less for the next.</summary>
     public double StormsPerHour { get; init; }
 
     /// <summary>
@@ -100,7 +97,8 @@ public class FlashLaw
 /// <summary>
 /// What showers and thunderstorms make of the air: the food it offers them, and what they draw out of it. They spend its
 /// buoyancy within an adjustment time (Betts and Miller 1986), so while they can grow, as many do as bring the column over
-/// it to rest by the heat of their rain, and that rain is water they take from the air.
+/// it to rest by the heat of their rain, as far as its water feeds them. The rain a player meets, the water the air loses
+/// and the heat its column gains are the same rain.
 /// </summary>
 public class Convection(ConvectionConfig config, AirConfig air, Column column, Func<double, double, double, AirState> airAt, OpenSea sea, Ground ground,
     Func<double, double, double> seaShare, Func<double, double, double, double> waterCelsius, Func<double, double, double> tropics,
@@ -137,8 +135,9 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         var food = Offered(here, step.X, step.Z, step.Hours, share, water, step.RisingMps);
         if (food.StormsPerHour <= 0) return;
         var storms = food.StormsPerHour * step.Seconds / SecondsPerHour;
-        met.WarmAbove(storms * food.StabilisesKelvin);
-        rain.Receive(met.Take(food.CondensedHumidity * (1 - Math.Exp(-storms * config.PrecipitationEfficiency))));
+        var rained = met.TakeFromAll(food.CondensedHumidity * config.PrecipitationEfficiency * storms);
+        rain.Receive(rained);
+        met.WarmAbove(column.WarmthOf(rained, air.SurfacePascals, here.AboveCelsius, air.BoundaryLayerMetres, tropics(step.Z, step.Hours)), food.Sounding.LclExcessKelvin);
     }
 
     private Food Offered(in AirState here, double x, double z, double hours, double share, double water, double up)
@@ -155,7 +154,9 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         var cloudKelvin = Moisture.Kelvin + (baseCelsius + sounding.TopCelsius) / 2;
         var warmerThanColumn = sounding.Cape * cloudKelvin / (Moisture.Gravity * (sounding.ElMetres - sounding.LclMetres));
         var spentInAStretch = 1 - Math.Exp(-air.StepHours / config.AdjustmentHours);
-        return food with { CondensedHumidity = condensed, StabilisesKelvin = stabilises, StormsPerHour = warmerThanColumn / stabilises * spentInAStretch / air.StepHours };
+        var wanted = warmerThanColumn / stabilises * spentInAStretch;
+        var fed = (1 - Math.Exp(-wanted * config.PrecipitationEfficiency)) / config.PrecipitationEfficiency;
+        return food with { CondensedHumidity = condensed, StormsPerHour = fed / air.StepHours };
     }
 
     private Sounding Lifted(in AirState here, double z, double hours) =>

@@ -35,19 +35,18 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         return (globe.Blocks(steerX * SecondsPerHour), globe.Blocks(steerZ * SecondsPerHour));
     }
 
-    /// <param name="renewal">
-    /// The seed's draw against how many storms its square hosts in its slot: as many as the weather rebuilds, within the
-    /// slot, the instability one takes from its own fuel area, for each fuel area the square holds (convective
-    /// quasi-equilibrium, Arakawa and Schubert 1974). The square's n-th seed draws from n to n + 1.
+    /// <param name="draw">
+    /// The seed's draw against how many storms its square hosts in its slot: as many as the air feeds on each fuel area the
+    /// square holds. The square's n-th seed draws from n to n + 1.
     /// </param>
     /// <returns>The cell, if one grows, and how many a square holding food like the seed's hosts in a slot.</returns>
-    public (ConvectiveCell? Cell, double Hosts) Live(double x, double z, double bornHours, double renewal)
+    public (ConvectiveCell? Cell, double Hosts) Live(double x, double z, double bornHours, double draw)
     {
         var food = convection.At(x, z, bornHours);
         if (food.StormsPerHour <= 0) return (null, 0);
         var cell = Cell(food, x, z, bornHours);
         var hosts = food.StormsPerHour * config.SlotHours * SeedArea / cell.FuelArea;
-        return (renewal < hosts && cell.EndHours - bornHours <= config.LongestLifeHours ? cell : null, hosts);
+        return (draw < hosts && cell.EndHours - bornHours <= config.LongestLifeHours ? cell : null, hosts);
     }
 
     private double SeedArea => config.SeedKm * config.SeedKm * SquareMetresPerSquareKm;
@@ -74,12 +73,12 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var end = cut + falls;
 
         var rained = config.PrecipitationEfficiency * food.CondensedHumidity * cloudPascals / (WaterDensity * Moisture.Gravity) * MillimetresPerMetre;
-        var flashes = sounding.TopCelsius < 0
+        var strikes = sounding.TopCelsius < 0
             ? config.Lightning.PerMinute(sounding.ElMetres / MetresPerKm, food.SeaShare)
               * config.Lightning.GroundShare((sounding.ElMetres - sounding.FreezingMetres) / MetresPerKm)
             : 0;
 
         return new ConvectiveCell(x, z, hours, globe.Blocks(food.SteerX * SecondsPerHour), globe.Blocks(food.SteerZ * SecondsPerHour), radius, fuel,
-            rain, cut, end, rained / (cut - rain + (end - cut) / 2), gust, cold, flashes, sounding.ElMetres);
+            rain, cut, end, rained / (cut - rain + (end - cut) / 2), gust, cold, strikes, sounding.ElMetres);
     }
 }

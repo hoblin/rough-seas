@@ -4,7 +4,7 @@ namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
 /// The column a parcel rises through. It cools at the standard lapse rate up to the tropopause and holds its temperature
-/// above. What storms, rising and sinking have warmed it by comes in over the lowest kilometre and grows evenly to the
+/// above. What storms, rising and sinking have warmed it by comes in above the lowest kilometre and grows evenly to the
 /// tropopause, as the warmth of a moist adiabat does, which is where storms in the tropics bring it by themselves.
 /// </summary>
 public class Column(SoundingConfig config)
@@ -17,8 +17,22 @@ public class Column(SoundingConfig config)
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
 
-    /// <summary>How much a metre of sinking warms the column: the dry adiabat's lapse less its own.</summary>
-    public double SinkingWarmsKelvinPerMetre => Moisture.DryLapse - Lapse;
+    /// <summary>How much a metre of sinking warms the column's foot, and rising cools it: the lapse of the air that moves, dry or in cloud, less the column's own.</summary>
+    public double SinkingWarmsKelvinPerMetre(double celsius, double surfacePascals, double cloudShare) =>
+        cloudShare * Moisture.MoistLapse(celsius, surfacePascals) + (1 - cloudShare) * Moisture.DryLapse - Lapse;
+
+    /// <summary>How much colder its foot may stand than the air under it: any colder, and the kilometre thermals mix would lie under air colder than their own adiabat reaches, and warm it.</summary>
+    public double MixedKelvin => (Moisture.DryLapse - Lapse) * config.WarmsFromMetres;
+
+    /// <summary>How much the heat of water rained out of the lowest air, kg a kg of it, warms the whole column over it.</summary>
+    public double WarmthOf(double humidity, double surfacePascals, double columnCelsius, double layerMetres, double tropics) =>
+        KelvinOf(Moisture.LatentHeat * humidity * (surfacePascals - Pascals(surfacePascals, columnCelsius, layerMetres)) / Moisture.Gravity, surfacePascals, columnCelsius, tropics);
+
+    /// <summary>How much an amount of heat, J a square metre, warms all of it up to the tropopause.</summary>
+    public double KelvinOf(double joules, double surfacePascals, double columnCelsius, double tropics) =>
+        joules * Moisture.Gravity / (Moisture.SpecificHeat * (surfacePascals - Pascals(surfacePascals, columnCelsius, Tropopause(tropics))));
+
+    private double Tropopause(double tropics) => config.TropopauseMetres + tropics * (config.TropicalTropopauseMetres - config.TropopauseMetres);
 
     public double Pascals(double surfacePascals, double columnCelsius, double metres)
     {
@@ -101,7 +115,7 @@ public class Column(SoundingConfig config)
     private double[] Profile(double columnCelsius, double aloftKelvin, double tropics)
     {
         var step = config.StepMetres;
-        var tropopause = config.TropopauseMetres + tropics * (config.TropicalTropopauseMetres - config.TropopauseMetres);
+        var tropopause = Tropopause(tropics);
         var profile = new double[(int)(config.TopMetres / step) + 1];
         for (var i = 0; i < profile.Length; i++)
         {

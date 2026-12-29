@@ -23,13 +23,40 @@ public class ConvectionTests
         var (air, rain) = MuggyAfternoon.AfterStorms();
 
         Assert.True(rain.Fallen > 0);
-        Assert.Equal(MuggyAfternoon.VapourGramsPerKg, (air.Humidity + rain.Fallen) * Grams, precision: 9);
+        Assert.Equal(MuggyAfternoon.Humidity + MuggyAfternoon.HumidityAbove, air.Humidity + air.HumidityAbove + rain.Fallen, precision: 12);
     }
 
+    /// <summary>A millimetre of rain gives the air over a square metre 2.5 MJ, and that air, up to a midlatitude tropopause, weighs 8 tonnes: 0.31 K.</summary>
     [Fact]
     public void WarmsTheColumnByTheHeatOfTheRain()
     {
-        Assert.True(MuggyAfternoon.AfterStorms().Air.AloftKelvin > 0);
+        const double kelvinPerMm = 0.31, kilometreOfAirKg = 1150;
+        var (air, rain) = MuggyAfternoon.AfterStorms();
+        var warmed = air.AboveCelsius - MuggyAfternoon.AboveCelsius + air.AloftKelvin;
+
+        Assert.Equal(kelvinPerMm, warmed / (rain.Fallen * kilometreOfAirKg), tolerance: 0.02);
+    }
+
+    [Fact]
+    public void TakesFromTheAirTheVeryWaterItsStormsRain()
+    {
+        const double stretchHours = 3;
+        var air = Fixtures.Config().Air;
+        var (food, cell) = (MuggyAfternoon.Food(), MuggyAfternoon.Cell());
+        var layer = food.Sounding.SurfacePascals - Overhead.Pascals(food.Sounding.SurfacePascals, food.ColumnCelsius, air.BoundaryLayerMetres);
+
+        var rainedMm = food.StormsPerHour * stretchHours * cell.Water / cell.FuelArea;
+
+        Assert.Equal(MuggyAfternoon.AfterStorms().Rain.Fallen * layer / Moisture.Gravity, rainedMm, tolerance: 0.01 * rainedMm);
+    }
+
+    [Fact]
+    public void FeedsNoneUnderAColumnThatHasSunkOntoTheAir()
+    {
+        var sunk = new Air(MuggyAfternoon.AboveCelsius, humidity: 0, humidityAbove: 0);
+        sunk.MoveAbove(footKelvin: 6);
+
+        Assert.False((MuggyAfternoon with { AboveCelsius = sunk.AboveCelsius, AloftKelvin = sunk.AloftKelvin }).Food().StormsPerHour > 0);
     }
 
     [Fact]
@@ -49,8 +76,8 @@ public class ConvectionTests
     {
         var night = MuggyAfternoon with { Sunny = false };
 
-        Assert.False(night.Food().Triggered);
-        Assert.True((night with { LiftMps = StrongLiftMps }).Food().Triggered);
+        Assert.Equal(0, night.Food().StormsPerHour);
+        Assert.True((night with { LiftMps = StrongLiftMps }).Food().StormsPerHour > 0);
     }
 
     [Fact]
@@ -62,7 +89,34 @@ public class ConvectionTests
     [Fact]
     public void FeedsNothingOverADesertHoweverHot()
     {
-        Assert.False(DesertAfternoon.Food().Triggered);
+        Assert.Equal(0, DesertAfternoon.Food().StormsPerHour);
+    }
+
+    /// <summary>A warm ocean's rain is 3 to 5 mm a day in the tropics' mean, about what its sky's heat loss condenses.</summary>
+    [Fact]
+    public void GoesOnStormingOverAnEvenWarmSeaByWhatItsSkyLoses()
+    {
+        const double celsius = 28, breezeMps = 6, stretchSeconds = 3 * 3600, stretchesADay = 8, kilometreOfAirKg = 1150;
+        const int daysToSettle = 5, days = 10;
+        var config = Fixtures.Config();
+        var place = new ConvectionPlace(celsius, DayKelvin: 0, VapourGramsPerKg: 20, AboveCelsius: celsius, SeaShare: 1, WaterCelsius: celsius, Tropics: 1);
+        var (air, rain) = (new Air(celsius, place.Humidity, place.HumidityAbove), new Rain(config.Air));
+        var (sea, sky, storms) = (new OpenSea(config.Air, config.Lows.Surface.Ratio), new Sky(config.Air, Overhead, (_, _) => 1), place.Convection());
+        var step = new AirStep(X: 0, Z: 0, Hours: 0, breezeMps, WindZ: 0, stretchSeconds, new Surface(celsius, celsius, Wetness: 1, SeaShare: 1), ConvergeMps: 0, ClimbMps: 0, GlideMps: 0);
+        double RainsOver(int more)
+        {
+            var before = rain.Fallen;
+            for (var stretch = 0; stretch < more * stretchesADay; stretch++)
+            {
+                sea.Meet(air, step);
+                sky.Meet(air, step);
+                storms.Meet(air, step, rain);
+            }
+            return (rain.Fallen - before) * kilometreOfAirKg;
+        }
+        RainsOver(daysToSettle);
+
+        Assert.InRange(RainsOver(days) / days, 3, 5);
     }
 
     [Fact]
@@ -72,15 +126,5 @@ public class ConvectionTests
 
         Assert.True(PolarAirOverWarmSea.Food().Sounding.ElMetres < MuggyAfternoon.Food().Sounding.ElMetres);
         Assert.True(Condensed(PolarAirOverWarmSea) < Condensed(MuggyAfternoon));
-    }
-
-    [Fact]
-    public void CountsAWindFromTheSideOnlyByItsPartAlongAGustAndOneAgainstItNotAtAll()
-    {
-        static WindSample Wind(double eastMps, double southMps) => new(eastMps, southMps, Presence: 0, Storm: null, StormCode: null, Pascals: 0);
-        var southwardGust = Wind(eastMps: 0, southMps: 10);
-
-        Assert.Equal(6, Wind(eastMps: 8, southMps: 6).AlongMps(southwardGust), precision: 9);
-        Assert.Equal(0, Wind(eastMps: 0, southMps: -10).AlongMps(southwardGust));
     }
 }

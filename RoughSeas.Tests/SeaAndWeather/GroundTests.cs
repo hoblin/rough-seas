@@ -17,7 +17,7 @@ public class GroundTests
 
     private static Air AfterAnHourOver(Ground ground, double celsius = SummerCelsius, double wetness = 1, double seaShare = 0)
     {
-        var air = new Air(celsius, humidity: 0);
+        var air = new Air(celsius, humidity: 0, humidityAbove: 0);
         var under = new Surface(LandCelsius: celsius, WaterCelsius: celsius, wetness, seaShare);
         ground.Meet(air, new AirStep(X: 0, Z: 0, Hours: 0, WindX: 0, WindZ: 0, HourSeconds, under, ConvergeMps: 0, ClimbMps: 0, GlideMps: 0));
         return air;

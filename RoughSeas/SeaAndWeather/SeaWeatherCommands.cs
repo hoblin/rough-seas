@@ -62,7 +62,7 @@ public static class SeaWeatherCommands
                 })
             .EndSubCommand()
             .BeginSubCommand("cells")
-                .WithDescription("The showers, thunderstorms and squalls alive within a range of a position, nearest first, with each cell's stage, rain, gust front and lightning")
+                .WithDescription("The showers, thunderstorms and squalls alive within a range of a position, nearest first, with each one's downpours, light rain, gust fronts and lightning")
                 .WithArgs(sapi.ChatCommands.Parsers.OptionalDouble("range", DefaultCellRange),
                     sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
@@ -72,7 +72,7 @@ public static class SeaWeatherCommands
                 })
             .EndSubCommand()
             .BeginSubCommand("food")
-                .WithDescription("What a position offers a shower or a thunderstorm now: the surface air lifted through the column above it, the lift that may set it off, and how fast the weather rebuilds what a storm takes")
+                .WithDescription("What a position offers a shower or a thunderstorm now: the surface air lifted through the column above it, the lift that may set it off, and how many storms an hour the air feeds")
                 .WithArgs(sapi.ChatCommands.Parsers.OptionalWorldPosition("position"))
                 .HandleWith(args =>
                 {
@@ -257,7 +257,6 @@ public static class SeaWeatherCommands
     private static string Cells(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
     {
         var now = sea.Clock.Hours;
-        var config = sea.Config.Convection;
         var found = sea.Model.Weather.Cells.Alive(pos.X, pos.Z, now, range).Select(storm =>
         {
             var falling = storm.Downpours.Where(cell => cell.IsAlive(now)).ToArray();
@@ -265,10 +264,10 @@ public static class SeaWeatherCommands
             var (x, z) = light?.At(now) ?? falling[0].At(now);
             var downpours = falling.Length == 0 ? "no downpours left" : $"{falling.Length} downpours of {falling.Min(cell => cell.PeakMmPerHour):0} to {falling.Max(cell => cell.PeakMmPerHour):0} mm/h, "
                 + $"{falling.Min(cell => 2 * cell.RadiusMetres) / 1000:0.0} to {falling.Max(cell => 2 * cell.RadiusMetres) / 1000:0.0} km across, tops to {falling.Max(cell => cell.TopMetres) / 1000:0.0} km, "
-                + $"gust fronts to {falling.Max(cell => cell.GustFrontMps(now)):0.0} m/s, {falling.Sum(cell => cell.FlashesPerMinute):0.00} strikes a minute";
+                + $"gust fronts to {falling.Max(cell => cell.GustFrontMps(now)):0.0} m/s, {falling.Sum(cell => cell.StrikesPerMinute):0.00} strikes a minute";
             var lightly = light == null ? "no light rain round it" : $"light rain of {light.MmPerHour:0.0} mm/h, {2 * light.RadiusMetres(now) / 1000:0} km across";
-            return $"{ConvectiveWords.Of(storm.Kind(config))}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
-                + $"grown of {storm.Seeds.Length} storms; {downpours}; {lightly}; born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";
+            return $"{ConvectiveWords.Of(storm.Kind)}: {Distance((x, z), pos):0} blocks away bearing {Compass.FromDegrees(pos.X - x, pos.Z - z):0}°, centre {Coordinates(api, x, z)}, "
+                + $"grown of {storm.Cells} cells; {downpours}; {lightly}; born {now - storm.BornHours:0.0} h ago, {storm.DiesHours - now:0.0} h left";
         }).ToArray();
         return found.Length == 0 ? $"No showers or thunderstorms within {range:0} blocks" : string.Join("\n", found);
     }

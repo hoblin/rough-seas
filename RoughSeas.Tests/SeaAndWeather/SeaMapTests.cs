@@ -89,6 +89,18 @@ public class SeaMapTests
 
         Assert.Equal(Drizzle.WindX + storm.Outflow(metresOff, southMetres: 0, hours).X, behind.WindX, precision: 6);
         Assert.Equal(-storm.Cooling(metresOff, hours), behind.AirWarmth, precision: 6);
+        Assert.Equal(storm.Cooling(metresOff, hours), behind.ChillKelvin, precision: 6);
+    }
+
+    [Fact]
+    public void StrikesUnderAThunderstormItsSnapshotCarriesAsTheStormItselfDoes()
+    {
+        var storm = StormCells.Cell(X, Z, strikesPerMinute: 1);
+        hours = WhileRaining;
+        map.Receive(Snapshot(storm));
+
+        Assert.True(map.Sample(X, Z).Strikes > 0);
+        Assert.Equal(storm.StrikesAt(metres: 0, hours), map.Sample(X, Z).Strikes, precision: 6);
     }
 
     [Fact]

@@ -2,20 +2,19 @@ using RoughSeas.SeaAndWeather;
 
 namespace RoughSeas.Tests.SeaAndWeather;
 
-public class StormTests
+public class ConvectiveStormTests
 {
-    /// <summary>Two storms whose gust fronts meet though their rains don't, whose rains overlap, and that never meet.</summary>
     private const double GustsMeetBlocks = 100, RainsTouchBlocks = 30, FarApartBlocks = 2000;
     private const double SquallMps = 10, BreezeMps = 5;
     private const double DrizzleMmPerHour = 10;
     private const double GaugeError = 0.03;
     private const double WhileRaining = (StormCells.RainsFrom + StormCells.CutAt) / 2;
 
-    private static Storm Alone(double x = 0, double peakMmPerHour = StormCells.DownpourMmPerHour) =>
-        StormCells.Storm(StormCells.Cell(x, peakMmPerHour: peakMmPerHour, gustMps: SquallMps), seed: (int)x);
+    private static ConvectiveStorm Alone(double x = 0, double peakMmPerHour = StormCells.DownpourMmPerHour) =>
+        StormCells.Storm(StormCells.Cell(x, peakMmPerHour: peakMmPerHour, gustMps: SquallMps));
 
     /// <summary>All the water some storms bring down, mm times square blocks, gauged on a grid over all the ground they rain on.</summary>
-    private static double Gauged(params Storm[] storms)
+    private static double Gauged(params ConvectiveStorm[] storms)
     {
         const double reachBlocks = 700, gridBlocks = 10, stepHours = 0.05;
         var near = StormsNear.Of(storms);
@@ -44,7 +43,7 @@ public class StormTests
         var wide = Alone().Absorb(Alone(x: GustsMeetBlocks));
         var middle = (wide.Light!.StartHours + wide.Light.EndHours) / 2;
         var edge = wide.Light.At(middle).X - wide.Light.RadiusMetres(middle) / Fixtures.BlockMetres;
-        static Storm Calm(double x) => StormCells.Storm(StormCells.Cell(x), seed: (int)x);
+        static ConvectiveStorm Calm(double x) => StormCells.Storm(StormCells.Cell(x));
 
         Assert.True(wide.Meets(Calm(edge)));
         Assert.False(wide.Meets(Calm(-FarApartBlocks)));
@@ -54,11 +53,11 @@ public class StormTests
     public void TakesInAWholeRowOfStormsAndLeavesTheOneOutOfReach()
     {
         var farOff = Alone(x: FarApartBlocks);
-        List<Storm> around = [Alone(x: GustsMeetBlocks), Alone(x: 2 * GustsMeetBlocks), Alone(x: 3 * GustsMeetBlocks), farOff];
+        List<ConvectiveStorm> around = [Alone(x: GustsMeetBlocks), Alone(x: 2 * GustsMeetBlocks), Alone(x: 3 * GustsMeetBlocks), farOff];
 
         var grown = Alone().Gather(around);
 
-        Assert.Equal(4, grown.Seeds.Length);
+        Assert.Equal(4, grown.Cells);
         Assert.Equal([farOff], around);
     }
 
@@ -74,7 +73,7 @@ public class StormTests
     public void LosesNoWaterWhenDownpoursOfDifferentHoursBecomeOne()
     {
         var early = Alone(x: 0);
-        var late = StormCells.Storm(StormCells.Cell(x: RainsTouchBlocks, gustMps: SquallMps) with { CutHours = StormCells.CutAt + 0.5, EndHours = StormCells.EndsAt + 0.5 }, seed: 1);
+        var late = StormCells.Storm(StormCells.Cell(x: RainsTouchBlocks, gustMps: SquallMps) with { CutHours = StormCells.CutAt + 0.5, EndHours = StormCells.EndsAt + 0.5 });
 
         AssertSameWater(Gauged(early, late), Gauged(early.Absorb(late)));
     }
@@ -83,9 +82,8 @@ public class StormTests
     public void RainsLightlyBetweenItsDownpours()
     {
         const double between = GustsMeetBlocks / 2;
-        const double whileRaining = (StormCells.RainsFrom + StormCells.CutAt) / 2;
         var apart = new[] { Alone(), Alone(x: GustsMeetBlocks) };
-        double Rain(double x, params Storm[] storms) => StormsNear.Of(storms).At(x, z: 0, whileRaining, Fixtures.BlockMetres).RainMmPerHour;
+        double Rain(double x, params ConvectiveStorm[] storms) => StormsNear.Of(storms).At(x, z: 0, WhileRaining, Fixtures.BlockMetres).RainMmPerHour;
 
         Assert.True(Rain(between, apart[0].Absorb(apart[1])) > Rain(between, apart));
         Assert.True(Rain(between, apart[0].Absorb(apart[1])) < Rain(0, apart[0].Absorb(apart[1])));
@@ -104,19 +102,28 @@ public class StormTests
     }
 
     [Fact]
-    public void GrowsNoWiderThanAStormGrows()
+    public void RainsHarderRatherThanWiderThanSuchRainIsOnceItHasWaterForMore()
     {
-        var blocksAcross = Fixtures.Config().Convection.Merging.WidestKm * 1000 / Fixtures.BlockMetres;
-        var grown = Alone();
-        for (var x = GustsMeetBlocks; x <= blocksAcross; x += GustsMeetBlocks) grown = grown.Absorb(Alone(x));
+        var law = Fixtures.Config().Convection.Merging;
+        const double metresPerKm = 1000, flooding = 50 * StormCells.DownpourMmPerHour;
+        var light = Alone(peakMmPerHour: flooding).Absorb(Alone(x: GustsMeetBlocks, peakMmPerHour: flooding)).Light!;
 
-        Assert.False(grown.Meets(Alone(x: blocksAcross + GustsMeetBlocks)));
+        Assert.Equal(law.WidestKm, 2 * light.WidestRadiusMetres / metresPerKm, precision: 9);
+        Assert.True(light.MmPerHour > law.LightMmPerHour);
+    }
+
+    [Fact]
+    public void BlowsHarderThanEitherOnceTwoDownburstsFeedOneGustFront()
+    {
+        var one = Alone().Absorb(Alone(x: RainsTouchBlocks)).Downpours.Single();
+
+        Assert.True(one.StrongestGustMps > SquallMps);
     }
 
     [Fact]
     public void IsAThunderstormIfItStrikesASquallIfItBlowsLikeOneAndElseAShower()
     {
-        static ConvectiveKind Kind(ConvectiveCell cell) => StormCells.Storm(cell).Kind(Fixtures.Config().Convection);
+        static ConvectiveKind Kind(ConvectiveCell cell) => StormCells.Storm(cell).Kind;
 
         Assert.Equal(ConvectiveKind.Thunderstorm, Kind(StormCells.Cell(gustMps: SquallMps, strikesPerMinute: 1)));
         Assert.Equal(ConvectiveKind.Squall, Kind(StormCells.Cell(gustMps: SquallMps)));

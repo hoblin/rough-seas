@@ -26,6 +26,10 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
     /// <summary>What the wind has brought: its temperature less the place's usual one, the day's warmth apart, which the game adds itself.</summary>
     public double WarmthCelsius => Celsius - UsualCelsius;
 
+    /// <summary>How much of the kilometre stands above its own cloud base, lifted as far as it has been: its top reaches it first.</summary>
+    public double CloudShare(AirConfig config) =>
+        Math.Clamp(1 - (Moisture.CloudBaseMetres(WarmCelsius, Humidity, config.SurfacePascals) - LiftedMetres) / config.BoundaryLayerMetres, 0, 1);
+
     public static AirState Of(Air air) => new(air.Celsius, air.DayKelvin, air.Humidity, air.AboveCelsius, air.AloftKelvin, air.LiftedMetres, 0, 0);
 
     public static AirState operator *(double weight, AirState air) => new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity,
@@ -93,7 +97,8 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var start = far.At(x, z, hours);
         var celsius = far.UsualCelsius(x, z, hours);
         var held = (start.SeaShare + (1 - start.SeaShare) * start.Wetness) * Moisture.Saturation(start.Celsius, config.SurfacePascals);
-        var air = new Air(celsius, Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals)));
+        var humidity = Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals));
+        var air = new Air(celsius, humidity, humidity * config.VapourAbove);
         var rain = new Rain(config);
         for (var i = steps.Count - 1; i >= 0; i--)
         {

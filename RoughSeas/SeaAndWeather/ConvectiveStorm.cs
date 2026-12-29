@@ -21,8 +21,13 @@ public sealed record LightRain(double X, double Z, double VelocityX, double Velo
     /// <summary>The share of its widest ground it covers over its life.</summary>
     private const double MeanShare = 0.5;
 
-    /// <summary>The widest it grows to bring down an amount of water, mm m², at its rate over its hours.</summary>
-    public static double WidestRadius(double water, double mmPerHour, double hours) => Math.Sqrt(water / (MeanShare * mmPerHour * hours * Math.PI));
+    /// <summary>How wide it grows, and how hard it falls, to bring down an amount of water, mm m², over its hours: at a rate, unless that needs more ground than the widest.</summary>
+    public static (double RadiusMetres, double MmPerHour) Of(double water, double mmPerHour, double hours, double widestMetres)
+    {
+        double Ground(double metres) => MeanShare * Math.PI * metres * metres;
+        var metres = Math.Min(widestMetres, Math.Sqrt(water / (mmPerHour * hours) / Ground(1)));
+        return (metres, water / (hours * Ground(metres)));
+    }
 
     public (double X, double Z) At(double hours) => (X + VelocityX * (hours - StartHours), Z + VelocityZ * (hours - StartHours));
 
@@ -37,24 +42,26 @@ public sealed record LightRain(double X, double Z, double VelocityX, double Velo
 /// that touch become one, a harder one stays whole within it, and part of the water falls as light rain round them
 /// (Schumacher and Houze 2003).
 /// </summary>
-public sealed class Storm
+public sealed class ConvectiveStorm
 {
-    private readonly MergingLaw law;
+    private const double MetresPerKm = 1000;
+
+    private readonly ConvectionConfig config;
     private readonly double blockMetres;
     private readonly ConvectiveCell[] cells;
 
-    private Storm(MergingLaw law, double blockMetres, StormSeed[] seeds, ConvectiveCell[] cells, ConvectiveCell[] downpours, LightRain? light)
+    private ConvectiveStorm(ConvectionConfig config, double blockMetres, ConvectiveCell[] cells, ConvectiveCell[] downpours, LightRain? light)
     {
-        (this.law, this.blockMetres, this.cells) = (law, blockMetres, cells);
-        (Seeds, Downpours, Light) = (seeds, downpours, light);
+        (this.config, this.blockMetres, this.cells) = (config, blockMetres, cells);
+        (Downpours, Light) = (downpours, light);
         BornHours = cells.Min(cell => cell.StartHours);
         DiesHours = cells.Max(cell => cell.EndHours);
     }
 
-    public static Storm From(StormSeed seed, ConvectiveCell cell, MergingLaw law, double blockMetres) => new(law, blockMetres, [seed], [cell], [cell], null);
+    public static ConvectiveStorm Of(ConvectiveCell cell, ConvectionConfig config, double blockMetres) => new(config, blockMetres, [cell], [cell], null);
 
-    /// <summary>The seeds it has grown from, the first its own.</summary>
-    public StormSeed[] Seeds { get; }
+    /// <summary>How many cells it has grown of.</summary>
+    public int Cells => cells.Length;
 
     public ConvectiveCell[] Downpours { get; }
 
@@ -65,13 +72,13 @@ public sealed class Storm
     public double DiesHours { get; }
 
     /// <summary>What a player knows it as, from what it grew into: a thunderstorm if it is expected to strike, a squall if its gust front raises the wind as a squall does (WMO), else a shower.</summary>
-    public ConvectiveKind Kind(ConvectionConfig config) =>
+    public ConvectiveKind Kind =>
         Downpours.Sum(cell => cell.Strikes) >= 1 ? ConvectiveKind.Thunderstorm
         : Downpours.Max(cell => cell.StrongestGustMps) >= config.SquallRiseMps ? ConvectiveKind.Squall : ConvectiveKind.Shower;
 
     /// <summary>Takes in every storm it runs into among those round it, one after another as it grows, and takes them out from among them.</summary>
     /// <returns>The storm it has grown into.</returns>
-    public Storm Gather(ICollection<Storm> around)
+    public ConvectiveStorm Gather(ICollection<ConvectiveStorm> around)
     {
         var grown = this;
         while (around.FirstOrDefault(grown.Meets) is { } met)
@@ -82,28 +89,26 @@ public sealed class Storm
         return grown;
     }
 
-    /// <summary>Whether its gust fronts run into the other's or the light rain of either touches the other's rain, and the two together are no wider than a storm grows.</summary>
-    public bool Meets(Storm other) =>
+    /// <summary>Whether its gust fronts run into the other's or the light rain of either touches the other's rain.</summary>
+    public bool Meets(ConvectiveStorm other) =>
         BornHours < other.DiesHours && other.BornHours < DiesHours
-        && (cells.Any(mine => other.cells.Any(theirs => Collide(mine, theirs))) || Covers(other) || other.Covers(this))
-        && Spans(other) <= law.WidestKm;
+        && (cells.Any(mine => other.cells.Any(theirs => Collide(mine, theirs))) || Covers(other) || other.Covers(this));
 
     /// <summary>Takes in another storm: all its downpours, and all its water.</summary>
-    public Storm Absorb(Storm other)
+    public ConvectiveStorm Absorb(ConvectiveStorm other)
     {
         ConvectiveCell[] all = [.. cells, .. other.cells];
         var downpours = new List<ConvectiveCell>();
         foreach (var cell in all.OrderByDescending(cell => cell.Water))
         {
-            var alike = downpours.FindIndex(held => Touch(held, cell) && held.PeakMmPerHour <= law.AlikeWithin * cell.PeakMmPerHour && cell.PeakMmPerHour <= law.AlikeWithin * held.PeakMmPerHour);
+            var alike = downpours.FindIndex(held => Touch(held, cell) && held.PeakMmPerHour <= config.Merging.AlikeWithin * cell.PeakMmPerHour && cell.PeakMmPerHour <= config.Merging.AlikeWithin * held.PeakMmPerHour);
             if (alike < 0) downpours.Add(cell);
             else downpours[alike] = downpours[alike].With(cell);
         }
-        var light = LightOf(all);
-        return new Storm(law, blockMetres, [.. Seeds, .. other.Seeds], all, [.. downpours.Select(cell => cell with { PeakMmPerHour = cell.PeakMmPerHour * (1 - law.LightShareOfWater) })], light);
+        return new ConvectiveStorm(config, blockMetres, all, [.. downpours.Select(cell => cell with { PeakMmPerHour = cell.PeakMmPerHour * (1 - config.Merging.LightShareOfWater) })], LightOf(all));
     }
 
-    /// <summary>Its light rain: a measured share of its water, at the rate such rain falls, while any of its downpours rains, over as much ground as that water covers.</summary>
+    /// <summary>Its light rain: a measured share of its water, at the rate such rain falls, while any of its downpours rains, over as much ground as that water covers; harder where that is wider than such rain is.</summary>
     private LightRain LightOf(ConvectiveCell[] all)
     {
         var (starts, ends) = (all.Min(cell => cell.RainHours), all.Max(cell => cell.EndHours));
@@ -112,24 +117,14 @@ public sealed class Storm
             (all.Sum(cell => of(cell).X * cell.Water) / water, all.Sum(cell => of(cell).Z * cell.Water) / water);
         var middle = Mean(cell => cell.At(starts));
         var velocity = Mean(cell => (cell.VelocityX, cell.VelocityZ));
-        var widest = LightRain.WidestRadius(law.LightShareOfWater * water, law.LightMmPerHour, ends - starts);
-        return new LightRain(middle.X, middle.Z, velocity.X, velocity.Z, widest, starts, ends, law.LightMmPerHour);
-    }
-
-    private double Spans(Storm other)
-    {
-        const double metresPerKm = 1000;
-        return cells.Max(mine => other.cells.Max(theirs =>
-        {
-            var hours = Math.Max(mine.StartHours, theirs.StartHours);
-            return Metres(mine.At(hours), theirs.At(hours));
-        })) / metresPerKm;
+        var falls = LightRain.Of(config.Merging.LightShareOfWater * water, config.Merging.LightMmPerHour, ends - starts, config.Merging.WidestKm * MetresPerKm / 2);
+        return new LightRain(middle.X, middle.Z, velocity.X, velocity.Z, falls.RadiusMetres, starts, ends, falls.MmPerHour);
     }
 
     private bool Collide(ConvectiveCell a, ConvectiveCell b) => Together(a, b) is { } hours && Metres(a.At(hours), b.At(hours)) < a.SpreadMetres(hours) + b.SpreadMetres(hours);
 
     /// <summary>Whether its light rain, at its widest or as one of the other's downpours falls, touches the other's rain.</summary>
-    private bool Covers(Storm other)
+    private bool Covers(ConvectiveStorm other)
     {
         if (Light is not { } light) return false;
         bool Reaches((double X, double Z) at, double radiusMetres, double hours) => light.Falls(hours) && Metres(light.At(hours), at) < light.RadiusMetres(hours) + radiusMetres;
@@ -156,9 +151,11 @@ public sealed class Storm
 /// </summary>
 public sealed record StormsNear(ConvectiveCell[] Downpours, LightRain[] Light)
 {
+    private readonly double[] reachesMetres = [.. Downpours.Select(cell => cell.ReachMetres)];
+
     public static readonly StormsNear None = new([], []);
 
-    public static StormsNear Of(IEnumerable<Storm> storms)
+    public static StormsNear Of(IEnumerable<ConvectiveStorm> storms)
     {
         var all = storms.ToArray();
         return new([.. all.SelectMany(storm => storm.Downpours)], [.. all.Select(storm => storm.Light).OfType<LightRain>()]);
@@ -166,16 +163,17 @@ public sealed record StormsNear(ConvectiveCell[] Downpours, LightRain[] Light)
 
     public ConvectionHere At(double x, double z, double hours, double blockMetres)
     {
-        double rain = 0, gustX = 0, gustZ = 0, flashes = 0, cooling = 0;
-        foreach (var cell in Downpours)
+        double rain = 0, gustX = 0, gustZ = 0, strikes = 0, cooling = 0;
+        for (var i = 0; i < Downpours.Length; i++)
         {
+            var cell = Downpours[i];
             if (!cell.IsAlive(hours)) continue;
             var (cellX, cellZ) = cell.At(hours);
             var (east, south) = ((x - cellX) * blockMetres, (z - cellZ) * blockMetres);
-            if (east * east + south * south > cell.ReachMetres * cell.ReachMetres) continue;
+            if (east * east + south * south > reachesMetres[i] * reachesMetres[i]) continue;
             var metres = Math.Sqrt(east * east + south * south);
             rain += cell.RainMmPerHour(metres, hours);
-            flashes += cell.Flashes(metres, hours);
+            strikes += cell.StrikesAt(metres, hours);
             cooling = Math.Max(cooling, cell.Cooling(metres, hours));
             var (outX, outZ) = cell.Outflow(east, south, hours);
             (gustX, gustZ) = (gustX + outX, gustZ + outZ);
@@ -185,8 +183,9 @@ public sealed record StormsNear(ConvectiveCell[] Downpours, LightRain[] Light)
             if (!light.Falls(hours)) continue;
             var (middleX, middleZ) = light.At(hours);
             var (east, south) = ((x - middleX) * blockMetres, (z - middleZ) * blockMetres);
-            if (east * east + south * south <= light.RadiusMetres(hours) * light.RadiusMetres(hours)) rain += light.MmPerHour;
+            var radius = light.RadiusMetres(hours);
+            if (east * east + south * south <= radius * radius) rain += light.MmPerHour;
         }
-        return new ConvectionHere(rain, gustX, gustZ, flashes, cooling);
+        return new ConvectionHere(rain, gustX, gustZ, strikes, cooling);
     }
 }

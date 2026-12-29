@@ -4,7 +4,7 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class AirTests
 {
-    private static Air Muggy() => new(celsius: 20, humidity: 0.012);
+    private static Air Muggy() => new(celsius: 20, humidity: 0.012, humidityAbove: 0.018);
 
     [Fact]
     public void GivesUpNoMoreWaterThanItHolds()
@@ -14,6 +14,24 @@ public class AirTests
         Assert.Equal(0.005, air.Take(0.005), 9);
         Assert.Equal(0.007, air.Take(0.020), 9);
         Assert.Equal(0, air.Humidity, 9);
+    }
+
+    [Fact]
+    public void KeepsTheWaterItMixesUpInTheColumnOverIt()
+    {
+        var air = Muggy();
+        air.MixUp(0.004);
+
+        Assert.Equal((0.008, 0.022), (Math.Round(air.Humidity, 9), Math.Round(air.HumidityAbove, 9)));
+    }
+
+    [Fact]
+    public void GivesStormsWaterFromAllItsColumnByWhatEachPartHolds()
+    {
+        var air = Muggy();
+
+        Assert.Equal(0.010, air.TakeFromAll(0.010), 9);
+        Assert.Equal((0.008, 0.012), (Math.Round(air.Humidity, 9), Math.Round(air.HumidityAbove, 9)));
     }
 
     [Fact]
@@ -31,20 +49,31 @@ public class AirTests
     {
         var air = Muggy();
         air.Stir(groundKelvin: 1, share: 1);
-        air.Radiate(3);
+        air.Radiate(3, restsKelvin: 0);
 
         Assert.Equal(20, air.WarmCelsius, 9);
     }
 
     [Fact]
-    public void WarmsAColdColumnUpToItselfBeforeItWarmsTheColumnAloft()
+    public void WarmsTheColdFootOfTheColumnBeforeTheColumnAloft()
     {
-        var air = new Air(celsius: -5, humidity: 0.002);
-        air.MixWith(celsius: 3, humidity: 0.004, share: 1);
-        air.WarmAbove(10);
+        var air = Muggy();
+        air.WarmAbove(10, footShortKelvin: 8);
 
-        Assert.Equal(3, air.AboveCelsius, 9);
+        Assert.Equal(28, air.AboveCelsius, 9);
         Assert.Equal(2, air.AloftKelvin, 9);
+    }
+
+    [Fact]
+    public void PutsALidOverItselfWhereTheColumnSinksAndRadiatesItAway()
+    {
+        var air = Muggy();
+        air.MoveAbove(footKelvin: 4);
+        var lid = air.AboveCelsius - air.Celsius;
+        air.Radiate(kelvin: 2, restsKelvin: 0);
+
+        Assert.Equal(4, lid, 9);
+        Assert.Equal((20, 0), (Math.Round(air.AboveCelsius, 9), Math.Round(air.AloftKelvin, 9)));
     }
 
     [Fact]

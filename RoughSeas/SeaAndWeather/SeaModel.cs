@@ -36,8 +36,6 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
         return new SeaState(wind.X, wind.Z, beaufort.ForceAt(wind.Speed).Force, height, period, wind.Presence, wind.StormCode);
     }
 
-    public SeaSample Sample(double x, double z) => Sample(x, z, Now);
-
     /// <summary>The large weather at a place for the sea map's grid: its wind, rain and warmth without the showers and thunderstorms, which the map carries as cells; the waves, raised by both.</summary>
     public SeaSample Sample(double x, double z, double hours)
     {

@@ -66,7 +66,7 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
     private void StrikeUnderThunderstorms(Vec3d pos, double hours, string near)
     {
         var rand = sapi.World.Rand;
-        var spots = new (double X, double Z, double Flashes, double Chill)[ThunderstormSamples];
+        var spots = new (double X, double Z, double Strikes, double Chill)[ThunderstormSamples];
         var total = 0.0;
         for (var i = 0; i < spots.Length; i++)
         {
@@ -74,8 +74,8 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
             var distance = Math.Sqrt(rand.NextDouble()) * Config.RangeBlocks;
             var (x, z) = (pos.X + Math.Cos(angle) * distance, pos.Z + Math.Sin(angle) * distance);
             var sample = sea.Source.Sample(x, z);
-            spots[i] = (x, z, sample.Flashes, sample.ChillKelvin);
-            total += sample.Flashes;
+            spots[i] = (x, z, sample.Strikes, sample.ChillKelvin);
+            total += sample.Strikes;
         }
         if (total <= 0) return;
         var rangeKm = Config.RangeBlocks * sea.BlockMetres / 1000;
@@ -84,16 +84,16 @@ public class StormLightning(StormsModSystem storms, SeaWeatherSystem sea, ICoreS
             var spot = Drawn(spots, rand.NextDouble() * total);
             var ground = Math.Max(sapi.World.SeaLevel, sapi.World.BlockAccessor.GetRainMapHeightAt((int)spot.X, (int)spot.Z));
             if (!WarmEnough(new BlockPos((int)spot.X, ground, (int)spot.Z, Dimensions.NormalWorld), spot.Chill)) continue;
-            storms.Log("lightning from a thunderstorm, {0:F2} strikes a km² an hour, near {1}, at {2:F0} {3} {4:F0}", spot.Flashes, near, spot.X, ground, spot.Z);
+            storms.Log("lightning from a thunderstorm, {0:F2} strikes a km² an hour, near {1}, at {2:F0} {3} {4:F0}", spot.Strikes, near, spot.X, ground, spot.Z);
             weather.SpawnLightningFlash(new Vec3d(spot.X, ground, spot.Z));
         }
     }
 
-    private static (double X, double Z, double Flashes, double Chill) Drawn((double X, double Z, double Flashes, double Chill)[] spots, double pick)
+    private static (double X, double Z, double Strikes, double Chill) Drawn((double X, double Z, double Strikes, double Chill)[] spots, double pick)
     {
         foreach (var spot in spots)
         {
-            pick -= spot.Flashes;
+            pick -= spot.Strikes;
             if (pick <= 0) return spot;
         }
         return spots[^1];

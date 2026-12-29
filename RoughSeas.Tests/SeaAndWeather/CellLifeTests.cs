@@ -78,7 +78,7 @@ public class CellLifeTests
     {
         var overWarmSea = MuggyAfternoon with { SeaShare = 1, WaterCelsius = 30 };
 
-        Assert.True(MuggyAfternoon.Cell().FlashesPerMinute > overWarmSea.Cell().FlashesPerMinute);
+        Assert.True(MuggyAfternoon.Cell().StrikesPerMinute > overWarmSea.Cell().StrikesPerMinute);
     }
 
     [Fact]
@@ -91,25 +91,11 @@ public class CellLifeTests
     }
 
     [Fact]
-    public void GrowsNothingInDryAirOrUnderAColumnWarmerThanTheAir()
-    {
-        Assert.Null(DesertAfternoon.Grown());
-        Assert.Null((MuggyAfternoon with { AboveCelsius = 30 }).Grown());
-    }
-
-    [Fact]
-    public void HostsMoreStormsUnderAColderColumnAndFewerUnderOneStormsHaveWarmed()
-    {
-        Assert.True((MuggyAfternoon with { AboveCelsius = 18 }).Hosts() > MuggyAfternoon.Hosts());
-        Assert.True((MuggyAfternoon with { AloftKelvin = 3 }).Hosts() < MuggyAfternoon.Hosts());
-    }
-
-    [Fact]
     public void GrowsOnlyTheSeedsWhoseDrawFallsWithinWhatTheSquareHosts()
     {
         var hosts = MuggyAfternoon.Hosts();
 
-        Assert.NotNull(MuggyAfternoon.Grown(renewal: hosts * JustInside));
-        Assert.Null(MuggyAfternoon.Grown(renewal: hosts * JustOutside));
+        Assert.NotNull(MuggyAfternoon.Grown(draw: hosts * JustInside));
+        Assert.Null(MuggyAfternoon.Grown(draw: hosts * JustOutside));
     }
 }

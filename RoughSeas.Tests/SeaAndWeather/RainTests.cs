@@ -8,9 +8,9 @@ public class RainTests
     private const double LiftMps = 0.01;
     private const double HumidGrams = 12, DryGrams = 4;
 
-    private static double MmPerHour(double vapourGramsPerKg, double liftedMetres = 0, double risingMps = LiftMps) =>
+    private static double MmPerHour(double vapourGramsPerKg, double liftedMetres = 0, double risingMps = LiftMps, double dayKelvin = 0) =>
         new Rain(Fixtures.Config().Air).MmPerHour(
-            new AirState(Celsius, DayKelvin: 0, vapourGramsPerKg / ConvectionPlace.Grams, AboveCelsius: Celsius, AloftKelvin: 0, liftedMetres, RainedKgPerKg: 0, UsualCelsius: Celsius),
+            new AirState(Celsius, dayKelvin, vapourGramsPerKg / ConvectionPlace.Grams, AboveCelsius: Celsius, AloftKelvin: 0, liftedMetres, RainedKgPerKg: 0, UsualCelsius: Celsius),
             risingMps);
 
     [Fact]
@@ -31,5 +31,11 @@ public class RainTests
     public void FallsHarderTheFasterTheAirRises()
     {
         Assert.True(MmPerHour(HumidGrams, risingMps: 2 * LiftMps) > MmPerHour(HumidGrams));
+    }
+
+    [Fact]
+    public void FallsLessOnceTheDaysWarmthHasRaisedItsCloudBase()
+    {
+        Assert.True(MmPerHour(HumidGrams, dayKelvin: 5) < MmPerHour(HumidGrams));
     }
 }

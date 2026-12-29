@@ -33,7 +33,7 @@ public class SeaMapSnapshot
     [
         cell => cell.X, cell => cell.Z, cell => cell.StartHours, cell => cell.VelocityX, cell => cell.VelocityZ, cell => cell.RadiusMetres,
         cell => cell.FuelMetres, cell => cell.RainHours, cell => cell.CutHours, cell => cell.EndHours, cell => cell.PeakMmPerHour,
-        cell => cell.GustConstant, cell => cell.ColdKelvin, cell => cell.FlashesPerMinute, cell => cell.TopMetres
+        cell => cell.GustConstant, cell => cell.ColdKelvin, cell => cell.StrikesPerMinute, cell => cell.TopMetres
     ];
 
     private static readonly Func<LightRain, double>[] LightFields =

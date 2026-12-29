@@ -13,7 +13,7 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="PeakMmPerHour">Its rain under its middle while it is mature.</param>
 /// <param name="GustConstant">A in the gust front's speed A R^(-1/3), m^(4/3)/s.</param>
 /// <param name="ColdKelvin">How much colder than the surface air its outflow reaches the ground.</param>
-/// <param name="FlashesPerMinute">The flashes that strike the ground a minute while it is mature.</param>
+/// <param name="StrikesPerMinute">The flashes that strike the ground a minute while it is mature.</param>
 public sealed record ConvectiveCell(
     double X,
     double Z,
@@ -28,7 +28,7 @@ public sealed record ConvectiveCell(
     double PeakMmPerHour,
     double GustConstant,
     double ColdKelvin,
-    double FlashesPerMinute,
+    double StrikesPerMinute,
     double TopMetres)
 {
     private const double SecondsPerHour = 3600;
@@ -55,8 +55,8 @@ public sealed record ConvectiveCell(
     public double RainMmPerHour(double metres, double hours) => PeakMmPerHour * Falling(hours) * Footprint(metres);
 
     /// <summary>Ground strikes a square kilometre an hour.</summary>
-    public double Flashes(double metres, double hours) =>
-        hours >= RainHours && hours < CutHours ? FlashesPerMinute * MinutesPerHour / (Math.PI * RadiusMetres * RadiusMetres / SquareMetresPerSquareKm) * Footprint(metres) : 0;
+    public double StrikesAt(double metres, double hours) =>
+        hours >= RainHours && hours < CutHours ? StrikesPerMinute * MinutesPerHour / (Math.PI * RadiusMetres * RadiusMetres / SquareMetresPerSquareKm) * Footprint(metres) : 0;
 
     /// <summary>How far its gust front has spread from its middle: dR/dt = A R^(-1/3) from its own radius as the rain begins.</summary>
     public double GustFrontMetres(double hours)
@@ -80,7 +80,7 @@ public sealed record ConvectiveCell(
     public double StrongestGustMps => GustConstant > 0 ? GustConstant / Math.Cbrt(RadiusMetres) : 0;
 
     /// <summary>The ground strikes it is expected to bring over its life.</summary>
-    public double Strikes => FlashesPerMinute * (CutHours - RainHours) * MinutesPerHour;
+    public double Strikes => StrikesPerMinute * (CutHours - RainHours) * MinutesPerHour;
 
     public double FuelArea => Math.PI * FuelMetres * FuelMetres;
 
@@ -93,23 +93,30 @@ public sealed record ConvectiveCell(
     /// <summary>How many hours of its hardest rain its rain comes to.</summary>
     private double RainsFully => CutHours - RainHours + (EndHours - CutHours) / 2;
 
-    /// <summary>It and another as one downpour: the ground and the water of both, for as long as either rained, blowing and striking as the two did.</summary>
+    /// <summary>It and another as one downpour: the ground and the water of both, for as long as either rained. It strikes as often as the two did, and its gust front is fed by both downbursts: the cube of its speed goes by the ground they fall on (Stull, eq. 15.14).</summary>
     public ConvectiveCell With(ConvectiveCell other)
     {
         var strikes = Strikes + other.Strikes;
+        var starts = Math.Min(StartHours, other.StartHours);
+        var (x, z) = At(starts);
         var one = this with
         {
+            X = x,
+            Z = z,
+            StartHours = starts,
             RadiusMetres = Math.Sqrt(RadiusMetres * RadiusMetres + other.RadiusMetres * other.RadiusMetres),
             FuelMetres = Math.Sqrt(FuelMetres * FuelMetres + other.FuelMetres * other.FuelMetres),
             RainHours = Math.Min(RainHours, other.RainHours),
             CutHours = Math.Max(CutHours, other.CutHours),
             EndHours = Math.Max(EndHours, other.EndHours),
-            GustConstant = Math.Max(GustConstant, other.GustConstant),
+            GustConstant = Math.Cbrt(Cube(GustConstant) + Cube(other.GustConstant)),
             ColdKelvin = Math.Max(ColdKelvin, other.ColdKelvin),
             TopMetres = Math.Max(TopMetres, other.TopMetres)
         };
-        return one with { PeakMmPerHour = (Water + other.Water) / (one.RainArea * one.RainsFully), FlashesPerMinute = strikes / ((one.CutHours - one.RainHours) * MinutesPerHour) };
+        return one with { PeakMmPerHour = (Water + other.Water) / (one.RainArea * one.RainsFully), StrikesPerMinute = strikes / ((one.CutHours - one.RainHours) * MinutesPerHour) };
     }
+
+    private static double Cube(double value) => value * value * value;
 
     /// <summary>How far its outflow has spread by an hour, its rain at least.</summary>
     public double SpreadMetres(double hours) => GustConstant > 0 ? FrontMetres(hours) : RadiusMetres;
@@ -131,9 +138,6 @@ public sealed record ConvectiveCell(
         return (speed * eastMetres / metres, speed * southMetres / metres);
     }
 }
-
-/// <summary>Which of the world's seeds: the square and the slot it was drawn in, and its turn there.</summary>
-public readonly record struct StormSeed(int X, int Z, long Slot, int Index);
 
 public enum ConvectiveKind
 {

@@ -1,4 +1,4 @@
-Storms are the deep lows of the world's weather. Lows and highs drift across the world for days, each with a place, a size and a path: the same low reaches a ship at sea and the coast it is heading for, hours apart. A low that deepens far enough is a storm. Storms raise the [wind and the waves](Wind-and-Waves), bring rain, and in warm air [lightning](Lightning). Inside the weather they make, smaller storms grow and pass within the hour: [showers, thunderstorms and squalls](#showers-thunderstorms-and-squalls).
+Storms are the deep lows of the world's weather. Lows and highs drift across the world for days, each with a place, a size and a path: the same low reaches a ship at sea and the coast it is heading for, hours apart. A low that deepens far enough is a storm. Storms raise the [wind and the waves](Wind-and-Waves), bring rain, and in warm air [lightning](Lightning). Inside the weather they make, smaller storms grow and pass within hours: [showers, thunderstorms and squalls](#showers-thunderstorms-and-squalls).
 
 ![A sailboat in a gale](images/mechanics/gale.webp)
 
@@ -62,7 +62,7 @@ A small storm grows where warm, moist air near the ground can rise through the a
 - **Rising air** sets them off at any hour, at night too: ahead of a low, where the winds meet and on windward slopes.
 - **Warm sea** raises them round the clock.
 - **Cold air over warm sea** raises showers on the water, with a light gust and little chill.
-- **A high** brings few. Its sinking air holds storms back; a hot, muggy day under it can still raise them.
+- **A high** brings few. Its sinking air warms on its way down and lies on the air below like a lid. A hot, muggy day under a weak high can still raise some.
 
 A small storm moves with the wind a few kilometres up, so it comes from upwind. Its name comes from what it grew into:
 

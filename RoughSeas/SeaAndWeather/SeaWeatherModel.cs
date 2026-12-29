@@ -84,7 +84,7 @@ public class SeaWeatherModel
         {
             var at = coarse.At(x, z, hours);
             return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]);
-        }, sea, ground, new Sky(config.Air, column), Convection);
+        }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection);
         Cells = new ConvectiveCells(config.Convection, seed, Globe, new CellLife(config.Convection, config.Air, Globe, Convection));
     }
 
