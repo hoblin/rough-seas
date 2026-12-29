@@ -15,7 +15,7 @@ public class Sky(AirConfig config, Column column, Func<double, double, double> t
         var lift = step.ConvergeMps + step.ClimbMps;
         var seconds = step.Seconds;
         double Share(double mps) => 1 - Math.Exp(-Math.Max(0, mps) * seconds / config.BoundaryLayerMetres);
-        double Overhead() => config.VapourOverhead * air.HumidityAbove / config.VapourAbove;
+        double Overhead() => config.VapourJustAboveOverMean * air.HumidityAbove / config.VapourOfColumnOverKilometre;
         air.MixUp((air.Humidity - Overhead()) * Share(config.EntrainmentMps));
         air.SpreadUnder(Share(-step.ConvergeMps), Overhead() * Share(-step.ConvergeMps));
         air.Gather(air.Humidity * Share(step.ConvergeMps) * (1 - AirState.Of(air).CloudShare(config)));

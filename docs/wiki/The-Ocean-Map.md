@@ -2,7 +2,7 @@ Rough Seas needs to know where the sea is far beyond what is built: a wave grows
 
 ## The world's own layer
 
-Beyond what is built, Rough Seas reads the world's own ocean layer, `GenMaps.oceanGen`, the one worldgen builds the coast from. It never builds a second one, so the sea we compute lies where the world will build it.
+Beyond what is built, Rough Seas reads the world's own ocean layer, `GenMaps.oceanGen`, the one worldgen builds the coast from. It never builds a second one, so the sea we compute lies where the world will build it. That layer checks each pixel against every point the world forces to be land, its spawn and its story places. A patch of ours on `MapLayerOceans.GenLayer` hands it, for the length of a call, only the points that fall in the region asked for, and the map stays the same to the pixel; a patch of yours there sees that shorter list.
 
 The layer isn't thread-safe, and worldgen and Rough Seas both call it. So from the moment we first read it, we lock it: a prefix on its `GenLayer` takes a lock first and a finalizer releases it last. Your calls to it take the same lock, from any thread, and need nothing else from you. The world's climate layer, `GenMaps.climateGen`, and its landform layer, `GenMaps.landformsGen`, which we read the same way where nothing is built, are locked the same way, under one lock, since the two share one climate noise.
 

@@ -98,7 +98,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var celsius = far.UsualCelsius(x, z, hours);
         var held = (start.SeaShare + (1 - start.SeaShare) * start.Wetness) * Moisture.Saturation(start.Celsius, config.SurfacePascals);
         var humidity = Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals));
-        var air = new Air(celsius, humidity, humidity * config.VapourAbove);
+        var air = new Air(celsius, humidity, humidity * config.VapourOfColumnOverKilometre);
         var rain = new Rain(config, column);
         for (var i = steps.Count - 1; i >= 0; i--)
         {

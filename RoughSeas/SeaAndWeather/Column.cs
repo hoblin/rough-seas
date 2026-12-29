@@ -12,10 +12,10 @@ public class Column(SoundingConfig config)
     private const int LclHalvings = 30;
     private const double Rounding = 1e-6;
 
-    /// <summary>The mean over all its air, by weight, of what falls away evenly from its foot to nothing at its top, over its foot's: most of its air lies low. 0.645 in the standard atmosphere up to 11 km, 0.68 up to 16.</summary>
+    /// <summary>The mean over all its air, by weight, of what is the same through the lowest kilometre and falls away evenly from there to nothing at its top, over its foot's: most of its air lies low. 0.645 in the standard atmosphere up to 11 km, 0.68 up to 16.</summary>
     public const double MeanOfFoot = 0.65;
 
-    /// <summary>What grows evenly from nothing at its foot is so many times its mean at its top.</summary>
+    /// <summary>What grows evenly from nothing at the lowest kilometre's top is so many times its mean at its own.</summary>
     private const double TopOverMean = 1 / (1 - MeanOfFoot);
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
@@ -76,14 +76,6 @@ public class Column(SoundingConfig config)
 
         double Buoyancy(double parcel, double metres) => Moisture.Gravity * (parcel - Environment(metres)) / (Moisture.Kelvin + Environment(metres));
 
-        var (cin, below) = (0.0, Buoyancy(parcelCelsius, 0));
-        for (var z = step; z < lcl; z += step)
-        {
-            var here = Buoyancy(parcelCelsius - Moisture.DryLapse * z, z);
-            cin += Math.Min(0, (below + here) / 2) * step;
-            below = here;
-        }
-
         var (lfc, el, cape) = (double.NaN, double.NaN, 0.0);
         var (metres, parcel) = (lcl, lclCelsius);
         var last = Buoyancy(parcel, metres);
@@ -98,7 +90,6 @@ public class Column(SoundingConfig config)
             if (double.IsNaN(lfc))
             {
                 if (buoyancy > 0) lfc = metres;
-                else cin += Math.Min(0, (last + buoyancy) / 2) * risen;
             }
             else if (buoyancy <= 0)
             {
@@ -113,7 +104,7 @@ public class Column(SoundingConfig config)
         var (wetBulb, dcape) = Sinking(lifted, surfacePascals, columnCelsius);
         var top = double.IsNaN(el) ? lcl : el;
         var freezing = Array.FindIndex(profile, celsius => celsius <= 0);
-        return new Sounding(parcelCelsius, surfacePascals, lcl, lfc, el, double.IsNaN(lfc) ? 0 : cape, -cin,
+        return new Sounding(parcelCelsius, surfacePascals, lcl, lfc, el, double.IsNaN(lfc) ? 0 : cape,
             lclCelsius - Environment(lcl), Pascals(surfacePascals, columnCelsius, lcl), Pascals(surfacePascals, columnCelsius, top),
             Environment(top), Math.Max(0, freezing) * step, wetBulb, -dcape);
     }

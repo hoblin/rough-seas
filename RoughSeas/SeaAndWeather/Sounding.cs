@@ -10,7 +10,6 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="LfcMetres">Where it first turns warmer than the column and rises on its own; NaN if it never does.</param>
 /// <param name="ElMetres">Where it turns colder again: its cloud's top; NaN if it never rises on its own.</param>
 /// <param name="Cape">Its buoyancy summed from the LFC to the EL.</param>
-/// <param name="Cin">The buoyancy against it below the LFC, as a positive number.</param>
 /// <param name="LclExcessKelvin">How much warmer than the column it is at its cloud base.</param>
 /// <param name="WetBulbCelsius">The lowest air's wet-bulb temperature: what rain-cooled air sinking through it reaches the ground at.</param>
 /// <param name="Dcape">The buoyancy of that sinking air summed from the cloud base to the ground, as a positive number.</param>
@@ -21,7 +20,6 @@ public readonly record struct Sounding(
     double LfcMetres,
     double ElMetres,
     double Cape,
-    double Cin,
     double LclExcessKelvin,
     double LclPascals,
     double ElPascals,

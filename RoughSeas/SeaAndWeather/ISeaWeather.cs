@@ -24,7 +24,7 @@ public interface ISeaModel : ISeaWeather
     /// <summary>The state at a block position at a game time, in total game hours.</summary>
     SeaState At(double x, double z, double totalHours);
 
-    /// <summary>Storms whose reach overlaps a circle of <paramref name="range"/> blocks around a position, now.</summary>
+    /// <summary>Gales and hurricanes, not showers or thunderstorms, whose reach overlaps a circle of <paramref name="range"/> blocks around a position, now.</summary>
     IEnumerable<Low> StormsWithin(double x, double z, double range);
 
     /// <summary>Whether the world's ocean map puts open sea at a position, built or not; coarse, a few dozen blocks to a cell.</summary>

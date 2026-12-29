@@ -73,7 +73,7 @@ public class SeaWeatherModel
         var column = new Column(config.Convection.Column);
         var sea = new OpenSea(config.Air, config.Lows.Surface.Ratio);
         daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) => [daySwing(x, z, hours)]);
-        var ground = new Ground(config.Air, (x, z, hours) => daytime.At(x, z, hours)[0], (z, hours) => climateMap.Sun(latitude(z), hours / hoursPerDay), hoursPerDay);
+        var ground = new Ground(config.Air, (x, z, hours) => daytime.At(x, z, hours)[0], (z, hours) => climateMap.Sun(latitude(z), hours / hoursPerDay));
         Convection = new Convection(config.Convection, config.Air, column, (x, z, hours) => Air!.At(x, z, hours), sea, ground,
             seaShare: SeaShareAt,
             waterCelsius: (x, z, hours) => Current(x, z, hours).WaterCelsius,
@@ -85,7 +85,7 @@ public class SeaWeatherModel
             var at = coarse.At(x, z, hours);
             return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]);
         }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column);
-        Storms = new ConvectiveStorms(config.Convection, seed, Globe, new CellLife(config.Convection, config.Air, Globe, Convection));
+        SmallStorms = new ConvectiveStorms(config.Convection, seed, Globe, new CellLife(config.Convection, config.Air, Globe, Convection));
     }
 
     public double RisingHere(double x, double z, double hours) => Rising.MetresPerSecond(x, z, hours) + Upglide.MetresPerSecond(x, z, hours);
@@ -112,7 +112,7 @@ public class SeaWeatherModel
 
     public Convection Convection { get; }
 
-    public ConvectiveStorms Storms { get; }
+    public ConvectiveStorms SmallStorms { get; }
 
     public WorldClimate Climate => climate;
 
@@ -153,13 +153,13 @@ public class SeaWeatherModel
     public double BackgroundRising(double x, double z, double hours) => backgroundRising.Converging(x, z, hours);
 
     /// <summary>The air's temperature less the place's usual one: what the wind has brought, less the chill of a storm's outflow.</summary>
-    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - Storms.At(x, z, hours).CoolingKelvin;
+    public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - SmallStorms.At(x, z, hours).CoolingKelvin;
 
     /// <summary>The rain of the large weather here: what its rising air drops.</summary>
     public double LargeRainMmPerHour(double x, double z, double hours) => new Rain(config.Air, Convection.Column).MmPerHour(Air.At(x, z, hours), RisingHere(x, z, hours));
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
-    public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + Storms.At(x, z, hours).RainMmPerHour;
+    public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + SmallStorms.At(x, z, hours).RainMmPerHour;
 
     public void Forget()
     {
@@ -167,7 +167,7 @@ public class SeaWeatherModel
         Belts.Forget();
         Thermal.Forget();
         Lows.Forget();
-        Storms.Forget();
+        SmallStorms.Forget();
         Pressure.Forget();
         coarse.Forget();
         coarseSurface.Forget();
@@ -224,7 +224,7 @@ public class SeaWeatherModel
     public WindSample Wind(double x, double z, double hours)
     {
         var wind = LargeWind(x, z, hours);
-        var gusts = Storms.At(x, z, hours);
+        var gusts = SmallStorms.At(x, z, hours);
         return wind with { X = wind.X + gusts.GustX, Z = wind.Z + gusts.GustZ };
     }
 

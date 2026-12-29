@@ -16,11 +16,11 @@ public class GroundLaw
 /// in the dark. Air crossing it takes on its climate over a long way.
 /// </summary>
 /// <param name="dayKelvin">How much warmer than its day's mean the ground is at a place and moment.</param>
-public class Ground(AirConfig config, Func<double, double, double, double> dayKelvin, Func<double, double, Sunshine> sun, double hoursPerDay)
+public class Ground(AirConfig config, Func<double, double, double, double> dayKelvin, Func<double, double, Sunshine> sun)
 {
     private const double MetresPerKm = 1000;
 
-    /// <summary>The ground is warmest a few hours after the sun is highest, so the hours back from sunset to then.</summary>
+    /// <summary>How far back to look for the day's warmest ground: from sunset to mid-afternoon.</summary>
     private const int DaysWarmingHours = 6;
 
     /// <summary>The share of the way to the land's own climate the air goes over a stretch.</summary>

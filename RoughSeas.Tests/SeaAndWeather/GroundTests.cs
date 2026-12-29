@@ -6,14 +6,14 @@ namespace RoughSeas.Tests.SeaAndWeather;
 public class GroundTests
 {
     private const double HourSeconds = 3600;
-    private const double Morning = 9, Afternoon = 16, Evening = 18;
+    private const double Morning = 9, Afternoon = 16, Evening = 18, WarmestHour = 16;
     private const double SummerCelsius = 25, FrozenCelsius = -15;
 
     private static readonly Sunshine SummerDay = new(Watts: 800, MeanWatts: 450, DarkShare: 0.4);
     private static readonly Sunshine SummerNight = SummerDay with { Watts = 0 };
     private static readonly Sunshine PolarNight = new(Watts: 0, MeanWatts: 0, DarkShare: 1);
 
-    private static Ground Ground(Sunshine sun, double dayKelvin = 0) => new(Fixtures.Config().Air, (_, _, _) => dayKelvin, (_, _) => sun, Fixtures.HoursPerDay);
+    private static Ground Ground(Sunshine sun, double dayKelvin = 0) => new(Fixtures.Config().Air, (_, _, _) => dayKelvin, (_, _) => sun);
 
     private static Air AfterAnHourOver(Ground ground, double celsius = SummerCelsius, double wetness = 1, double seaShare = 0)
     {
@@ -67,8 +67,10 @@ public class GroundTests
         Assert.Equal(SummerCelsius + warmerKelvin, AfterAnHourOver(Ground(SummerDay, warmerKelvin)).WarmCelsius, precision: 9);
     }
 
-    /// <summary>Ground as much warmer than its mean at each hour as the game's day has it: warmest at 16:00, by 4 K.</summary>
-    private static Ground Through(Sunshine sun) => new(Fixtures.Config().Air, (_, _, hours) => Fixtures.Daytime(rainfall: 10.0 / 13, hours) * 4, (_, _) => sun, Fixtures.HoursPerDay);
+    private const double WarmestKelvin = 8;
+
+    /// <summary>Ground that warms and cools through the game's own day.</summary>
+    private static Ground Through(Sunshine sun) => new(Fixtures.Config().Air, (_, _, hours) => WarmestKelvin * Fixtures.Daytime(rainfall: 0.5, hours) / Fixtures.Daytime(rainfall: 0.5, WarmestHour), (_, _) => sun);
 
     [Fact]
     public void SendsThermalsUpFromWhenItHasGrownAsWarmAsTheAirYesterdayLeftUntilTheSunGivesItNoMore()

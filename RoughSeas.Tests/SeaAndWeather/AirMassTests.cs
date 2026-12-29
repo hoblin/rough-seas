@@ -33,7 +33,7 @@ public class AirMassTests
         var polarNight = new Sunshine(Watts: 0, MeanWatts: 0, DarkShare: 1);
         return new AirMass(air, near: surface, far: surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks,
             wind: (x, z, hours) => new AirStep(x, z, hours, eastwardMps, WindZ: 0, Seconds: 0, Under: default, convergeMps, climbMps, GlideMps: 0),
-            new OpenSea(air, Fixtures.Config().Lows.Surface.Ratio), new Ground(air, (_, _, _) => 0, (_, _) => polarNight, Fixtures.HoursPerDay),
+            new OpenSea(air, Fixtures.Config().Lows.Surface.Ratio), new Ground(air, (_, _, _) => 0, (_, _) => polarNight),
             new Sky(air, ConvectionPlace.Overhead, (_, _) => 0), ConvectionPlace.MuggyAfternoon.Convection(), ConvectionPlace.Overhead);
     }
 

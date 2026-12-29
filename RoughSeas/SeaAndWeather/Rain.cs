@@ -20,7 +20,7 @@ public class Rain(AirConfig config, Column column)
         var lift = AirState.Of(air).CloudShare(config) * Math.Max(0, step.ClimbMps + step.GlideMps);
         Receive(air.Take(air.Humidity * (1 - Math.Exp(-lift * step.Seconds / config.BoundaryLayerMetres))));
         var spills = air.Take(air.Humidity - Moisture.Saturation(air.WarmCelsius, config.SurfacePascals))
-            + air.TakeFromAbove(air.HumidityAbove - config.VapourAbove * Moisture.Saturation(air.Celsius, config.SurfacePascals));
+            + air.TakeFromAbove(air.HumidityAbove - config.VapourOfColumnOverKilometre * Moisture.Saturation(air.Celsius, config.SurfacePascals));
         Receive(spills);
         air.WarmAbove(column.WarmthOf(spills, config.SurfacePascals, air.AboveCelsius, config.BoundaryLayerMetres, tropics: 0), footShortKelvin: 0);
     }

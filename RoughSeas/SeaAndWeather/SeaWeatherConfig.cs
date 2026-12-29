@@ -29,10 +29,10 @@ public class AirConfig
     public double ColumnCoolingWatts;
 
     /// <summary>The vapour just above the lowest kilometre over the mean of it, falling away with height as it does.</summary>
-    public double VapourOverhead => VapourAbove * BoundaryLayerMetres / VapourScaleMetres;
+    public double VapourJustAboveOverMean => VapourOfColumnOverKilometre * BoundaryLayerMetres / VapourScaleMetres;
 
     /// <summary>All the vapour above the lowest kilometre over all in it, falling away so.</summary>
-    public double VapourAbove => 1 / (Math.Exp(BoundaryLayerMetres / VapourScaleMetres) - 1);
+    public double VapourOfColumnOverKilometre => 1 / (Math.Exp(BoundaryLayerMetres / VapourScaleMetres) - 1);
     public double SurfacePascals;
     public double BoundaryLayerMetres;
     public double SeaTransfer;

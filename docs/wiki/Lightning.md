@@ -4,7 +4,7 @@ Warm [gales and hurricanes](Storms) and [thunderstorms](Storms#showers-thunderst
 
 Wherever a gale's or a hurricane's wind blows at least half a gale's strength, about 9 m/s, and the air is at least 12 °C, lightning falls within 200 blocks of you: about twice a minute where its wind blows a full gale, less often where it blows lighter. In colder air there are none, so a cold gale brings no strikes.
 
-A thunderstorm strikes under its own cloud while it rains its hardest: over land about once every couple of seconds, far less often over the sea. It is over in half a minute, since a small storm passes at the pace of the game's clock. The taller its cloud, the more it strikes. Its lightning, like a gale's, needs air of at least 12 °C where it lands. When a thunderstorm comes your way, its strikes come with it.
+A thunderstorm strikes under its own cloud while it rains its hardest: over land about once every couple of seconds, far less often over the sea. It is over in half a minute, since a small storm passes at the pace of the game's clock. The taller its cloud, the more it strikes. Its lightning, like a gale's, needs air of at least 12 °C where it lands, before the storm's own chill. When a thunderstorm comes your way, its strikes come with it.
 
 ## Masts draw it
 

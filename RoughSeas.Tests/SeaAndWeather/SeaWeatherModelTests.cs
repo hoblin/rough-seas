@@ -185,7 +185,7 @@ public class SeaWeatherModelTests
         const double apart = 3000, around = 700, mostlyLand = 0.2;
         var places = Enumerable.Range(0, placesEast).SelectMany(east => new[] { 30, 40, 50 }.Select(degrees => (X: X + (east - placesEast / 2) * apart, Z: ZAt(degrees))))
             .Where(at => Model.SeaShareAt(at.X, at.Z) < mostlyLand).ToArray();
-        return [.. places.SelectMany(at => Enumerable.Range(0, daysOn).SelectMany(day => Model.Storms.Alive(at.X, at.Z, Midsummer + day * Fixtures.HoursPerDay + clock, around)))];
+        return [.. places.SelectMany(at => Enumerable.Range(0, daysOn).SelectMany(day => Model.SmallStorms.Alive(at.X, at.Z, Midsummer + day * Fixtures.HoursPerDay + clock, around)))];
     }
 
     [Fact]

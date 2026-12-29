@@ -219,7 +219,7 @@ public static class SeaWeatherCommands
         }
         var all = Raining(hour => weather.RainMmPerHour(pos.X, pos.Z, hour));
         var large = Raining(hour => weather.LargeRainMmPerHour(pos.X, pos.Z, hour));
-        var cells = Raining(hour => weather.Storms.At(pos.X, pos.Z, hour).RainMmPerHour);
+        var cells = Raining(hour => weather.SmallStorms.At(pos.X, pos.Z, hour).RainMmPerHour);
         var worldClimate = world == null ? "not built here" : $"{world.WorldGenTemperature:0.0} °C, rainfall {world.WorldgenRainfall:0.00} eight blocks above the sea";
         return $"Worldgen climate here: the model reads {celsius:0.0} °C, rainfall {rainfall:0.00}; the world gives {worldClimate}. "
             + $"Over the next {span:0} hours it rains {Share(all):P1} of the time ({Spells(all)}): the large weather {Share(large):P1} ({Spells(large)}), "
@@ -257,7 +257,7 @@ public static class SeaWeatherCommands
     private static string Cells(SeaWeatherSystem sea, ICoreAPI api, Vec3d pos, double range)
     {
         var now = sea.Clock.Hours;
-        var found = sea.Model.Weather.Storms.Alive(pos.X, pos.Z, now, range).Select(storm =>
+        var found = sea.Model.Weather.SmallStorms.Alive(pos.X, pos.Z, now, range).Select(storm =>
         {
             var falling = storm.Downpours.Where(cell => cell.IsAlive(now)).ToArray();
             var light = storm.Light is { } rain && rain.Falls(now) ? rain : null;

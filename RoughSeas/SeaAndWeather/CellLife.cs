@@ -35,7 +35,7 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         return (globe.Blocks(steerX * SecondsPerHour), globe.Blocks(steerZ * SecondsPerHour));
     }
 
-    /// <returns>The cell the food here grows, if any, and how many a square holding such food hosts in a slot: as many as the air feeds on each fuel area the square holds.</returns>
+    /// <returns>The cell the food here grows, if any and if it lives no longer than cells are searched for, and how many a square holding such food hosts in a slot: as many as the air feeds on each fuel area the square holds.</returns>
     public (ConvectiveCell? Cell, double Hosts) Live(double x, double z, double bornHours)
     {
         var food = convection.At(x, z, bornHours);
