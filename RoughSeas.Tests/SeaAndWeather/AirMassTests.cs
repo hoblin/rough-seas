@@ -71,7 +71,8 @@ public class AirMassTests
     [Fact]
     public void SettlesOverTheSeaAsHumidAsShipsFindIt()
     {
-        var air = AtSea();
+        const double fairWeatherSinkingMps = 0.002;
+        var air = AtSea(convergeMps: -fairWeatherSinkingMps);
 
         Assert.InRange(air.Humidity / Moisture.Saturation(air.WarmCelsius, Fixtures.Config().Air.SurfacePascals), DriestAtSea, MoistestAtSea);
     }
@@ -104,5 +105,18 @@ public class AirMassTests
     public void KeepsItsWaterAsItRunsDownASlope()
     {
         Assert.Equal(AtSea().Humidity, AtSea(climbMps: -LiftMps).Humidity, tolerance: 0.02 * AtSea().Humidity);
+    }
+
+    [Fact]
+    public void FeedsStormsOnItsWayOverAWarmSeaWhoseRainWarmsTheColdColumnItBrought()
+    {
+        const double coldLand = 5, warmSea = 24;
+        var coldAirOverWarmWater = new SeaWestOfCoast(warmSea, coldLand, wetness: 0.5);
+        AirState OffTheLand(double cells) => Over(coldAirOverWarmWater, -FreshMps).At(x: Coast - cells * CellBlocks, z: 0, Now);
+        var (ashore, atSea) = (OffTheLand(cells: -4), OffTheLand(cells: 8));
+
+        Assert.Equal(0, ashore.RainedKgPerKg);
+        Assert.True(atSea.RainedKgPerKg > 0);
+        Assert.True(atSea.AboveCelsius > ashore.AboveCelsius);
     }
 }

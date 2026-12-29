@@ -89,6 +89,19 @@ public class ConvectiveStormsTests
     }
 
     [Fact]
+    public void GrowsAsManyCellsOverAStretchOfSkyAsItsAirFeeds()
+    {
+        const double sideBlocks = 8000, hours = 10, edges = 0.25;
+        var showery = PolarAirOverWarmSea with { SteerMps = 0 };
+        var fuelAreas = Math.Pow(sideBlocks * Fixtures.BlockMetres, 2) / showery.Cell().FuelArea;
+        var fed = showery.Food().StormsPerHour * hours * fuelAreas;
+
+        var grown = showery.Storms().Reaching(X, Z, X + sideBlocks, Z + sideBlocks, Hours, Hours + hours).Sum(storm => storm.CellCount);
+
+        Assert.InRange(grown / fed, 1 - edges, 1 + edges);
+    }
+
+    [Fact]
     public void GrowsMoreStormsWhereTheAirFeedsMore()
     {
         static double Rains(ConvectionPlace place) => place.Storms().Alive(X, Z, Hours, Range).SelectMany(storm => storm.Downpours).Sum(cell => cell.Water);

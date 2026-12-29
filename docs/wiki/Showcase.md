@@ -15,6 +15,8 @@ Rough Seas in motion: every animation of its mechanics in this wiki, each with a
 | --- |
 | ![A year of sea-level pressure and wind over 8000 km around a world's spawn, a frame every six hours: the westerlies' lows sweeping east across the north, deep in winter and shallow in summer, highs drifting between them, and the trade winds blowing from the east across the south](images/weather/pressure-year.webp) |
 | A year of the weather, 8000 km across, a frame every six game hours: lows and highs drifting east on the westerlies, deep in winter and quiet in summer, over the steady trades in the south. The pressure runs from 970 hPa in red to 1040 in blue, isobars every 4 hPa, the arrows the wind: [Wind and waves](Wind-and-Waves#wind), [Storms](Storms) |
+| ![A summer week of showers and thunderstorms over a subtropical coast, 2000 blocks across, a frame every half hour: storms growing over the land through the afternoon, running into each other and drifting on the wind, and dying away in the night](images/weather/showers-week.webp) |
+| A summer week over a subtropical coast, 2000 blocks across, a frame every half hour: storms grow through the afternoon, run into each other and thin out after dark, and no two days are alike. The wide rings are a storm's light rain, the small ones its downpours, a bolt marks one striking, and the pale swaths are the ground the downpours crossed: [Showers, thunderstorms and squalls](Storms#showers-thunderstorms-and-squalls) |
 
 ## Driving a vessel
 

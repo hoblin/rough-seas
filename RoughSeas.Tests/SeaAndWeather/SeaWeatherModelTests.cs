@@ -204,11 +204,15 @@ public class SeaWeatherModelTests
         var cell = StormsOverSummerLand(Afternoon).SelectMany(storm => storm.Downpours).First();
         var hours = cell.CutHours;
         var (x, z) = cell.At(hours);
-        var behindFront = x + insideGusts * Model.Globe.Blocks(cell.GustFrontMetres(hours));
+        var large = Model.LargeWind(x, z, hours);
+        var metres = insideGusts * cell.GustFrontMetres(hours);
+        var (downwindX, downwindZ) = (x + Model.Globe.Blocks(metres * large.X / large.Speed), z + Model.Globe.Blocks(metres * large.Z / large.Speed));
+        var (wind, largeThere) = (Model.Wind(downwindX, downwindZ, hours), Model.LargeWind(downwindX, downwindZ, hours));
 
         Assert.True(Model.RainMmPerHour(x, z, hours) > Model.LargeRainMmPerHour(x, z, hours));
-        Assert.True(Model.Wind(behindFront, z, hours).X > Model.LargeWind(behindFront, z, hours).X);
-        Assert.True(Model.GustyWinds(behindFront, z, hours).First().Mps > 0);
+        Assert.True((wind.X - largeThere.X) * large.X > 0);
+        Assert.True((wind.Z - largeThere.Z) * large.Z > 0);
+        Assert.True(Model.GustyWinds(downwindX, downwindZ, hours).First().Mps > largeThere.Speed);
     }
 
     [Fact]

@@ -163,4 +163,13 @@ public class ConvectiveStormTests
 
         Assert.Equal(blocksAnHour, light.At(light.StartHours + 1).X - light.At(light.StartHours).X, precision: 9);
     }
+
+    [Fact]
+    public void ChillsAsColdAsTheColdestOfTheDownpoursItIsGrownOf()
+    {
+        const double mild = 4, cold = 6;
+        static ConvectiveStorm Chilly(double x, double kelvin) => StormCells.Storm(StormCells.Cell(x, gustMps: SquallMps, chillKelvin: kelvin));
+
+        Assert.Equal(cold, Chilly(x: 0, mild).Absorb(Chilly(x: RainsTouchBlocks, cold)).Downpours.Single().ColdKelvin);
+    }
 }
