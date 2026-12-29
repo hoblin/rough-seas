@@ -39,6 +39,7 @@ public class Air(double celsius, double humidity, double humidityAbove)
     {
         Celsius += (celsius - Celsius) * share;
         DayKelvin *= 1 - share;
+        LiftedMetres *= 1 - share;
         Humidity += (humidity - Humidity) * share;
     }
 
