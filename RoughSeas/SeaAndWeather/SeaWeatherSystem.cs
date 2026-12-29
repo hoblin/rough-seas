@@ -58,7 +58,6 @@ public class SeaWeatherSystem : ModSystem, ISeaWeather
         new VanillaRegions(this, sapi).Drive();
         server = new SeaMapServer(this, sapi);
         server.Start();
-        new SkyFieldServer(this, sapi).Start();
         Budget.CountTicks(sapi);
         SeaWeatherCommands.Register(this, sapi);
     }

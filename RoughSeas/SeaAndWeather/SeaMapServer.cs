@@ -17,6 +17,9 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
 
     private readonly Dictionary<(int X, int Z), DateTime> sent = [];
     private readonly Dictionary<(int X, int Z), Task<SeaMapSnapshot>> building = [];
+    private readonly Dictionary<(int X, int Z), DateTime> farSent = [];
+    private Task<SkyField[]>? farBuilding;
+    private readonly FarSky far = new(sea, sapi);
     private bool forgetting;
     private IServerNetworkChannel channel = null!;
 
@@ -89,12 +92,19 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
             if (done.IsFaulted) sea.Logs().Error(done.Exception!);
             else if (!forgetting) Deliver(done.Result, players);
         }
+        if (farBuilding is { IsCompleted: true } farDone)
+        {
+            farBuilding = null;
+            if (farDone.IsFaulted) sea.Logs().Error(farDone.Exception!);
+            else if (!forgetting) foreach (var field in farDone.Result) DeliverFar(field, players);
+        }
         if (forgetting)
         {
-            if (building.Count > 0) return;
+            if (building.Count > 0 || farBuilding != null) return;
             Model.Forget();
             forgetting = false;
         }
+        SendFarSky(players);
 
         var due = DateTime.UtcNow - TimeSpan.FromSeconds(Config.UpdateSeconds);
         var next = wanted.Where(region => !building.ContainsKey(region) && (!sent.TryGetValue(region, out var at) || at < due))
@@ -106,6 +116,32 @@ public class SeaMapServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
             sent[region] = DateTime.UtcNow;
             building[region] = Task.Run(() => Snapshot(region.X, region.Z));
         }
+    }
+
+    /// <summary>The sky of the regions a player's clouds are drawn over that no snapshot covers, every <c>sky.farSkySeconds</c>.</summary>
+    private void SendFarSky(IServerPlayer[] players)
+    {
+        if (farBuilding != null) return;
+        var wanted = players.SelectMany(far.Drawn).Where(region => !Sent.CoversRegion(region.X, region.Z)).ToHashSet();
+        foreach (var gone in farSent.Keys.Where(region => !wanted.Contains(region)).ToArray()) farSent.Remove(gone);
+        var due = DateTime.UtcNow - TimeSpan.FromSeconds(sea.Config.Sky.FarSkySeconds);
+        var next = wanted.Where(region => !farSent.TryGetValue(region, out var at) || at < due).ToArray();
+        if (next.Length == 0) return;
+        foreach (var region in next) farSent[region] = DateTime.UtcNow;
+        var hours = sea.Clock.Hours;
+        farBuilding = Task.Run(() =>
+        {
+            var started = DateTime.UtcNow;
+            var fields = next.Select(region => far.Field(region.X, region.Z, hours)).ToArray();
+            sea.Log("far sky of {0} regions at hour {1:F2}: {2:F0} ms", fields.Length, hours, (DateTime.UtcNow - started).TotalMilliseconds);
+            return fields;
+        });
+    }
+
+    private void DeliverFar(SkyField field, IServerPlayer[] players)
+    {
+        var near = players.Where(player => far.Drawn(player).Contains((field.RegionX, field.RegionZ))).ToArray();
+        if (near.Length > 0) channel.SendPacket(field, near);
     }
 
     private void Deliver(SeaMapSnapshot snapshot, IServerPlayer[] players)

@@ -90,8 +90,7 @@ public class SeaWeatherModel
         CloudNodeBlocks = climateMap.Static.CellBlocks / CloudNodesAnAirCell;
         clouds = new Lattice(CloudNodeBlocks, CloudSlotHours, true, (x, z, hours) =>
         {
-            var cover = CloudsHere(x, z, hours);
-            return [cover.LayerCover, cover.LayerOpticalDepth, cover.CumulusCover, cover.CumulusOpticalDepth, cover.CumulusMetres];
+            return CloudsHere(x, z, hours).Spread();
         });
         SmallStorms = new ConvectiveStorms(config.Convection, seed, Globe, new CellLife(config.Convection, config.Air, Globe, Convection));
     }
@@ -134,8 +133,7 @@ public class SeaWeatherModel
     /// <summary>The cloud the large weather's air holds here, without the showers' and thunderstorms' own.</summary>
     public CloudCover CloudsAt(double x, double z, double hours)
     {
-        var at = clouds.At(x, z, hours);
-        return new CloudCover(at[0], at[1], at[2], at[3], at[4]);
+        return CloudCover.Gathered(clouds.At(x, z, hours));
     }
 
     private CloudCover CloudsHere(double x, double z, double hours)

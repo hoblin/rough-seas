@@ -2,9 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using ProtoBuf;
-using RoughSeas.Logging;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 
@@ -64,81 +62,40 @@ public class SkyField
     }
 }
 
-/// <summary>
-/// Sends each player the sky beyond the regions its sea map's snapshots cover, out to where its clouds are drawn, so the
-/// horizon is the weather's too and every player who looks at one part of the sky sees it the same.
-/// </summary>
-public class SkyFieldServer(SeaWeatherSystem sea, ICoreServerAPI sapi)
+/// <summary>The far sky a server sends: which regions a player's clouds are drawn over, and the sky of one.</summary>
+public class FarSky(SeaWeatherSystem sea, ICoreServerAPI sapi)
 {
-    private const int TickMilliseconds = 1000;
-
     /// <summary>Vanilla's cloud tiles, 50 blocks, laid out 8 view distances over 50 across, at least 20 and at most 200 (CloudRendererMap.InitCloudTiles).</summary>
     private const double TilesPerViewDistance = 8.0 / SkyLook.TileBlocks;
-    private const int FewestTiles = 20, MostTiles = 200;
-
-    private readonly Dictionary<(int X, int Z), DateTime> sent = [];
-    private Task<SkyField[]>? building;
+    private const int FewestTilesAcross = 20, MostTilesAcross = 200;
 
     private int RegionSize => sapi.WorldManager.RegionSize;
 
-    public void Start() => sapi.Event.RegisterGameTickListener(_ => Send(), TickMilliseconds);
-
     public SkyField Field(int regionX, int regionZ, double hours)
     {
-        var side = RegionSize / sea.Model.Weather.CloudNodeBlocks;
+        var weather = sea.Model.Weather;
+        var side = RegionSize / weather.CloudNodeBlocks;
         var nodes = new SeaSample[side * side];
         for (var nodeZ = 0; nodeZ < side; nodeZ++)
         for (var nodeX = 0; nodeX < side; nodeX++)
         {
-            var (x, z) = ((regionX * side + nodeX + 0.5) * sea.Model.Weather.CloudNodeBlocks, (regionZ * side + nodeZ + 0.5) * sea.Model.Weather.CloudNodeBlocks);
-            var wind = sea.Model.Weather.LargeWind(x, z, hours);
-            nodes[nodeZ * side + nodeX] = new SeaSample(wind.X, wind.Z, 0, 0, 0, 0, 0, 0, 0, Clouds: sea.Model.Weather.CloudsAt(x, z, hours));
+            var (x, z) = ((regionX * side + nodeX + 0.5) * weather.CloudNodeBlocks, (regionZ * side + nodeZ + 0.5) * weather.CloudNodeBlocks);
+            var wind = weather.LargeWind(x, z, hours);
+            nodes[nodeZ * side + nodeX] = new SeaSample(wind.X, wind.Z, 0, 0, 0, 0, 0, 0, 0, Clouds: weather.CloudsAt(x, z, hours));
         }
         return SkyField.Of(regionX, regionZ, hours, side, nodes);
     }
 
-    private void Send()
+    /// <summary>The regions a player's clouds are drawn over.</summary>
+    public IEnumerable<(int X, int Z)> Drawn(IServerPlayer player)
     {
-        var players = sapi.World.AllOnlinePlayers.OfType<IServerPlayer>().Where(player => player.Entity != null).ToArray();
-        if (building is { IsCompleted: true } done)
-        {
-            building = null;
-            if (done.IsFaulted) sea.Logs().Error(done.Exception!);
-            else foreach (var field in done.Result) Deliver(field, players);
-        }
-        if (building != null) return;
-        var due = DateTime.UtcNow - TimeSpan.FromSeconds(sea.Config.Sky.FarSkySeconds);
-        var wanted = players.SelectMany(Beyond).ToHashSet();
-        foreach (var gone in sent.Keys.Where(region => !wanted.Contains(region)).ToArray()) sent.Remove(gone);
-        var next = wanted.Where(region => !sent.TryGetValue(region, out var at) || at < due).ToArray();
-        if (next.Length == 0) return;
-        foreach (var region in next) sent[region] = DateTime.UtcNow;
-        var hours = sea.Clock.Hours;
-        building = Task.Run(() =>
-        {
-            var started = DateTime.UtcNow;
-            var fields = next.Select(region => Field(region.X, region.Z, hours)).ToArray();
-            sea.Log("far sky of {0} regions at hour {1:F2}: {2:F0} ms", fields.Length, hours, (DateTime.UtcNow - started).TotalMilliseconds);
-            return fields;
-        });
-    }
-
-    private void Deliver(SkyField field, IServerPlayer[] players)
-    {
-        var near = players.Where(player => Beyond(player).Contains((field.RegionX, field.RegionZ))).ToArray();
-        if (near.Length > 0) sapi.Network.GetChannel(SeaWeatherSystem.Channel).SendPacket(field, near);
-    }
-
-    /// <summary>The regions a player's clouds are drawn over that its snapshots, the 3×3 round its own region, leave out.</summary>
-    private IEnumerable<(int X, int Z)> Beyond(IServerPlayer player)
-    {
-        var tiles = GameMath.Clamp(TilesPerViewDistance * player.WorldData.DesiredViewDistance, FewestTiles, MostTiles);
+        var tiles = GameMath.Clamp(TilesPerViewDistance * player.WorldData.DesiredViewDistance, FewestTilesAcross, MostTilesAcross);
         var reach = (int)Math.Ceiling(tiles * SkyLook.TileBlocks / 2 / RegionSize) + 1;
         var (regionX, regionZ) = ((int)player.Entity.Pos.X / RegionSize, (int)player.Entity.Pos.Z / RegionSize);
         for (var dx = -reach; dx <= reach; dx++)
         for (var dz = -reach; dz <= reach; dz++)
         {
-            if (Math.Abs(dx) > 1 || Math.Abs(dz) > 1) yield return (regionX + dx, regionZ + dz);
+            yield return (regionX + dx, regionZ + dz);
         }
     }
 }

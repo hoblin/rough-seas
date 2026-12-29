@@ -3,7 +3,7 @@ Rough Seas drives the game's own weather rather than replacing it, so most mods 
 | Mod | Version | Verdict |
 | --- | --- | --- |
 | [Dynamic Seasonal Temperature](#dynamic-seasonal-temperature) | 1.4.0 | Compatible. |
-| [Better and Improved Weather Continued](#better-and-improved-weather-continued) | 2.0.5 | Compatible. |
+| [Better and Improved Weather Continued](#better-and-improved-weather-continued) | 2.0.5 | Compatible: its cloud fixes no longer show. |
 | [Realistic Water](#realistic-water) | 0.4.0 | Compatible. |
 | [Realistic Rapids](#realistic-rapids) | 0.1.3 | Compatible. |
 | [Extreme Weathers](#extreme-weathers) | 1.8.5 | Compatible, with changes on both sides. |
@@ -25,7 +25,7 @@ Both mods add to the temperature vanilla works out, each in its own postfix on `
 
 ## Better and Improved Weather Continued
 
-[Better and Improved Weather Continued](https://mods.vintagestory.at/biwc) 2.0.5. Compatible: each mod works as it does alone.
+[Better and Improved Weather Continued](https://mods.vintagestory.at/biwc) 2.0.5. Compatible: the rest of it works as it does alone.
 
 Its fixes to vanilla's weather patterns' clouds no longer show: our sky sets every cloud tile out to the horizon, the light under the cloud and the fog.
 

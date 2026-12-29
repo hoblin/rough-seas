@@ -55,7 +55,9 @@ public class SkyLookTests
     [Fact]
     public void DriftsTheCumulusWithTheWind()
     {
-        const double laterHours = 0.2;
+        var generation = Sky.CumulusGenerationHours;
+        hours = Math.Floor(hours / generation) * generation + generation / 10;
+        var laterHours = generation / 2;
         var before = Look(FairWeather);
         var drifted = Tiles.Where(tile => tile.X < RegionSize / 2).Select(tile => before.TileAt(tile.X, tile.Z).Flat == 0).ToArray();
         hours += laterHours;
@@ -75,6 +77,8 @@ public class SkyLookTests
         hours = 1.5;
         var raining = Look(clear, cell).TileAt(100, 100);
 
+        Assert.Equal(0, growing.Flat);
+        Assert.True(growing.Thickness > 0);
         Assert.Equal(0, raining.Flat);
         Assert.True(raining.Thickness > growing.Thickness);
         Assert.Equal(1, raining.Opacity, 2);

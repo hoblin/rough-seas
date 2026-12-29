@@ -54,21 +54,23 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var (tx, tz) = (cellX - leftX, cellZ - topZ);
 
         Span<double> sum = stackalloc double[15];
-        var (weight, heaviest, rank, clouds) = (0.0, 0.0, 0.0, default(CloudCover));
+        var (weight, heaviest, rank) = (0.0, 0.0, 0.0);
+        Span<(double, CloudCover)> corners = stackalloc (double, CloudCover)[4];
+        var found = 0;
         for (var dx = 0; dx <= 1; dx++)
         for (var dz = 0; dz <= 1; dz++)
         {
             if (Cell(leftX + dx, topZ + dz) is not { } cell) continue;
             var w = (dx == 0 ? 1 - tx : tx) * (dz == 0 ? 1 - tz : tz);
             Accumulate(sum, cell, w);
-            clouds += w * cell.Clouds;
+            corners[found++] = (w, cell.Clouds);
             weight += w;
             if (w <= heaviest) continue;
             (heaviest, rank) = (w, cell.StormRank);
         }
         if (weight <= 0) return default;
         return new SeaSample(sum[0] / weight, sum[1] / weight, sum[2] / weight, sum[3] / weight, sum[4] / weight, sum[5] / weight, sum[6] / weight, sum[7] / weight,
-            sum[8] / weight, sum[9] / weight, sum[10] / weight, rank, sum[12] / weight, sum[13] / weight, 1 / weight * clouds, sum[14] / weight);
+            sum[8] / weight, sum[9] / weight, sum[10] / weight, rank, sum[12] / weight, sum[13] / weight, CloudCover.Blended(corners[..found]), sum[14] / weight);
     }
 
     public (double X, double Z) Wind(double x, double z)
@@ -114,6 +116,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
     {
         if (field.Version != SkyField.CurrentVersion) return;
         farSky[(field.RegionX, field.RegionZ)] = (field.Samples(), field.NodesPerSide, unpausedSeconds());
+        foreach (var stale in farSky.Keys) FarRegion(stale);
     }
 
     /// <summary>The far sky's wind and cloud, blended between its nodes, where no snapshot reaches.</summary>
@@ -124,7 +127,8 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
         var (nodeX, nodeZ) = (x / nodeBlocks - 0.5, z / nodeBlocks - 0.5);
         var (westX, northZ) = ((int)Math.Floor(nodeX), (int)Math.Floor(nodeZ));
         var (tx, tz) = (nodeX - westX, nodeZ - northZ);
-        var (weight, windX, windZ, clouds) = (0.0, 0.0, 0.0, default(CloudCover));
+        var (weight, windX, windZ, found) = (0.0, 0.0, 0.0, 0);
+        Span<(double, CloudCover)> corners = stackalloc (double, CloudCover)[4];
         for (var dx = 0; dx <= 1; dx++)
         for (var dz = 0; dz <= 1; dz++)
         {
@@ -133,9 +137,10 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             if (FarRegion(region) is not { } node || node.Side != here.Side) continue;
             var sample = node.Nodes[(atZ - region.Item2 * here.Side) * here.Side + atX - region.Item1 * here.Side];
             var w = (dx == 0 ? 1 - tx : tx) * (dz == 0 ? 1 - tz : tz);
-            (weight, windX, windZ, clouds) = (weight + w, windX + w * sample.WindX, windZ + w * sample.WindZ, clouds + w * sample.Clouds);
+            (weight, windX, windZ) = (weight + w, windX + w * sample.WindX, windZ + w * sample.WindZ);
+            corners[found++] = (w, sample.Clouds);
         }
-        return weight <= 0 ? default : new SeaSample(windX / weight, windZ / weight, 0, 0, 0, 0, 0, 0, 0, Clouds: 1 / weight * clouds);
+        return weight <= 0 ? default : new SeaSample(windX / weight, windZ / weight, 0, 0, 0, 0, 0, 0, 0, Clouds: CloudCover.Blended(corners[..found]));
     }
 
     private (SeaSample[] Nodes, int Side, double ReceivedSeconds)? FarRegion((int X, int Z) key)
@@ -263,7 +268,7 @@ public class SeaMap(SeaWeatherConfig config, SeaClock clock, Func<int> regionSiz
             t < 0.5 ? a.StormRank : b.StormRank,
             a.EverydayWaveHeight + (b.EverydayWaveHeight - a.EverydayWaveHeight) * t,
             a.EverydayWavePeriod + (b.EverydayWavePeriod - a.EverydayWavePeriod) * t,
-            (1 - t) * a.Clouds + t * b.Clouds,
+            CloudCover.Blended([(1 - t, a.Clouds), (t, b.Clouds)]),
             a.Humidity + (b.Humidity - a.Humidity) * t);
     }
 }

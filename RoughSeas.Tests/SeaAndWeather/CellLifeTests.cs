@@ -28,6 +28,15 @@ public class CellLifeTests
     }
 
     [Fact]
+    public void RaisesOnlyAFieldOfCumulusWhereWarmAirAloftCapsItsThermals()
+    {
+        const double cappingKelvin = 12, afternoon = 14;
+
+        Assert.Null(MuggyAfternoon.Convection().ShallowCumulus(0, 0, afternoon));
+        Assert.NotNull((MuggyAfternoon with { AloftKelvin = cappingKelvin }).Convection().ShallowCumulus(0, 0, afternoon));
+    }
+
+    [Fact]
     public void LivesAsLongAsThunderstormCellsWereSeenTo()
     {
         var cell = MuggyAfternoon.Cell();

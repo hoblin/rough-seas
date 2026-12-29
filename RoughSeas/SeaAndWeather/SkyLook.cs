@@ -38,8 +38,8 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
         if (storms.TowerMetres > 0) return Heap(storms.TowerMetres, Optics.OpticalDepth(storms.TowerKgPerSquareMetre, false));
         if (storms.SheetKgPerSquareMetre > 0) return Sheet(Optics.OpticalDepth(storms.SheetKgPerSquareMetre, false));
         var clouds = sample.Clouds;
-        if (Drawn(x, z, sample, clouds.CumulusCover, config.CumulusLifeHours, 1, Field.Cumulus)) return Heap(clouds.CumulusMetres, clouds.CumulusOpticalDepth);
-        if (Drawn(x, z, sample, clouds.LayerCover, config.LayerLifeHours, config.LayerPatchTiles, Field.Layer)) return Sheet(clouds.LayerOpticalDepth);
+        if (Drawn(x, z, sample, clouds.CumulusCover, config.CumulusGenerationHours, 1, Field.Cumulus)) return Heap(clouds.CumulusMetres, clouds.CumulusOpticalDepth);
+        if (Drawn(x, z, sample, clouds.LayerCover, config.LayerGenerationHours, config.LayerPatchTiles, Field.Layer)) return Sheet(clouds.LayerOpticalDepth);
         return TileLook.Clear;
     }
 
@@ -64,7 +64,7 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     public double ExtinctionPerMetre(double x, double z, double groundCelsius, double pascals)
     {
         var sample = map.Sample(x, z);
-        var (_, share, kgPerCubicMetre) = Clouds.Condenses(config, sample.Humidity, groundCelsius, pascals);
+        var (_, share, kgPerCubicMetre) = Clouds.Condenses(config, sample.Humidity, groundCelsius, pascals, liquid: true);
         var fog = share > 0 ? share * config.FogExtinctionPerKm * Math.Pow(kgPerCubicMetre / share * GramsPerKg, config.FogExtinctionPower) : 0;
         var rain = sample.RainMmPerHour > 0 ? config.RainExtinctionPerKm * Math.Pow(sample.RainMmPerHour, config.RainExtinctionPower) : 0;
         return (fog + rain) / MetresPerKm;
@@ -88,17 +88,17 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     /// Whether a cloud of a field of this cover stands over a tile: clouds are born a generation at a time, each in a patch
     /// of its own drawn at random, live two generations and drift with the wind, so as many patches hold one as the cover says.
     /// </summary>
-    private bool Drawn(double x, double z, SeaSample sample, double cover, double lifeHours, double patchTiles, Field kind)
+    private bool Drawn(double x, double z, SeaSample sample, double cover, double generationHours, double patchTiles, Field kind)
     {
         if (cover <= 0) return false;
         var share = 1 - Math.Sqrt(Math.Max(0, 1 - cover));
         var hours = map.Hours;
-        var generation = (long)Math.Floor(hours / lifeHours);
+        var generation = (long)Math.Floor(hours / generationHours);
         var blocksAnHour = SecondsPerHour / map.BlockMetres;
         var patch = patchTiles * TileBlocks;
         for (var born = generation - 1; born <= generation; born++)
         {
-            var age = hours - born * lifeHours;
+            var age = hours - born * generationHours;
             var fromX = x - sample.WindX * blocksAnHour * age;
             var fromZ = z - sample.WindZ * blocksAnHour * age;
             if (Chance((long)Math.Floor(fromX / patch), (long)Math.Floor(fromZ / patch), born, kind) < share) return true;

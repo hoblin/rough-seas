@@ -12,11 +12,33 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="CumulusMetres">How deep a cumulus of the field stands.</param>
 public readonly record struct CloudCover(double LayerCover, double LayerOpticalDepth, double CumulusCover, double CumulusOpticalDepth, double CumulusMetres)
 {
-    public static CloudCover operator *(double weight, CloudCover clouds) => new(weight * clouds.LayerCover, weight * clouds.LayerOpticalDepth,
-        weight * clouds.CumulusCover, weight * clouds.CumulusOpticalDepth, weight * clouds.CumulusMetres);
+    /// <summary>Its cover, and what is inside its clouds weighted by their cover, so that blending these blends the clouds and not clouds with clear air.</summary>
+    public double[] Spread() =>
+        [LayerCover, LayerCover * LayerOpticalDepth, CumulusCover, CumulusCover * CumulusOpticalDepth, CumulusCover * CumulusMetres];
 
-    public static CloudCover operator +(CloudCover a, CloudCover b) => new(a.LayerCover + b.LayerCover, a.LayerOpticalDepth + b.LayerOpticalDepth,
-        a.CumulusCover + b.CumulusCover, a.CumulusOpticalDepth + b.CumulusOpticalDepth, a.CumulusMetres + b.CumulusMetres);
+    /// <summary>The cloud that values spread so stand for, after blending.</summary>
+    public static CloudCover Gathered(ReadOnlySpan<double> spread) => new(spread[0], Inside(spread[1], spread[0]), spread[2], Inside(spread[3], spread[2]),
+        Inside(spread[4], spread[2]));
+
+    /// <summary>Clouds blended by their weights: each cover by its weight, and what is inside the clouds by their cover too.</summary>
+    public static CloudCover Blended(ReadOnlySpan<(double Weight, CloudCover Clouds)> parts)
+    {
+        Span<double> sum = stackalloc double[Spreads];
+        var weight = 0.0;
+        foreach (var (w, clouds) in parts)
+        {
+            var spread = clouds.Spread();
+            for (var i = 0; i < Spreads; i++) sum[i] += w * spread[i];
+            weight += w;
+        }
+        if (weight <= 0) return default;
+        for (var i = 0; i < Spreads; i++) sum[i] /= weight;
+        return Gathered(sum);
+    }
+
+    private const int Spreads = 5;
+
+    private static double Inside(double weighted, double cover) => cover > 1e-9 ? weighted / cover : 0;
 
     /// <summary>The share of the light from above that comes through it: the clear sky's all of it, a cloud's what its optical depth lets by.</summary>
     public double Transmits(CloudOptics optics) =>
@@ -33,8 +55,8 @@ public class SkyConfig
     public double CoverMidpoint;
     public double CondensateGrowth;
     public double CumulusCover;
-    public double CumulusLifeHours;
-    public double LayerLifeHours;
+    public double CumulusGenerationHours;
+    public double LayerGenerationHours;
     public double LayerPatchTiles;
     public double TileBlendSeconds;
     public double FarSkySeconds;
@@ -124,15 +146,17 @@ public class Clouds(SkyConfig config, AirConfig air, Column column)
     /// warms the air and so raises what it can hold: of the excess over saturation at the liquid-water temperature, only
     /// a_L = 1 / (1 + (L / c_p) ∂q_s/∂T) condenses (Smith 1990).
     /// </summary>
-    public static (double Saturation, double Share, double KgPerCubicMetre) Condenses(SkyConfig config, double humidity, double celsius, double pascals)
+    /// <param name="liquid">Whether it condenses as droplets at any temperature, as fog does down to about −30 °C, rather than over ice below freezing.</param>
+    public static (double Saturation, double Share, double KgPerCubicMetre) Condenses(SkyConfig config, double humidity, double celsius, double pascals, bool liquid = false)
     {
-        var saturated = Moisture.CloudSaturation(celsius, pascals);
-        var perKelvin = Moisture.CloudSaturation(celsius + HalfKelvin, pascals) - Moisture.CloudSaturation(celsius - HalfKelvin, pascals);
+        Func<double, double, double> saturation = liquid ? Moisture.Saturation : Moisture.CloudSaturation;
+        var saturated = saturation(celsius, pascals);
+        var perKelvin = saturation(celsius + HalfKelvin, pascals) - saturation(celsius - HalfKelvin, pascals);
         var excess = Math.Max(0, humidity - saturated) / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * perKelvin);
-        var saturation = Math.Min(humidity, saturated) / saturated + excess / saturated;
-        var share = (1 + Math.Tanh(config.CoverSteepness * (saturation - config.CoverMidpoint))) / 2;
+        var ratio = Math.Min(humidity, saturated) / saturated + excess / saturated;
+        var share = (1 + Math.Tanh(config.CoverSteepness * (ratio - config.CoverMidpoint))) / 2;
         var water = Math.Max(excess, -saturated * Math.Log(1 - Math.Min(share, 1 - Rounding)) / config.CondensateGrowth);
-        return (saturation, share, pascals / (Moisture.DryGasConstant * (Moisture.Kelvin + celsius)) * water);
+        return (ratio, share, pascals / (Moisture.DryGasConstant * (Moisture.Kelvin + celsius)) * water);
     }
 
     private const double HalfKelvin = 0.5;
