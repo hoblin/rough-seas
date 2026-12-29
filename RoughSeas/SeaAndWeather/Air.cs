@@ -57,7 +57,7 @@ public class Air(double celsius, double humidity, double humidityAbove)
     {
         DayKelvin = Math.Max(0, DayKelvin - kelvin);
         var over = Math.Max(0, AboveCelsius - (Celsius - restsKelvin));
-        var lid = Math.Min(Math.Min(over, kelvin / Column.MeanOfFoot), Math.Max(0, -AloftKelvin) / Column.MeanOfFoot);
+        var lid = Math.Min(Math.Min(over, kelvin / Column.MeanOfFoot), Math.Max(0, -AloftKelvin) / Column.MeanOfTop);
         MoveAbove(-lid);
         var foot = Math.Min(over - lid, kelvin - lid * Column.MeanOfFoot);
         AboveCelsius -= foot;
@@ -76,7 +76,7 @@ public class Air(double celsius, double humidity, double humidityAbove)
     public void MoveAbove(double footKelvin)
     {
         AboveCelsius += footKelvin;
-        AloftKelvin -= footKelvin * Column.MeanOfFoot;
+        AloftKelvin -= footKelvin * Column.MeanOfTop;
     }
 
     /// <summary>Rises by so much, or sinks back.</summary>

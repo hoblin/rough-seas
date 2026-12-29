@@ -72,6 +72,7 @@ Showers, thunderstorms and squalls grow from seeds of their own, inside the weat
 - **The rain's share is a mean.** A storm rains half the water it draws in, where strong shear lowers that to a quarter and weak shear raises it to nearly all (Stull).
 - **No storm sets off another.** Where a real gust front lifts the air ahead of it high enough, a new cell rises there. Ours only merge with the ones already growing, so none outlives the air's own warmth into a quiet night.
 - **A storm's chill goes with its last rain.** Real cold air lies on the ground for hours after a storm.
+- **A storm's heat reaches above its cloud.** The heat of a shower's rain spreads over the whole column up to the tropopause, not only as high as its cloud stands.
 - **A warm sea's column can stay too cold.** Dry thermals would warm a column that stands more than 3.3 K colder at its foot than the air under it can reach; ours waits for storms to do it, so air that comes onto a much warmer sea holds more buoyancy than it should.
 - **Air sinks too fast in places near the equator,** where the large weather's drag on a slowly turning ground gives it more than it should; no storm grows there.
 - **The trigger's lift is read at two scales.** Kain's kick was fitted on 25 km; a storm's own place reads it over 13, and the air's path over 400.

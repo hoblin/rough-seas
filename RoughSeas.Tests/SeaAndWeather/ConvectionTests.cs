@@ -50,6 +50,21 @@ public class ConvectionTests
         Assert.Equal(MuggyAfternoon.AfterStorms().Rain.Fallen * layer / Moisture.Gravity, rainedMm, tolerance: 0.01 * rainedMm);
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-4)]
+    public void HoldsTheTopOfTheColumnWhereItWasAsItSinksAndRises(double footKelvin)
+    {
+        var air = new Air(MuggyAfternoon.AboveCelsius, humidity: 0, humidityAbove: 0);
+        air.MoveAbove(footKelvin);
+        var moved = MuggyAfternoon with { AboveCelsius = air.AboveCelsius, AloftKelvin = air.AloftKelvin };
+        static double Cape(ConvectionPlace place) => place.Food().Sounding.Cape;
+        static double TopCelsius(ConvectionPlace place) => Overhead.Lift(new SurfaceAir(Celsius: 60, Humidity: 0.02), Sea, place.AboveCelsius, place.AloftKelvin, tropics: 0).TopCelsius;
+
+        Assert.Equal(TopCelsius(MuggyAfternoon), TopCelsius(moved), precision: 6);
+        Assert.Equal(Math.Sign(-footKelvin), Math.Sign(Cape(moved) - Cape(MuggyAfternoon)));
+    }
+
     [Fact]
     public void FeedsNoneUnderAColumnThatHasSunkOntoTheAir()
     {

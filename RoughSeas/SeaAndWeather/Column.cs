@@ -15,8 +15,8 @@ public class Column(SoundingConfig config)
     /// <summary>The mean over all its air, by weight, of what is the same through the lowest kilometre and falls away evenly from there to nothing at its top, over its foot's: most of its air lies low. 0.645 in the standard atmosphere up to 11 km, 0.68 up to 16.</summary>
     public const double MeanOfFoot = 0.65;
 
-    /// <summary>What grows evenly from nothing at the lowest kilometre's top is so many times its mean at its own.</summary>
-    private const double TopOverMean = 1 / (1 - MeanOfFoot);
+    /// <summary>The same mean of what grows evenly from nothing at the lowest kilometre's top, over what it is at its own.</summary>
+    public const double MeanOfTop = 1 - MeanOfFoot;
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
 
@@ -119,7 +119,7 @@ public class Column(SoundingConfig config)
         {
             var metres = Math.Min(i * step, tropopause);
             var wayUp = Math.Max(0, metres - config.WarmsFromMetres) / (tropopause - config.WarmsFromMetres);
-            profile[i] = columnCelsius - Lapse * metres + TopOverMean * aloftKelvin * wayUp;
+            profile[i] = columnCelsius - Lapse * metres + aloftKelvin / MeanOfTop * wayUp;
         }
         return profile;
     }
