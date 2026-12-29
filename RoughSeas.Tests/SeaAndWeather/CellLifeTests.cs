@@ -56,6 +56,15 @@ public class CellLifeTests
     }
 
     [Fact]
+    public void RainsOnlyHalfOfWhatAShallowShowersCloudCondenses()
+    {
+        var cell = new ConvectionPlace(ColumnCelsius: 2, Humidity: 0.0031, SeaShare: 1, WaterCelsius: 12).Cell();
+        var millimetres = cell.RainMmPerHour(0, (cell.RainHours + cell.CutHours) / 2) * (cell.CutHours - cell.RainHours + (cell.EndHours - cell.CutHours) / 2);
+
+        Assert.InRange(millimetres, 3.4, 3.9);
+    }
+
+    [Fact]
     public void RainsLessAsItRainsOut()
     {
         var cell = MuggyAfternoon.Cell();

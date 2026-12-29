@@ -23,7 +23,7 @@ public class AirMassTests
     }
 
     private static AirMass Air(IAirSurface surface, double eastMps, double risingMps = 0) =>
-        new(Fixtures.Config().Air, surface, surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks, (_, _, _) => (eastMps, 0), _ => 1, (_, _, _) => risingMps, (_, _, _) => risingMps);
+        new(Fixtures.Config().Air, surface, surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks, (_, _, _) => (eastMps, 0), Fixtures.Config().Lows.Surface.Ratio, (_, _, _) => risingMps, (_, _, _) => risingMps);
 
     [Fact]
     public void BringsTheSeasMildnessOntoTheCoastWithAnOnshoreWind()
@@ -64,7 +64,7 @@ public class AirMassTests
     public void TakesUpMoistureOverTheSeaAsFastAsItsTopDriesIt()
     {
         var air = Air(new OpenWater(water: 20, usualAir: 20), eastMps: 10);
-        Assert.Equal(0.0115, air.At(0, 0, Now).Humidity, 4);
+        Assert.Equal(0.0105, air.At(0, 0, Now).Humidity, 4);
     }
 
     [Theory]

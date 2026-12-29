@@ -92,8 +92,7 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
             var (midX, midZ, midHours) = (x - firstX * blocks / 2, z - firstZ * blocks / 2, hours - step / 2);
             var (windX, windZ) = wind(midX, midZ, midHours);
             var under = surface.At(midX, midZ, midHours);
-            var tenMetre = surfaceRatio(under.SeaShare) * Math.Sqrt(windX * windX + windZ * windZ);
-            var taken = 1 - Math.Exp(-Mixing(under) * Math.Sqrt(tenMetre * tenMetre + config.GustMps * config.GustMps) * seconds);
+            var taken = 1 - Math.Exp(-Mixing(under, Math.Sqrt(windX * windX + windZ * windZ)) * seconds);
             path.Add((under, taken, climbing(midX, midZ, midHours)));
             left *= 1 - taken;
             (x, z, hours) = (x - windX * blocks, z - windZ * blocks, hours - step);
@@ -115,8 +114,13 @@ public class AirMass(AirConfig config, IAirSurface surface, IAirSurface here, Gl
         return new AirSample(air - usualHere, Math.Min(humidity, Saturation(air)));
     }
 
-    private double Mixing(Surface under) =>
-        under.SeaShare * config.SeaTransfer / config.BoundaryLayerMetres + (1 - under.SeaShare) / (config.LandMixingKm * 1000);
+    /// <summary>The share of itself the air gives way to what is under it in a second: over the sea by the bulk transfer in the 10 m wind, over land by the way it goes.</summary>
+    private double Mixing(Surface under, double mps)
+    {
+        double Stirred(double wind) => Math.Sqrt(wind * wind + config.GustMps * config.GustMps);
+        return under.SeaShare * config.SeaTransfer * Stirred(surfaceRatio(under.SeaShare) * mps) / config.BoundaryLayerMetres
+               + (1 - under.SeaShare) * Stirred(mps) / (config.LandMixingKm * 1000);
+    }
 
     private static double Available(Surface under) => under.SeaShare + (1 - under.SeaShare) * under.Wetness;
 

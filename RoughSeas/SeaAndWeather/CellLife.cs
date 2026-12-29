@@ -136,7 +136,8 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var end = cut + falls;
         var gustDepth = gust > 0 ? config.GustFront.DepthConstant * Math.Cbrt(kelvin / (Moisture.Gravity * cold) * Math.Pow(downburst * radius * radius / fuel, 2)) : 0;
 
-        var rained = config.PrecipitationEfficiency * food.Humidity * cloudPascals / (WaterDensity * Moisture.Gravity) * MillimetresPerMetre;
+        var condensed = Math.Max(0, food.Humidity - Moisture.Saturation(sounding.TopCelsius, sounding.ElPascals));
+        var rained = config.PrecipitationEfficiency * condensed * cloudPascals / (WaterDensity * Moisture.Gravity) * MillimetresPerMetre;
         var flashes = sounding.TopCelsius < 0
             ? config.Lightning.PerMinute(sounding.ElMetres / MetresPerKm, food.SeaShare)
               * config.Lightning.GroundShare((sounding.ElMetres - sounding.FreezingMetres) / MetresPerKm)
@@ -144,6 +145,6 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
 
         return new ConvectiveCell(x, z, hours, globe.Blocks(food.SteerX * SecondsPerHour), globe.Blocks(food.SteerZ * SecondsPerHour), radius, fuel,
             rain, cut, end, rained / (cut - rain + (end - cut) / 2), gust, gustDepth, cold, flashes, sounding.ElMetres,
-            Moisture.LatentHeat * config.PrecipitationEfficiency * food.Humidity * layerPascals / (Moisture.SpecificHeat * cloudPascals));
+            Moisture.LatentHeat * config.PrecipitationEfficiency * condensed * layerPascals / (Moisture.SpecificHeat * cloudPascals));
     }
 }
