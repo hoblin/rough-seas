@@ -2,7 +2,15 @@ using System;
 
 namespace RoughSeas.SeaAndWeather;
 
-/// <summary>The air over a place in its two layers: the lower air that brings water from the ground and the sea up to its cloud base, and the upper air over it that stores it, where clouds form.</summary>
+/// <summary>
+/// The air over a place, divided in two by what each part does, not by the layers meteorology names. The lower air
+/// delivers: it takes heat and water from the sea and the ground and brings them up. The upper air stores: it holds the
+/// water brought up, forms cloud of it and gives it back as rain. They part at the lower air's cloud base, the height its
+/// air would condense at lifted, so all cloud is the upper air's and none the lower's; fog, the lower air saturated at
+/// the ground, is its own state, not cloud. The lower air is neither the planetary boundary layer nor the mixed layer:
+/// the cloud layer of a mixed layer topped by stratocumulus is upper air here. The two meet only through
+/// <see cref="CloudBase"/>, each keeping its own state.
+/// </summary>
 public sealed class Air(LowerAir lower, UpperAir upper)
 {
     public LowerAir Lower { get; } = lower;
@@ -25,10 +33,11 @@ public sealed class Air(LowerAir lower, UpperAir upper)
 }
 
 /// <summary>
-/// The air under the clouds, mixed from the ground to its own cloud base: it takes warmth and water from the sea and the
-/// ground and hands its water up to the upper air. Cooled from below until it saturates at the ground, by cold water or
-/// cold ground, it is fog: stable, it stops delivering and holds its water itself, as droplets too small to fall, and it
-/// keeps the depth it had when it saturated.
+/// The delivering part of the air over a place (see <see cref="Air"/>): all the air from the ground up to its cloud base,
+/// one mixed body with one temperature, one day's warmth, one vapour and the water of its fog. It has no mass or depth of
+/// its own apart from that: its depth is where the upper air's foot stands, which <see cref="CloudBase"/> moves to its
+/// cloud base while the sea, the ground or the wind stirs it, and holds where it stood while it lies stable. It is fog
+/// when it is saturated at the ground: it then delivers nothing and holds its water as droplets too small to fall.
 /// </summary>
 public sealed class LowerAir(double celsius, double humidity, double dayKelvin = 0, double fog = 0)
 {

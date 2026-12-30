@@ -62,9 +62,9 @@ public interface IColumnAir
 }
 
 /// <summary>
-/// How the air over a place is divided by height: levels of equal mass, each a share of the surface pressure, from the
-/// ground up to <c>topSigma</c> of it, as weather models divide theirs (σ levels, Phillips 1957), so the levels are thin
-/// near the ground and deep aloft.
+/// How the air over a place is divided by height, the same for every place: levels of equal mass, each a share of the
+/// surface pressure, from the ground up to <c>topSigma</c> of it, as weather models divide theirs (σ levels, Phillips
+/// 1957), so they are thin near the ground and deep aloft. It holds no air itself: <see cref="UpperAir"/> fills them.
 /// </summary>
 public sealed class AirLevels(Column column, double sigmaStep, double topSigma, DropsLaw drops)
 {
@@ -81,12 +81,13 @@ public sealed class AirLevels(Column column, double sigmaStep, double topSigma, 
 }
 
 /// <summary>
-/// The air from the lower air's cloud base up: each level of it holds its own heat, as potential temperature, and its own
-/// vapour, the levels over its foot its own. Air keeps both as it moves: it climbs only with rising air, at its speed,
-/// cooling as it rises and warming as it sinks, and sinking air carries it back down and out sideways. Where a level holds
-/// more than saturation the excess condenses and its heat warms that level. The pressure at any height is the weight of
-/// the air above it, so the heights of the levels follow from their temperatures; under the foot the levels hold the
-/// lower air's.
+/// The storing part of the air over a place (see <see cref="Air"/>): all the air from the lower air's cloud base, its
+/// foot, to the top of the levels, the only air that holds cloud. Each level over the foot holds its own heat, as
+/// potential temperature, its own vapour and its own cloud water, and keeps them as it moves: they climb only with
+/// rising air, at its speed, cool as it rises and warm as it sinks, and sinking air carries them back down and out
+/// sideways. A level comes to saturation, condensing into cloud water or evaporating it, and its cloud water grows to rain
+/// by <see cref="DropsLaw"/>. The pressure at any height is the weight of the air above it, so the heights of the levels
+/// follow from their temperatures; under the foot the levels hold the lower air's, which it reads, not owns.
 /// </summary>
 public sealed class UpperAir : IColumnAir
 {

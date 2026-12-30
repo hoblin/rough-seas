@@ -12,8 +12,9 @@ public readonly record struct Crossing(double FootPascals, double LowerKg, doubl
     double EntrainedVapour, double EntrainedCloud, double EntrainedToPascals);
 
 /// <summary>
-/// The one place the two layers of the air meet. Each states itself; this says what air crosses the lower air's cloud
-/// base and which way, each portion with its heat and its water, and each layer applies its own side: what one gives, the
+/// The boundary between the delivering and the storing air (see <see cref="Air"/>), and the one place they meet. It
+/// holds no state and changes neither: each states itself; this says what air crosses the lower air's cloud base and
+/// which way, each portion with its heat and its water, and each layer applies its own side: what one gives, the
 /// other takes. Air crosses as the base moves; as entrainment draws the free air just over the base down into the lower
 /// air, an equal mass going up (the mixed layer's budget, Lilly 1968, where the free air sinking onto the base brings
 /// nothing across of itself). Where winds meet or a glide draws it, the lower air that rises into the upper air is
