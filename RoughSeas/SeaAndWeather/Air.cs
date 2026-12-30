@@ -3,13 +3,15 @@ using System;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// The air over a place, divided in two by what each part does, not by the layers meteorology names. The lower air
-/// delivers: it takes heat and water from the sea and the ground and brings them up. The upper air stores: it holds the
-/// water brought up, forms cloud of it and gives it back as rain. They part at the lower air's cloud base, the height its
-/// air would condense at lifted, so all cloud is the upper air's and none the lower's; fog, the lower air saturated at
-/// the ground, is its own state, not cloud. The lower air is neither the planetary boundary layer nor the mixed layer:
-/// the cloud layer of a mixed layer topped by stratocumulus is upper air here. The two meet only through
-/// <see cref="CloudBase"/>, each keeping its own state.
+/// The air over one place at one moment: the pair of its two layers, <see cref="LowerAir"/> under <see cref="UpperAir"/>.
+/// The layers are the model's own division by role, not the layers meteorology names: the lower air delivers heat and
+/// water from the sea and the ground, the upper air stores the water, forms all the cloud of it and gives it back as rain,
+/// and they part at the lower air's cloud base.
+/// It owns no state of its own: each layer owns its state and is the only one to change it. The processes of a stretch
+/// (the sea, the ground, the sky, the storms, the rain) are handed the pair and act on each layer through that layer's own
+/// methods; the layers meet each other only through <see cref="CloudBase"/>. The pair answers one question that needs
+/// both, how much water storms can draw from the air under a height (<see cref="TakeBelow"/>), and takes it from each
+/// through its own methods.
 /// </summary>
 public sealed class Air(LowerAir lower, UpperAir upper)
 {
@@ -33,11 +35,16 @@ public sealed class Air(LowerAir lower, UpperAir upper)
 }
 
 /// <summary>
-/// The delivering part of the air over a place (see <see cref="Air"/>): all the air from the ground up to its cloud base,
-/// one mixed body with one temperature, one day's warmth, one vapour and the water of its fog. It has no mass or depth of
-/// its own apart from that: its depth is where the upper air's foot stands, which <see cref="CloudBase"/> moves to its
-/// cloud base while the sea, the ground or the wind stirs it, and holds where it stood while it lies stable. It is fog
-/// when it is saturated at the ground: it then delivers nothing and holds its water as droplets too small to fall.
+/// The delivering layer of the air over a place (see <see cref="Air"/>): all the air from the ground up to its cloud
+/// base, as one mixed body. It is not the planetary boundary layer or the mixed layer meteorology names.
+/// It owns its temperature, its day's warmth, its vapour and its fog's water, and is the only one to change them: the sea
+/// mixes it (<see cref="MixWith"/>), the ground warms, cools and moistens it (<see cref="Follow"/>, <see cref="Stir"/>,
+/// <see cref="Moisten"/>), a slope lifts it (<see cref="Climb"/>), the sky cools it (<see cref="Radiate"/>), storms draw
+/// its vapour (<see cref="Dry"/>), rain evaporates into it (<see cref="Evaporate"/>), it comes to saturation at the ground
+/// (<see cref="Settle"/>), and it takes its side of what crosses its cloud base (<see cref="Receive"/>).
+/// Others read it through what it states: its potential temperature, its cloud base, how far it falls short of
+/// saturation, whether the wind stirs it. It owns no depth: its depth is where the upper air's foot stands, which
+/// <see cref="CloudBase"/> decides. Saturated at the ground it is fog, which delivers nothing and holds its water itself.
 /// </summary>
 public sealed class LowerAir(double celsius, double humidity, double dayKelvin = 0, double fog = 0)
 {

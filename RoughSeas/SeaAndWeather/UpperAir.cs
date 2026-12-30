@@ -62,9 +62,10 @@ public interface IColumnAir
 }
 
 /// <summary>
-/// How the air over a place is divided by height, the same for every place: levels of equal mass, each a share of the
-/// surface pressure, from the ground up to <c>topSigma</c> of it, as weather models divide theirs (σ levels, Phillips
-/// 1957), so they are thin near the ground and deep aloft. It holds no air itself: <see cref="UpperAir"/> fills them.
+/// How the air over every place is divided by height: levels of equal mass, each a share of the surface pressure, from
+/// the ground up to <c>topSigma</c> of it (σ levels, Phillips 1957), thin near the ground and deep aloft. It owns no air
+/// and no state that changes: it is the shared geometry <see cref="UpperAir"/> fills, and carries the law by which cloud
+/// water grows to rain (<see cref="DropsLaw"/>) and the column's lapse and tropopause (<see cref="Column"/>).
 /// </summary>
 public sealed class AirLevels(Column column, double sigmaStep, double topSigma, DropsLaw drops)
 {
@@ -81,13 +82,17 @@ public sealed class AirLevels(Column column, double sigmaStep, double topSigma, 
 }
 
 /// <summary>
-/// The storing part of the air over a place (see <see cref="Air"/>): all the air from the lower air's cloud base, its
-/// foot, to the top of the levels, the only air that holds cloud. Each level over the foot holds its own heat, as
-/// potential temperature, its own vapour and its own cloud water, and keeps them as it moves: they climb only with
-/// rising air, at its speed, cool as it rises and warm as it sinks, and sinking air carries them back down and out
-/// sideways. A level comes to saturation, condensing into cloud water or evaporating it, and its cloud water grows to rain
-/// by <see cref="DropsLaw"/>. The pressure at any height is the weight of the air above it, so the heights of the levels
-/// follow from their temperatures; under the foot the levels hold the lower air's, which it reads, not owns.
+/// The storing layer of the air over a place (see <see cref="Air"/>): all the air from the lower air's cloud base, its
+/// foot, to the top of the levels, the only air that holds cloud.
+/// It owns the column's surface pressure, where its foot stands, and the heat (as potential temperature), the vapour and
+/// the cloud water of each of its levels, and is the only one to change them: it stands on the pressure the field gives
+/// (<see cref="Stand"/>), takes its side of what crosses its foot and rises or sinks (<see cref="Receive"/>,
+/// <see cref="Rise"/>), gives its cloud water to rain by <see cref="DropsLaw"/>, is warmed by storms' rain
+/// (<see cref="Heat"/>), radiates (<see cref="Radiate"/>), takes rain evaporating under its cloud
+/// (<see cref="EvaporateUnderCloud"/>) and gives storms its vapour (<see cref="DryBelow"/>).
+/// Others read it through what it states: the temperature and pressure at any height, as <see cref="IColumnAir"/> for a
+/// storm's sounding; the air and water between two pressures; how far its air under its cloud falls short of saturation.
+/// The levels under its foot hold the lower air's state as it lies under it, read, not owned.
 /// </summary>
 public sealed class UpperAir : IColumnAir
 {

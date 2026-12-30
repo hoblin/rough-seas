@@ -12,17 +12,15 @@ public readonly record struct Crossing(double FootPascals, double LowerKg, doubl
     double EntrainedVapour, double EntrainedCloud, double EntrainedToPascals);
 
 /// <summary>
-/// The boundary between the delivering and the storing air (see <see cref="Air"/>), and the one place they meet. It
-/// holds no state and changes neither: each states itself; this says what air crosses the lower air's cloud base and
-/// which way, each portion with its heat and its water, and each layer applies its own side: what one gives, the
-/// other takes. Air crosses as the base moves; as entrainment draws the free air just over the base down into the lower
-/// air, an equal mass going up (the mixed layer's budget, Lilly 1968, where the free air sinking onto the base brings
-/// nothing across of itself). Where winds meet or a glide draws it, the lower air that rises into the upper air is
-/// replaced from the sides by more of the same, and loses nothing; a slope lifts it whole, cooling it, so its base comes
-/// down and its top goes over to the upper air as the base moves. Where neither the
-/// sea's or the ground's warmth nor the wind stirs it, it is cooled from below and lies stable, and stops delivering: its
-/// base holds where it stood and nothing is entrained, so cooled to saturation it is fog as deep as it was, while rising
-/// air still lifts it into cloud. A fog stirred again, over warmer water or in a fresher wind, delivers again and lifts.
+/// The boundary between the delivering and the storing air (see <see cref="Air"/>), and the one place they meet. It owns
+/// no state and changes neither layer: <see cref="Between"/> reads what each states and returns a <see cref="Crossing"/>,
+/// which air crosses the lower air's cloud base and which way, each portion with its heat and its water; each layer then
+/// applies its own side through its own method, so what one gives, the other takes.
+/// Air crosses as the base moves, and as entrainment trades equal masses across it (the free air sinking onto the base
+/// brings nothing across of itself: the mixed layer's budget, Lilly 1968). Where winds meet or a glide draws it, the lower
+/// air that rises into the upper air is replaced from the sides by more of the same. Where neither the sea's or the
+/// ground's warmth nor the wind stirs it, the lower air lies stable and delivers nothing: its base holds where it stood
+/// and nothing is entrained.
 /// </summary>
 public class CloudBase(AirConfig config)
 {
