@@ -44,15 +44,13 @@ Where two lows overlap, their pressure and their winds add up.
 A depression warns you before it arrives:
 
 - ahead of it, the wind freshens and backs, turning against the sun (from west to south-west, say, north of the equator);
-- the sky closes in: the clouds spread and thicken over it, their undersides turn grey, the day dims, and then rain begins;
+- the sky closes in: the low's cloud comes on the wind higher up, which runs faster than the low itself, so look at the horizon upwind as well as overhead; the cloud thickens, its underside turns grey and the day dims, and the rain reaches you once the dry air under the cloud has drunk the first of it;
 - the treetops sway harder and harder;
 - the waves rise, more slowly than the wind, since the sea takes hours to build.
 
 That is your time to make for shore, or to [anchor](Anchoring) far out where the waves can't [throw your vessel ashore](Mooring#thrown-ashore). Once the centre has passed, the wind veers, turning with the sun, and the sky clears. The sea goes on running high for hours after the wind drops.
 
 A high brings the opposite: light winds, a clear sky or a few small cumulus, and quiet days, the time to make a long crossing.
-
-Over a cool sea a thin grey deck of low cloud lies on most days, high or low. Read the coming of a low there from the deck: it thickens and darkens, and the day grows dimmer.
 
 ## Showers, thunderstorms and squalls
 
