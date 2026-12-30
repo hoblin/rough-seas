@@ -37,6 +37,7 @@ public class AirConfig
     public double EntrainmentMps;
     public double SigmaStep;
     public double TopSigma;
+    public DropsLaw Drops = new();
     public double LayersMeetHours;
     public GroundLaw Ground = new();
     public int DivergenceStepBlocks;

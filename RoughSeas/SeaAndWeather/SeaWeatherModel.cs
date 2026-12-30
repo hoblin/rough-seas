@@ -78,7 +78,7 @@ public class SeaWeatherModel
         var sea = new OpenSea(config.Air, config.Lows.Surface.Ratio);
         daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) => [daySwing(x, z, hours)]);
         var ground = new Ground(config.Air, (x, z, hours) => daytime.At(x, z, hours)[0], (z, hours) => climateMap.Sun(latitude(z), hours / hoursPerDay));
-        AirLevels = new AirLevels(column, config.Air.SigmaStep, config.Air.TopSigma);
+        AirLevels = new AirLevels(column, config.Air.SigmaStep, config.Air.TopSigma, config.Air.Drops);
         Convection = new Convection(config.Convection, config.Air, column, AirLevels, (x, z, hours) => Air!.At(x, z, hours), sea, ground,
             seaShare: SeaShareAt,
             waterCelsius: (x, z, hours) => Current(x, z, hours).WaterCelsius,
@@ -215,9 +215,9 @@ public class SeaWeatherModel
     /// <summary>The air's temperature less the place's usual one: what the wind has brought, less the chill of a storm's outflow.</summary>
     public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - SmallStorms.At(x, z, hours).CoolingKelvin;
 
-    /// <summary>The rain of the large weather here: what its rising air drops.</summary>
+    /// <summary>The rain of the large weather here: what its cloud water grows into.</summary>
     public double LargeRainMmPerHour(double x, double z, double hours) =>
-        new Rain(config.Air).MmPerHour(Air.At(x, z, hours), AirLevels, Rising.Converging(x, z, hours), Rising.Lifted(x, z, hours), Upglide.MetresPerSecond(x, z, hours));
+        new Rain(config.Air).MmPerHour(Air.At(x, z, hours), AirLevels, SeaShareAt(x, z));
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
     public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + SmallStorms.At(x, z, hours).RainMmPerHour;

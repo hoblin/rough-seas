@@ -8,8 +8,9 @@ namespace RoughSeas.SeaAndWeather;
 /// <param name="BandKg">The band of upper air the lower air has grown into, with its potential temperature by weight, <paramref name="BandThetaKg"/>, and its vapour; nothing where it has sunk and its top goes over to the upper air.</param>
 /// <param name="EntrainedThetaKg">The potential temperature by weight entrainment carries up, out of the lower air into the upper air's foot up to <paramref name="EntrainedToPascals"/>, and <paramref name="EntrainedVapour"/> the vapour; down where negative.</param>
 /// <param name="LiftedShare">The share of the lower air a slope or a glide lifts bodily over its base, its vapour going up with it.</param>
-public readonly record struct Crossing(double FootPascals, double LowerKg, double BandKg, double BandThetaKg, double BandVapour, double EntrainedThetaKg,
-    double EntrainedVapour, double EntrainedToPascals, double LiftedShare);
+/// <param name="BandCloud">The cloud water of that band, which evaporates in the lower air, and <paramref name="EntrainedCloud"/> what entrainment brings down of the cloud over the base.</param>
+public readonly record struct Crossing(double FootPascals, double LowerKg, double BandKg, double BandThetaKg, double BandVapour, double BandCloud, double EntrainedThetaKg,
+    double EntrainedVapour, double EntrainedCloud, double EntrainedToPascals, double LiftedShare);
 
 /// <summary>
 /// The one place the two layers of the air meet. Each states itself; this says what air crosses the lower air's cloud
@@ -28,24 +29,24 @@ public class CloudBase(AirConfig config)
         var foot = upper.PascalsAt(lower.Metres(surface, upper.TopMetres));
         var lowerKg = (surface - foot) / Moisture.Gravity;
         var (theta, humidity) = (lower.Theta(surface), lower.Humidity);
-        var (bandKg, bandThetaKg, bandVapour) = foot < was ? upper.Band(was, foot) : (0.0, 0.0, 0.0);
+        var (bandKg, bandThetaKg, bandVapour, bandCloud) = foot < was ? upper.Band(was, foot) : (0.0, 0.0, 0.0, 0.0);
         if (lowerKg > 0 && bandKg > 0)
             (theta, humidity) = ((theta * (lowerKg - bandKg) + bandThetaKg) / lowerKg, (humidity * (lowerKg - bandKg) + bandVapour) / lowerKg);
 
         var top = upper.TopPascals(upper.Levels.Count - 1);
         var entrainedTo = Math.Max(top, foot - Moisture.Gravity * upper.DensityAt(upper.MetresAt(foot)) * config.EntrainmentMps * step.Seconds);
-        var (aboveKg, aboveThetaKg, aboveVapour) = foot > was ? (0.0, 0.0, 0.0) : upper.Band(foot, entrainedTo);
-        var (entrainedTheta, entrainedVapour) = (0.0, 0.0);
+        var (aboveKg, aboveThetaKg, aboveVapour, aboveCloud) = foot > was ? (0.0, 0.0, 0.0, 0.0) : upper.Band(foot, entrainedTo);
+        var (entrainedTheta, entrainedVapour, entrainedCloud) = (0.0, 0.0, 0.0);
         if (lowerKg > 0 && aboveKg > 0)
         {
             var share = 1 - Math.Exp(-aboveKg * (1 / lowerKg + 1 / aboveKg));
             var traded = share * lowerKg * aboveKg / (lowerKg + aboveKg);
-            (entrainedTheta, entrainedVapour) = ((theta - aboveThetaKg / aboveKg) * traded, (humidity - aboveVapour / aboveKg) * traded);
+            (entrainedTheta, entrainedVapour, entrainedCloud) = ((theta - aboveThetaKg / aboveKg) * traded, (humidity - aboveVapour / aboveKg) * traded, aboveCloud / aboveKg * traded);
         }
 
         var footMetres = upper.MetresAt(foot);
         var liftedKg = upper.DensityAt(footMetres) * Math.Max(0, upper.LiftedMps(step, footMetres, config.BoundaryLayerMetres)) * step.Seconds;
         var lifted = lowerKg > 0 ? 1 - Math.Exp(-liftedKg / lowerKg) : 0;
-        return new Crossing(foot, lowerKg, bandKg, bandThetaKg, bandVapour, entrainedTheta, entrainedVapour, entrainedTo, lifted);
+        return new Crossing(foot, lowerKg, bandKg, bandThetaKg, bandVapour, bandCloud, entrainedTheta, entrainedVapour, entrainedCloud, entrainedTo, lifted);
     }
 }

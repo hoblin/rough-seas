@@ -2,6 +2,39 @@ using System;
 
 namespace RoughSeas.SeaAndWeather;
 
+/// <summary>
+/// How cloud water grows to rain: a cloud holds what condenses in drops of about 10 µm, which don't fall, until they grow
+/// to raindrops. Warm cloud water turns to rain at A q_c^α N^−β kg/kg a second, q_c its water and N its drops a cubic
+/// centimetre (Khairoutdinov and Kogan 2000, MWR 128, fitted to drop spectra under marine stratocumulus), fewer drops
+/// over the sea than over land (Miles, Verlinde and Clothiaux 2000, JAS 57), so a marine cloud rains sooner. Ice below
+/// freezing gathers into snow at a e^(b T_c) of what it holds over a threshold (Lin, Farley and Orville 1983, JCAM 22).
+/// The share of a stretch is 1 − e^(−Δt/τ), τ the water over its rate.
+/// </summary>
+public class DropsLaw
+{
+    public double WarmFactor;
+    public double WarmWaterPower;
+    public double WarmDropsPower;
+    public double MarineDropsPerCubicCentimetre;
+    public double ContinentalDropsPerCubicCentimetre;
+    public double IcePerSecond;
+    public double IcePerKelvin;
+    public double IceThreshold;
+
+    /// <summary>The share of so much cloud water, kg/kg, that grows to rain over a stretch.</summary>
+    public double Share(double celsius, double water, double seaShare, double seconds) =>
+        water > 0 ? 1 - Math.Exp(-PerSecond(celsius, water, seaShare) * seconds) : 0;
+
+    /// <summary>How fast so much cloud water grows to rain, as a share of it a second.</summary>
+    public double PerSecond(double celsius, double water, double seaShare)
+    {
+        if (water <= 0) return 0;
+        if (celsius < 0) return IcePerSecond * Math.Exp(IcePerKelvin * celsius) * Math.Max(0, water - IceThreshold) / water;
+        var drops = seaShare * MarineDropsPerCubicCentimetre + (1 - seaShare) * ContinentalDropsPerCubicCentimetre;
+        return WarmFactor * Math.Pow(water, WarmWaterPower) * Math.Pow(drops, -WarmDropsPower) / water;
+    }
+}
+
 /// <summary>What a sounding rises through: the temperature and the pressure of a column of air at each height.</summary>
 public interface IColumnAir
 {
@@ -17,8 +50,10 @@ public interface IColumnAir
 /// ground up to <c>topSigma</c> of it, as weather models divide theirs (σ levels, Phillips 1957), so the levels are thin
 /// near the ground and deep aloft.
 /// </summary>
-public sealed class AirLevels(Column column, double sigmaStep, double topSigma)
+public sealed class AirLevels(Column column, double sigmaStep, double topSigma, DropsLaw drops)
 {
+    public DropsLaw Drops => drops;
+
     public int Count { get; } = (int)Math.Round((1 - topSigma) / sigmaStep);
 
     public Column Column => column;
@@ -45,10 +80,12 @@ public sealed class UpperAir : IColumnAir
 
     private readonly double[] theta;
     private readonly double[] vapour;
+    private readonly double[] cloud;
     private readonly double[] edgeMetres;
 
-    public UpperAir(AirLevels levels, double surfacePascals, double footPascals, double[] theta, double[] vapour)
+    public UpperAir(AirLevels levels, double surfacePascals, double footPascals, double[] theta, double[] vapour, double[] cloud)
     {
+        this.cloud = cloud;
         Levels = levels;
         SurfacePascals = surfacePascals;
         FootPascals = footPascals;
@@ -74,7 +111,7 @@ public sealed class UpperAir : IColumnAir
             var shape = Math.Max(0, (pascals / surfacePascals - ShapeTop) / (1 - ShapeTop));
             vapour[level] = Math.Min(1, relativeHumidity * shape) * Moisture.Saturation(kelvin - Moisture.Kelvin, pascals);
         }
-        var air = new UpperAir(levels, surfacePascals, surfacePascals, theta, vapour);
+        var air = new UpperAir(levels, surfacePascals, surfacePascals, theta, vapour, new double[levels.Count]);
         air.FootPascals = air.PascalsAt(footMetres);
         return air;
     }
@@ -93,6 +130,11 @@ public sealed class UpperAir : IColumnAir
     public ReadOnlySpan<double> Thetas => theta;
 
     public ReadOnlySpan<double> Vapours => vapour;
+
+    public ReadOnlySpan<double> Clouds => cloud;
+
+    /// <summary>A level's cloud water, kg/kg: what has condensed and not yet grown to rain.</summary>
+    public double CloudAt(int level) => cloud[level];
 
     public double BottomPascals(int level) => SurfacePascals * Levels.BottomSigma(level);
 
@@ -118,13 +160,6 @@ public sealed class UpperAir : IColumnAir
     {
         var pascals = PascalsAt(metres);
         return KelvinAt(Containing(pascals), pascals) - Moisture.Kelvin;
-    }
-
-    /// <summary>The saturation of a level's own air at its middle: over water above freezing and over ice below, where cloud ice grows on the vapour and falls (Bergeron and Findeisen).</summary>
-    public double HoldsAt(int level)
-    {
-        var pascals = OwnMiddlePascals(level);
-        return Moisture.CloudSaturation(KelvinAt(level, pascals) - Moisture.Kelvin, pascals);
     }
 
     public int Containing(double pascals)
@@ -176,18 +211,19 @@ public sealed class UpperAir : IColumnAir
     }
 
     /// <summary>The air between two pressures and what it holds, kg/m²: its potential temperature by weight and its vapour.</summary>
-    public (double Kg, double ThetaKg, double Vapour) Band(double fromPascals, double toPascals)
+    public (double Kg, double ThetaKg, double Vapour, double Cloud) Band(double fromPascals, double toPascals)
     {
-        var (kg, thetaKg, held) = (0.0, 0.0, 0.0);
+        var (kg, thetaKg, held, water) = (0.0, 0.0, 0.0, 0.0);
         for (var level = 0; level < Levels.Count; level++)
         {
             var mass = (Math.Min(fromPascals, BottomPascals(level)) - Math.Max(toPascals, TopPascals(level))) / Moisture.Gravity;
             if (mass <= 0) continue;
             kg += mass;
             thetaKg += mass * theta[level];
+            water += mass * cloud[level];
             held += mass * vapour[level];
         }
-        return (kg, thetaKg, held);
+        return (kg, thetaKg, held, water);
     }
 
     /// <summary>The air over the place it stands on now: the column's whole mass is the surface pressure the pressure field gives there.</summary>
@@ -210,42 +246,55 @@ public sealed class UpperAir : IColumnAir
         }
     }
 
-    /// <summary>Takes its side of what crosses its foot, then rises or sinks over a stretch; says how much water, kg/m², it could no longer hold.</summary>
+    /// <summary>Takes its side of what crosses its foot, then rises or sinks over a stretch; says how much of its cloud water, kg/m², grew to rain.</summary>
     /// <param name="under">The lower air, as it is once it has taken its own side.</param>
     public double Receive(in Crossing crossing, in AirStep step, double frictionMetres, LowerAir under)
     {
         var (lowerTheta, lowerHumidity) = (under.Theta(SurfacePascals), under.Humidity);
         MoveFoot(crossing.FootPascals, lowerTheta, lowerHumidity);
-        Add(crossing.FootPascals, crossing.EntrainedToPascals, crossing.EntrainedThetaKg, crossing.EntrainedVapour);
+        Add(crossing.FootPascals, crossing.EntrainedToPascals, crossing.EntrainedThetaKg, crossing.EntrainedVapour, -crossing.EntrainedCloud);
         return Rise(step, frictionMetres, lowerTheta, lowerHumidity);
     }
 
     /// <summary>
-    /// Each level takes the air that rising or sinking brings to it from where it stood a stretch before, with its heat and
-    /// its vapour: the lower air's where that lies under its foot, and the top level's dry air from over the top. What a
-    /// level then holds beyond saturation condenses, its latent heat warming the level by L / c_p of it, of which only
-    /// 1 / (1 + (L / c_p) ∂q_s/∂T) comes out before the warmth it brings stops the rest (Smith 1990); what condenses is said
-    /// in kg/m². What the moving air leaves behind flows out sideways.
+    /// Each level takes the air that rising or sinking brings to it from where it stood a stretch before, with its heat, its
+    /// vapour and its cloud water: the lower air's where that lies under its foot, and dry air from over the top. Then each
+    /// level comes to saturation: what it holds beyond it condenses into cloud water, and its cloud water evaporates where
+    /// it holds less, the latent heat warming or cooling the level, of which only 1 / (1 + (L / c_p) ∂q_s/∂T) of the excess
+    /// comes out before the warmth it brings stops the rest (Smith 1990). Last, a share of the cloud water grows to rain,
+    /// said in kg/m². What the moving air leaves behind flows out sideways.
     /// </summary>
     public double Rise(in AirStep step, double frictionMetres, double inflowTheta, double inflowHumidity)
     {
-        var (movedTheta, movedVapour) = (new double[theta.Length], new double[vapour.Length]);
+        var moved = new (double Theta, double Vapour, double Cloud)[theta.Length];
         for (var level = FootLevel; level < Levels.Count; level++)
         {
             if (!Owns(level)) continue;
             var metres = MetresAt(OwnMiddlePascals(level));
-            var from = metres - RisingMps(step, metres, frictionMetres) * step.Seconds;
-            (movedTheta[level], movedVapour[level]) = From(from, inflowTheta, inflowHumidity);
+            moved[level] = From(metres - RisingMps(step, metres, frictionMetres) * step.Seconds, inflowTheta, inflowHumidity);
         }
         var rained = 0.0;
         for (var level = FootLevel; level < Levels.Count; level++)
         {
             if (!Owns(level)) continue;
-            (theta[level], vapour[level]) = (movedTheta[level], movedVapour[level]);
-            rained += Condense(level) * OwnMass(level);
+            (theta[level], vapour[level], cloud[level]) = moved[level];
+            Settle(level);
+            var grown = cloud[level] * Levels.Drops.Share(KelvinAt(level, OwnMiddlePascals(level)) - Moisture.Kelvin, cloud[level], step.Under.SeaShare, step.Seconds);
+            cloud[level] -= grown;
+            rained += grown * OwnMass(level);
         }
         Measure();
         return rained;
+    }
+
+    /// <summary>How fast its cloud water grows to rain now, kg/m² a second.</summary>
+    public double RainingPerSecond(double seaShare)
+    {
+        var raining = 0.0;
+        for (var level = FootLevel; level < Levels.Count; level++)
+            if (Owns(level))
+                raining += cloud[level] * OwnMass(level) * Levels.Drops.PerSecond(KelvinAt(level, OwnMiddlePascals(level)) - Moisture.Kelvin, cloud[level], seaShare);
+        return raining;
     }
 
     /// <summary>
@@ -315,37 +364,37 @@ public sealed class UpperAir : IColumnAir
         Measure();
     }
 
-    private (double Theta, double Vapour) From(double metres, double inflowTheta, double inflowHumidity)
+    private (double Theta, double Vapour, double Cloud) From(double metres, double inflowTheta, double inflowHumidity)
     {
         var foot = FootMetres;
-        if (metres <= foot) return (inflowTheta, inflowHumidity);
+        if (metres <= foot) return (inflowTheta, inflowHumidity, 0);
         var top = Levels.Count - 1;
-        if (metres >= TopMetres) return (theta[top], 0);
+        if (metres >= TopMetres) return (theta[top], 0, 0);
         var level = Containing(PascalsAt(metres));
         var middle = MetresAt(OwnMiddlePascals(level));
         if (level == FootLevel && metres < middle)
         {
             var share = (metres - foot) / (middle - foot);
-            return (inflowTheta + (theta[level] - inflowTheta) * share, inflowHumidity + (vapour[level] - inflowHumidity) * share);
+            return (inflowTheta + (theta[level] - inflowTheta) * share, inflowHumidity + (vapour[level] - inflowHumidity) * share, cloud[level] * share);
         }
         var other = metres < middle ? level - 1 : level + 1;
-        if (other < FootLevel || other > top || !Owns(other)) return (theta[level], vapour[level]);
+        if (other < FootLevel || other > top || !Owns(other)) return (theta[level], vapour[level], cloud[level]);
         var along = (metres - middle) / (MetresAt(OwnMiddlePascals(other)) - middle);
-        return (theta[level] + (theta[other] - theta[level]) * along, vapour[level] + (vapour[other] - vapour[level]) * along);
+        return (theta[level] + (theta[other] - theta[level]) * along, vapour[level] + (vapour[other] - vapour[level]) * along,
+            cloud[level] + (cloud[other] - cloud[level]) * along);
     }
 
-    /// <summary>What a level holds beyond saturation condenses, kg/kg, and warms it.</summary>
-    private double Condense(int level)
+    /// <summary>A level comes to saturation: its vapour over it condenses into cloud water, its cloud water under it evaporates, and the latent heat warms or cools it.</summary>
+    private void Settle(int level)
     {
         var pascals = OwnMiddlePascals(level);
         var celsius = KelvinAt(level, pascals) - Moisture.Kelvin;
         var holds = Moisture.CloudSaturation(celsius, pascals);
-        if (vapour[level] <= holds) return 0;
         var perKelvin = Moisture.CloudSaturation(celsius + 0.5, pascals) - Moisture.CloudSaturation(celsius - 0.5, pascals);
-        var condensed = (vapour[level] - holds) / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * perKelvin);
+        var condensed = Math.Max(-cloud[level], (vapour[level] - holds) / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * perKelvin));
         vapour[level] -= condensed;
+        cloud[level] += condensed;
         theta[level] += Moisture.LatentHeat / Moisture.SpecificHeat * condensed * Math.Pow(ReferencePascals / pascals, Kappa);
-        return condensed;
     }
 
     /// <summary>Under its foot the levels hold the lower air, mixed through: its potential temperature and its vapour.</summary>
@@ -354,7 +403,7 @@ public sealed class UpperAir : IColumnAir
         for (var level = 0; level < Levels.Count && BottomPascals(level) > FootPascals; level++)
         {
             if (Owns(level)) continue;
-            (theta[level], vapour[level]) = (lowerTheta, lowerHumidity);
+            (theta[level], vapour[level], cloud[level]) = (lowerTheta, lowerHumidity, 0);
         }
         Measure();
     }
@@ -370,15 +419,16 @@ public sealed class UpperAir : IColumnAir
                 var held = OwnMass(level);
                 theta[level] = (theta[level] * held + lowerTheta * added) / (held + added);
                 vapour[level] = (vapour[level] * held + lowerHumidity * added) / (held + added);
+                cloud[level] = cloud[level] * held / (held + added);
             }
         }
         FootPascals = footPascals;
         LieOn(lowerTheta, lowerHumidity);
     }
 
-    private void Add(double fromPascals, double toPascals, double thetaKg, double held)
+    private void Add(double fromPascals, double toPascals, double thetaKg, double held, double water)
     {
-        var (kg, _, _) = Band(fromPascals, toPascals);
+        var (kg, _, _, _) = Band(fromPascals, toPascals);
         if (kg <= 0) return;
         for (var level = 0; level < Levels.Count; level++)
         {
@@ -387,6 +437,7 @@ public sealed class UpperAir : IColumnAir
             var share = mass / kg / OwnMass(level);
             theta[level] += thetaKg * share;
             vapour[level] = Math.Max(0, vapour[level] + held * share);
+            cloud[level] = Math.Max(0, cloud[level] + water * share);
         }
         Measure();
     }

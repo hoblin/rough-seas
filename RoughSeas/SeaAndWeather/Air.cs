@@ -71,8 +71,10 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
     {
         if (crossing.LowerKg <= 0) return;
         var (kg, own) = (crossing.LowerKg, crossing.LowerKg - crossing.BandKg);
-        var theta = (Theta(surfacePascals) * own + crossing.BandThetaKg - crossing.EntrainedThetaKg) / kg;
-        Humidity = Math.Max(0, (Humidity * own + crossing.BandVapour - crossing.EntrainedVapour) / kg);
+        var evaporated = (crossing.BandCloud + crossing.EntrainedCloud) / kg;
+        var theta = (Theta(surfacePascals) * own + crossing.BandThetaKg - crossing.EntrainedThetaKg) / kg
+                    - Moisture.LatentHeat / Moisture.SpecificHeat * evaporated * Math.Pow(ReferencePascals / surfacePascals, Kappa);
+        Humidity = Math.Max(0, (Humidity * own + crossing.BandVapour - crossing.EntrainedVapour) / kg + evaporated);
         Celsius = theta * Math.Pow(surfacePascals / ReferencePascals, Kappa) - Moisture.Kelvin - DayKelvin;
         Dry(crossing.LiftedShare);
     }

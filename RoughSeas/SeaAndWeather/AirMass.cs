@@ -20,10 +20,10 @@ public interface IAirSurface
 /// <summary>An air as it reached a place, before the storms and the rain it feeds there, blended with its neighbours: its two layers' own quantities, and the place's usual temperature.</summary>
 /// <param name="SurfacePascals">The weight of its whole column.</param>
 /// <param name="FootPascals">Where the lower air ends and the upper begins: the lower air's cloud base.</param>
-/// <param name="Thetas">Each level's potential temperature, K, and <paramref name="Vapours"/> its vapour, kg/kg; under the foot, the lower air's.</param>
+/// <param name="Thetas">Each level's potential temperature, K, <paramref name="Vapours"/> its vapour and <paramref name="Clouds"/> its cloud water, kg/kg; under the foot, the lower air's.</param>
 /// <param name="RainedKgPerSquareMetre">The water it has rained on its way.</param>
 public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double SurfacePascals, double FootPascals, double[] Thetas, double[] Vapours,
-    double RainedKgPerSquareMetre, double UsualCelsius)
+    double[] Clouds, double RainedKgPerSquareMetre, double UsualCelsius)
 {
     public double WarmCelsius => Celsius + DayKelvin;
 
@@ -31,21 +31,21 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
 
     public LowerAir Lower() => new(Celsius, Humidity, DayKelvin);
 
-    public UpperAir Upper(AirLevels levels) => new(levels, SurfacePascals, FootPascals, (double[])Thetas.Clone(), (double[])Vapours.Clone());
+    public UpperAir Upper(AirLevels levels) => new(levels, SurfacePascals, FootPascals, (double[])Thetas.Clone(), (double[])Vapours.Clone(), (double[])Clouds.Clone());
 
     public static AirState Of(Air air)
     {
         var (lower, upper) = (air.Lower, air.Upper);
-        return new AirState(lower.Celsius, lower.DayKelvin, lower.Humidity, upper.SurfacePascals, upper.FootPascals, upper.Thetas.ToArray(), upper.Vapours.ToArray(), 0, 0);
+        return new AirState(lower.Celsius, lower.DayKelvin, lower.Humidity, upper.SurfacePascals, upper.FootPascals, upper.Thetas.ToArray(), upper.Vapours.ToArray(), upper.Clouds.ToArray(), 0, 0);
     }
 
     public static AirState operator *(double weight, AirState air) =>
         new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity, weight * air.SurfacePascals, weight * air.FootPascals, Scaled(weight, air.Thetas),
-            Scaled(weight, air.Vapours), weight * air.RainedKgPerSquareMetre, weight * air.UsualCelsius);
+            Scaled(weight, air.Vapours), Scaled(weight, air.Clouds), weight * air.RainedKgPerSquareMetre, weight * air.UsualCelsius);
 
     public static AirState operator +(AirState a, AirState b) => a.Thetas is null ? b :
         new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity, a.SurfacePascals + b.SurfacePascals, a.FootPascals + b.FootPascals,
-            Summed(a.Thetas, b.Thetas), Summed(a.Vapours, b.Vapours), a.RainedKgPerSquareMetre + b.RainedKgPerSquareMetre, a.UsualCelsius + b.UsualCelsius);
+            Summed(a.Thetas, b.Thetas), Summed(a.Vapours, b.Vapours), Summed(a.Clouds, b.Clouds), a.RainedKgPerSquareMetre + b.RainedKgPerSquareMetre, a.UsualCelsius + b.UsualCelsius);
 
     private static double[] Scaled(double weight, double[] values)
     {
