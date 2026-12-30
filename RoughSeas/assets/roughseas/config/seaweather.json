@@ -224,7 +224,7 @@
             "layerPatchTiles": "Not from data: a broken layer is drawn in patches about six of vanilla's 50-block cloud tiles across",
             "farSkySeconds": "Not physics: how often the sky beyond a player's snapshots is sent, out to where its clouds are drawn; the large weather's cloud changes over hours",
             "tileBlendSeconds": "Not physics: how fast vanilla's cloud tiles follow the sky, short against the half minute a cloud takes to cross a tile",
-            "fog": "Fog's extinction is 144.7 LWC^0.88 per km of its liquid water, g/m³ (Kunkel 1984, J. Climate Appl. Meteor. 23), which vanilla's distance fog takes per block; its water and share are the cloud's own at the ground, against the water's temperature at sea and the air's on land",
+            "fog": "Fog's extinction is 144.7 LWC^0.88 per km of its liquid water, g/m³ (Kunkel 1984, J. Climate Appl. Meteor. 23), which vanilla's distance fog takes per block; its water is what the lower air holds beyond saturation once cooled to the water's temperature at sea and to the air's on land",
             "rain": "Rain lets one see V = 11.6 R^-0.63 km at a contrast of 0.055 (Atlas, as Albany's 1973 thesis on optical techniques gives it), an extinction of 0.25 R^0.63 per km"
         }
     },

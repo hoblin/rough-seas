@@ -64,7 +64,7 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
 
     public double WarmCelsius => Celsius + DayKelvin;
 
-    /// <summary>How deep it stands while not in fog: up to where its air, lifted, condenses, and no higher than the top of the upper air.</summary>
+    /// <summary>Its cloud base: where its air, lifted, condenses, and no higher than the top of the upper air.</summary>
     public double Metres(double surfacePascals, double topMetres) => Math.Min(topMetres, Moisture.CloudBaseMetres(WarmCelsius, Humidity, surfacePascals));
 
     public void MixWith(double celsius, double humidity, double share)
