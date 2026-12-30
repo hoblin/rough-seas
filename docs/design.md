@@ -61,13 +61,13 @@ The global state of wind with direction and strength, of sea state, and of storm
 
 **Wind** blows from high pressure to low, the harder the steeper the difference. The planet's rotation turns it, so in the north it circles a low counter-clockwise. It is weaker over land than over sea.
 
-**Air** takes its warmth and moisture from what it has crossed in the last days: it gathers moisture over the sea and wet land and loses it as rain. A wind from the pole brings cold.
+**Air** over a place is two layers, divided by what they do. The lower air, from the ground to its cloud base, delivers: it takes the warmth and moisture of the sea and the land it has crossed in the last days and brings them up. The upper air, from that cloud base to the top of the troposphere, stores the water brought up, forms all the cloud of it and gives it back as rain; it travels on the faster wind aloft. Between them only air crosses, with its heat and its water, and nothing is lost. A wind from the pole brings cold.
 
 **Storms.** The seed places weak lows all over the world. A low deepens where cold air meets warm and over very warm sea, and fills over land and cold water. A deep low is a storm: strong wind around it, rain in it.
 
 **Showers, thunderstorms and squalls** grow from smaller seeds in the same way, over hot wet ground or where cold air pushes under warm. They are tens of kilometres across, last hours, and are worked out near players.
 
-**What the player meets.** High thin cloud comes ahead of a low, then an overcast, then dark cloud and rain; behind it the sky breaks up. A high brings clear days. Fog forms where moist air cools, as over cold water. The temperature is the place's usual one plus what the wind has brought, and in the cold the rain falls as snow. All of it goes into vanilla's own weather and temperature, so vanilla draws it and other mods read it. The world itself is generated from vanilla's temperature and rainfall.
+**What the player meets.** Clouds stand where the air condenses, and rain falls once their drops have grown and the dry air under them has drunk the first of it. A low's cloud comes on the wind aloft, faster than the low, so it shows on the horizon before its rain; a thunderstorm's tower rises before it rains. A high brings clear days or small cumulus. Fog is the lower air saturated at the ground, over cold water or on a still night. The temperature is the place's usual one plus what the wind has brought, and in the cold the rain falls as snow. All of it goes into vanilla's own weather and temperature, so vanilla draws it and other mods read it. The world itself is generated from vanilla's temperature and rainfall.
 
 **Time.** The weather of any hour is worked out from the seed and the date. A quantity that depends on the past works out the past hours it needs in the same way: three days of wind for the waves, its whole life for a low. After a night's sleep or a jump in time the weather is simply that of the new hour.
 
