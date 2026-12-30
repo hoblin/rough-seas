@@ -176,7 +176,13 @@ public class SeaWeatherModel
         return (freeX + thermalX, freeZ + thermalZ);
     }
 
-    /// <summary>The wind the upper air travels on: the free wind here, the lows' and highs' included, and the thermal wind up to the middle of its air by weight.</summary>
+    /// <summary>
+    /// The wind the upper air travels on: the free wind here, the lows' and highs' included, and the thermal wind up to the
+    /// middle of its air by weight. A conscious simplification, to be checked against what players report after release:
+    /// all the upper air rides this one wind, so the cloud ahead of a low runs ahead of it as it should, while the water
+    /// that lies low in the upper air, and a deck at its foot, move faster than the wind of their own height would carry
+    /// them. Each level on its own wind would need a life traced for each.
+    /// </summary>
     public (double X, double Z) AloftWind(double x, double z, double hours)
     {
         var (freeX, freeZ) = Pressure.Free(x, z, hours);

@@ -145,6 +145,9 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, A
         var food = Offered(here, step.X, step.Z, step.Hours, share, water, step.RisingMps);
         if (food.StormsPerHour <= 0) return;
         var storms = food.StormsPerHour * step.Seconds / SecondsPerHour;
+        // A conscious simplification: only the water storms rain leaves the air; what they condense and don't rain stays as
+        // vapour below, where a real storm throws it up into an anvil. No layer stands at the top of the troposphere to take
+        // it: that would need a wind of its own and cirrus, which vanilla can't draw.
         var rained = met.TakeBelow(food.CondensedHumidity * config.PrecipitationEfficiency * storms * food.LayerPascals / Moisture.Gravity, air.BoundaryLayerMetres);
         rain.Receive(rained);
         met.Upper.Heat(Moisture.LatentHeat * rained, food.Sounding.LclExcessKelvin);
