@@ -150,7 +150,7 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, A
         // it: that would need a wind of its own and cirrus, which vanilla can't draw.
         var rained = met.TakeBelow(food.CondensedHumidity * config.PrecipitationEfficiency * storms * food.LayerPascals / Moisture.Gravity, air.BoundaryLayerMetres);
         rain.Receive(rained);
-        met.Upper.Heat(Moisture.LatentHeat * rained, food.Sounding.LclExcessKelvin);
+        met.Upper.Heat(Moisture.LatentHeat * rained, food.Sounding.LclExcessKelvin, tropics(step.Z, step.Hours));
     }
 
     private Food Offered(in AirState here, double x, double z, double hours, double share, double water, double up)

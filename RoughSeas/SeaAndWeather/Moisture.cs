@@ -11,6 +11,12 @@ public static class Moisture
     public const double SpecificHeat = 1004.0;
     public const double LatentHeat = 2.501e6;
 
+    /// <summary>The heat vapour gives up depositing as ice, J/kg: the latent heats of condensation and of fusion, 3.34 × 10⁵.</summary>
+    public const double SublimationHeat = 2.835e6;
+
+    /// <summary>The heat of the phase water condenses to at a temperature: as droplets above freezing, as ice below, as clouds form (Wood and Field 2000).</summary>
+    public static double CloudHeat(double celsius) => celsius >= 0 ? LatentHeat : SublimationHeat;
+
     private const double BoltonPascals = 611.2;
     private const double BoltonSlope = 17.67;
     private const double BoltonCelsius = 243.5;

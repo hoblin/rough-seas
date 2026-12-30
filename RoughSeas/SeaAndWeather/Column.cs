@@ -40,7 +40,7 @@ public class Column(SoundingConfig config)
     public double KelvinOf(double joules, double surfacePascals, double columnCelsius, double tropics) =>
         joules * Moisture.Gravity / (Moisture.SpecificHeat * (surfacePascals - Pascals(surfacePascals, columnCelsius, Tropopause(tropics))));
 
-    private double Tropopause(double tropics) => config.TropopauseMetres + tropics * (config.TropicalTropopauseMetres - config.TropopauseMetres);
+    public double Tropopause(double tropics) => config.TropopauseMetres + tropics * (config.TropicalTropopauseMetres - config.TropopauseMetres);
 
     public double Pascals(double surfacePascals, double columnCelsius, double metres)
     {

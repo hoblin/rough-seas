@@ -57,15 +57,17 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     public double Shown(double share) => Optics.Shown(share);
 
     /// <summary>
-    /// How much a metre of the air at a place dims what lies behind it: the fog of the lowest air cooled at the ground, to the
-    /// water at sea and to its own temperature there on land, and the rain.
+    /// How much a metre of the air at a place dims what lies behind it: the fog of the lower air, the water it holds beyond
+    /// saturation cooled at the ground, to the water at sea and to its own temperature there on land, and the rain.
     /// </summary>
     /// <param name="groundCelsius">What the air at the ground cools to: the water at sea, the air's own temperature there on land.</param>
     public double ExtinctionPerMetre(double x, double z, double groundCelsius, double pascals)
     {
         var sample = map.Sample(x, z);
-        var (_, share, kgPerCubicMetre) = Clouds.Condenses(config, sample.Humidity, groundCelsius, pascals, liquid: true);
-        var fog = share > 0 ? share * config.FogExtinctionPerKm * Math.Pow(kgPerCubicMetre / share * GramsPerKg, config.FogExtinctionPower) : 0;
+        var holds = Moisture.Saturation(groundCelsius, pascals);
+        var condensed = Math.Max(0, sample.Humidity - holds) / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * Moisture.SaturationPerKelvin(groundCelsius, pascals));
+        var kgPerCubicMetre = pascals / (Moisture.DryGasConstant * (Moisture.Kelvin + groundCelsius)) * condensed;
+        var fog = condensed > 0 ? config.FogExtinctionPerKm * Math.Pow(kgPerCubicMetre * GramsPerKg, config.FogExtinctionPower) : 0;
         var rain = sample.RainMmPerHour > 0 ? config.RainExtinctionPerKm * Math.Pow(sample.RainMmPerHour, config.RainExtinctionPower) : 0;
         return (fog + rain) / MetresPerKm;
     }

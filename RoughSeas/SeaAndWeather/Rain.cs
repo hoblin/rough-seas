@@ -29,9 +29,7 @@ public class Rain(AirConfig config)
         var lowerShort = lower.Shortfall(lowerKg, upper.SurfacePascals);
         var (upperShort, pressureShare) = upper.ShortfallUnderCloud();
         var shortfall = lowerShort + upperShort;
-        var law = config.RainEvaporation;
-        var rate = law.PerSecond * law.RainShare * Math.Pow(Math.Sqrt(pressureShare) / law.FluxKgPerSquareMetreSecond * kilograms / step.Seconds, law.Power);
-        var evaporated = Math.Min(kilograms, shortfall * (1 - Math.Exp(-rate * step.Seconds)));
+        var evaporated = Math.Min(kilograms, shortfall * (1 - Math.Exp(-EvaporatesPerSecond(kilograms / step.Seconds, pressureShare) * step.Seconds)));
         if (shortfall > 0)
         {
             lower.Evaporate(evaporated * lowerShort / shortfall, lowerKg);
@@ -40,6 +38,21 @@ public class Rain(AirConfig config)
         Receive(kilograms - evaporated);
     }
 
-    /// <summary>The large weather's rain here now: how fast the cloud water of its upper air grows to rain.</summary>
-    public double MmPerHour(in AirState air, AirLevels levels, double seaShare) => air.Upper(levels).RainingPerSecond(seaShare) * SecondsPerHour;
+    /// <summary>The large weather's rain at the ground here now: how fast the cloud water of its upper air grows to rain, less what evaporates on its way down into the air under it, at the same rate as the air's own life has it.</summary>
+    public double MmPerHour(in AirState air, AirLevels levels, double seaShare)
+    {
+        var upper = air.Upper(levels);
+        var raining = upper.RainingPerSecond(seaShare);
+        if (raining <= 0) return 0;
+        var (upperShort, pressureShare) = upper.ShortfallUnderCloud();
+        var shortfall = air.Lower().Shortfall((upper.SurfacePascals - upper.FootPascals) / Moisture.Gravity, upper.SurfacePascals) + upperShort;
+        return Math.Max(0, raining - shortfall * EvaporatesPerSecond(raining, pressureShare)) * SecondsPerHour;
+    }
+
+    /// <summary>β, the share of its shortfall the air under a rain of so much, kg m⁻² s⁻¹, takes up a second.</summary>
+    private double EvaporatesPerSecond(double raining, double pressureShare)
+    {
+        var law = config.RainEvaporation;
+        return law.PerSecond * law.RainShare * Math.Pow(Math.Sqrt(pressureShare) / law.FluxKgPerSquareMetreSecond * raining, law.Power);
+    }
 }

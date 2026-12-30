@@ -13,7 +13,7 @@ public sealed class Air(LowerAir lower, UpperAir upper)
     public double TakeBelow(double kilograms, double metres)
     {
         var top = Upper.PascalsAt(metres);
-        var held = Lower.Humidity * (Upper.SurfacePascals - Upper.FootPascals) / Moisture.Gravity + Upper.Band(Upper.FootPascals, top).Vapour;
+        var held = (Lower.Humidity + Lower.Fog) * (Upper.SurfacePascals - Upper.FootPascals) / Moisture.Gravity + Upper.Band(Upper.FootPascals, top).Vapour;
         if (held <= 0) return 0;
         var share = Math.Clamp(kilograms / held, 0, 1);
         Lower.Dry(share);
@@ -77,8 +77,17 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
         Celsius += Moisture.LatentHeat / Moisture.SpecificHeat * condensed;
     }
 
-    /// <summary>How far so much of it, kg/m², falls short of saturation, kg/m².</summary>
-    public double Shortfall(double kilograms, double surfacePascals) => Math.Max(0, Moisture.Saturation(WarmCelsius, surfacePascals) - Humidity) * kilograms;
+    /// <summary>
+    /// How much water so much of it, kg/m², takes up before it saturates, the cold of evaporating it counted,
+    /// (q_s − q) / (1 + (L / c_p) ∂q_s/∂T): half what it lacks at the ground, since mixed up to its cloud base it lacks
+    /// nothing at its top and its shortfall falls away evenly up to there.
+    /// </summary>
+    public double Shortfall(double kilograms, double surfacePascals) =>
+        Math.Max(0, Moisture.Saturation(WarmCelsius, surfacePascals) - Humidity) / 2
+        / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * Moisture.SaturationPerKelvin(WarmCelsius, surfacePascals)) * kilograms;
+
+    /// <summary>A slope lifts it whole, or lets it down: it cools by the dry adiabat as it rises, and warms as it sinks.</summary>
+    public void Climb(double metres) => Celsius -= Moisture.DryLapse * metres;
 
     /// <summary>Takes so much evaporated rain, kg/m², into so much of it, cooled by the heat it took to evaporate.</summary>
     public void Evaporate(double water, double kilograms)
@@ -95,7 +104,7 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
         return taken;
     }
 
-    /// <summary>Takes its side of what crosses its cloud base, each portion with its heat and its water: the air of a band it has grown into, what entrainment trades, and the vapour of the air lifted over it.</summary>
+    /// <summary>Takes its side of what crosses its cloud base, each portion with its heat and its water: the air of a band it has grown into, and what entrainment trades.</summary>
     public void Receive(in Crossing crossing, double surfacePascals)
     {
         if (crossing.LowerKg <= 0) return;
@@ -105,7 +114,6 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
                     - Moisture.LatentHeat / Moisture.SpecificHeat * evaporated * Math.Pow(ReferencePascals / surfacePascals, Kappa);
         Humidity = Math.Max(0, (Humidity * own + crossing.BandVapour - crossing.EntrainedVapour) / kg + evaporated);
         Celsius = theta * Math.Pow(surfacePascals / ReferencePascals, Kappa) - Moisture.Kelvin - DayKelvin;
-        Dry(crossing.LiftedShare);
     }
 
     /// <summary>Its potential temperature, K: what it would come to brought to 1000 hPa with no heat exchanged, the same through all of it, mixed as it is.</summary>

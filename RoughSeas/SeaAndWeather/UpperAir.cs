@@ -257,27 +257,50 @@ public sealed class UpperAir : IColumnAir
     }
 
     /// <summary>
-    /// Each level takes the air that rising or sinking brings to it from where it stood a stretch before, with its heat, its
-    /// vapour and its cloud water: the lower air's where that lies under its foot, and dry air from over the top. Then each
-    /// level comes to saturation: what it holds beyond it condenses into cloud water, and its cloud water evaporates where
-    /// it holds less, the latent heat warming or cooling the level, of which only 1 / (1 + (L / c_p) ∂q_s/∂T) of the excess
-    /// comes out before the warmth it brings stops the rest (Smith 1990). Last, a share of the cloud water grows to rain,
-    /// said in kg/m². What the moving air leaves behind flows out sideways.
+    /// The air rises or sinks over a stretch, carrying its heat, its vapour and its cloud water across the faces of the
+    /// levels as much air as crosses them, ρ w Δt, so what one level gives the next takes; the lower air's rises into its
+    /// foot where winds meet or a glide draws it, and dry air comes down from over the top. Rising air the faces don't carry
+    /// on flows out sideways, and air flows in from the sides where they carry more, as more of the same. Then each level
+    /// comes to saturation, and a share of its cloud water grows to rain, said in kg/m².
     /// </summary>
     public double Rise(in AirStep step, double frictionMetres, double inflowTheta, double inflowHumidity)
     {
-        var moved = new (double Theta, double Vapour, double Cloud)[theta.Length];
-        for (var level = FootLevel; level < Levels.Count; level++)
+        var count = Levels.Count;
+        var crossing = new double[count + 1];
+        for (var face = FootLevel + 1; face <= count; face++)
         {
-            if (!Owns(level)) continue;
-            var metres = MetresAt(OwnMiddlePascals(level));
-            moved[level] = From(metres - RisingMps(step, metres, frictionMetres) * step.Seconds, inflowTheta, inflowHumidity);
+            var pascals = face == count ? TopPascals(count - 1) : BottomPascals(face);
+            var metres = MetresAt(pascals);
+            crossing[face] = DensityAt(metres) * RisingMps(step, metres, frictionMetres) * step.Seconds;
+        }
+        var foot = FootMetres;
+        crossing[FootLevel] = Math.Max(0, DensityAt(foot) * RisingMps(step with { ClimbMps = 0 }, foot, frictionMetres) * step.Seconds);
+        var steps = 1;
+        for (var level = FootLevel; level < count; level++)
+        {
+            var mass = OwnMass(level);
+            if (mass <= 0) continue;
+            steps = Math.Max(steps, (int)Math.Ceiling(Math.Max(Math.Abs(crossing[level]), Math.Abs(crossing[level + 1])) / mass));
+        }
+        for (var i = 0; i < steps; i++)
+        {
+            var (thetaWas, vapourWas, cloudWas) = ((double[])theta.Clone(), (double[])vapour.Clone(), (double[])cloud.Clone());
+            for (var level = FootLevel; level < count; level++)
+            {
+                var mass = OwnMass(level);
+                if (mass <= 0) continue;
+                var (up, down) = (Math.Max(0, crossing[level]) / steps / mass, Math.Max(0, -crossing[level + 1]) / steps / mass);
+                var below = level == FootLevel ? (inflowTheta, inflowHumidity, 0.0) : (thetaWas[level - 1], vapourWas[level - 1], cloudWas[level - 1]);
+                var above = level + 1 < count ? (thetaWas[level + 1], vapourWas[level + 1], cloudWas[level + 1]) : (thetaWas[level], 0.0, 0.0);
+                theta[level] += up * (below.Item1 - thetaWas[level]) + down * (above.Item1 - thetaWas[level]);
+                vapour[level] += up * (below.Item2 - vapourWas[level]) + down * (above.Item2 - vapourWas[level]);
+                cloud[level] += up * (below.Item3 - cloudWas[level]) + down * (above.Item3 - cloudWas[level]);
+            }
         }
         var rained = 0.0;
-        for (var level = FootLevel; level < Levels.Count; level++)
+        for (var level = FootLevel; level < count; level++)
         {
             if (!Owns(level)) continue;
-            (theta[level], vapour[level], cloud[level]) = moved[level];
             Settle(level);
             var grown = cloud[level] * Levels.Drops.Share(KelvinAt(level, OwnMiddlePascals(level)) - Moisture.Kelvin, cloud[level], step.Under.SeaShare, step.Seconds);
             cloud[level] -= grown;
@@ -296,7 +319,7 @@ public sealed class UpperAir : IColumnAir
             if (!Owns(level)) continue;
             var pascals = OwnMiddlePascals(level);
             var own = OwnMass(level);
-            kg += Math.Max(0, Moisture.Saturation(KelvinAt(level, pascals) - Moisture.Kelvin, pascals) - vapour[level]) * own;
+            kg += Lacks(level, pascals) * own;
             weighted += own * pascals / SurfacePascals;
             mass += own;
         }
@@ -312,12 +335,19 @@ public sealed class UpperAir : IColumnAir
         {
             if (!Owns(level)) continue;
             var pascals = OwnMiddlePascals(level);
-            var lacks = Math.Max(0, Moisture.Saturation(KelvinAt(level, pascals) - Moisture.Kelvin, pascals) - vapour[level]);
-            var taken = kilograms * lacks / shortfall;
+            var taken = kilograms * Lacks(level, pascals) / shortfall;
             vapour[level] += taken;
             theta[level] -= Moisture.LatentHeat / Moisture.SpecificHeat * taken * Math.Pow(ReferencePascals / pascals, Kappa);
         }
         Measure();
+    }
+
+    /// <summary>How much a level's air takes up before it saturates, kg/kg, the cold of evaporating it counted: (q_s − q) / (1 + (L / c_p) ∂q_s/∂T).</summary>
+    private double Lacks(int level, double pascals)
+    {
+        var celsius = KelvinAt(level, pascals) - Moisture.Kelvin;
+        return Math.Max(0, Moisture.Saturation(celsius, pascals) - vapour[level])
+               / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * Moisture.SaturationPerKelvin(celsius, pascals));
     }
 
     /// <summary>How fast its cloud water grows to rain now, kg/m² a second.</summary>
@@ -334,14 +364,16 @@ public sealed class UpperAir : IColumnAir
     /// How fast air rises at a height. Where winds meet and where a slope lifts it, as fast as the friction layer's flow
     /// converges below that height, and over the friction layer what continuity leaves, the rising air flowing out
     /// sideways evenly by pressure up to the top: ρ w falls as p − p_top. A low's glide over colder air is the free
-    /// troposphere's own ascent, its value that of the middle troposphere, laid out as the first baroclinic mode,
-    /// sin(π (p_s − p) / (p_s − p_top)) (Holton and Hakim's two-level model, where ω is reckoned at the middle).
+    /// troposphere's own ascent, its value that of the middle troposphere, its ω laid out as the first baroclinic mode,
+    /// sin(π (p_s − p) / (p_s − p_top)) (Holton and Hakim's two-level model, where ω is reckoned at the middle), so w
+    /// goes as that over the density.
     /// </summary>
     public double RisingMps(in AirStep step, double metres, double frictionMetres)
     {
         if (metres >= TopMetres) return 0;
         var (pascals, top) = (PascalsAt(metres), TopPascals(Levels.Count - 1));
-        var mode = Math.Sin(Math.PI * (SurfacePascals - pascals) / (SurfacePascals - top));
+        var middle = (SurfacePascals + top) / 2;
+        var mode = Math.Sin(Math.PI * (SurfacePascals - pascals) / (SurfacePascals - top)) * DensityAt(MetresAt(middle)) / DensityAt(metres);
         var continuity = 1.0;
         if (metres > frictionMetres)
         {
@@ -351,11 +383,9 @@ public sealed class UpperAir : IColumnAir
         return (step.ConvergeMps * Math.Min(1, metres / frictionMetres) + step.ClimbMps) * continuity + step.GlideMps * mode;
     }
 
-    /// <summary>How fast the air the slope and the glide lift rises at a height: what of it carries the air under it bodily, with nothing flowing in sideways to take its place.</summary>
-    public double LiftedMps(in AirStep step, double metres, double frictionMetres) => RisingMps(step with { ConvergeMps = 0 }, metres, frictionMetres);
 
-    /// <summary>The heat of rain, J/m², warms it: first all of it, by as much as its foot is colder than what rises into it, then by height, most aloft, as the warmth of a moist adiabat lies.</summary>
-    public void Heat(double joules, double footShortKelvin)
+    /// <summary>The heat of rain, J/m², warms its troposphere: first all of it, by as much as its foot is colder than what rises into it, then by height, most under the tropopause, as the warmth of a moist adiabat lies.</summary>
+    public void Heat(double joules, double footShortKelvin, double tropics)
     {
         var (mass, weighted) = (0.0, 0.0);
         var weights = new double[Levels.Count];
@@ -363,9 +393,11 @@ public sealed class UpperAir : IColumnAir
         for (var level = 0; level < Levels.Count; level++)
         {
             var own = OwnMass(level);
-            if (own <= 0) continue;
+            if (own <= 0 || MetresAt(OwnMiddlePascals(level)) > column.Tropopause(tropics)) continue;
             var metres = MetresAt(OwnMiddlePascals(level));
-            weights[level] = Math.Clamp((metres - column.WarmsFromMetres) / (column.TropopauseMetres - column.WarmsFromMetres), 0, 1);
+            var tropopause = column.Tropopause(tropics);
+            if (metres > tropopause) continue;
+            weights[level] = Math.Max(0, (metres - column.WarmsFromMetres) / (tropopause - column.WarmsFromMetres));
             mass += own;
             weighted += own * weights[level];
         }
@@ -374,7 +406,7 @@ public sealed class UpperAir : IColumnAir
         var rest = joules - Moisture.SpecificHeat * mass * even;
         for (var level = 0; level < Levels.Count; level++)
         {
-            if (OwnMass(level) <= 0) continue;
+            if (OwnMass(level) <= 0 || MetresAt(OwnMiddlePascals(level)) > column.Tropopause(tropics)) continue;
             var kelvin = even + (weighted > 0 ? rest * weights[level] / (Moisture.SpecificHeat * weighted) : rest / (Moisture.SpecificHeat * mass));
             theta[level] += kelvin * Math.Pow(ReferencePascals / OwnMiddlePascals(level), Kappa);
         }
@@ -397,26 +429,6 @@ public sealed class UpperAir : IColumnAir
         Measure();
     }
 
-    private (double Theta, double Vapour, double Cloud) From(double metres, double inflowTheta, double inflowHumidity)
-    {
-        var foot = FootMetres;
-        if (metres <= foot) return (inflowTheta, inflowHumidity, 0);
-        var top = Levels.Count - 1;
-        if (metres >= TopMetres) return (theta[top], 0, 0);
-        var level = Containing(PascalsAt(metres));
-        var middle = MetresAt(OwnMiddlePascals(level));
-        if (level == FootLevel && metres < middle)
-        {
-            var share = (metres - foot) / (middle - foot);
-            return (inflowTheta + (theta[level] - inflowTheta) * share, inflowHumidity + (vapour[level] - inflowHumidity) * share, cloud[level] * share);
-        }
-        var other = metres < middle ? level - 1 : level + 1;
-        if (other < FootLevel || other > top || !Owns(other)) return (theta[level], vapour[level], cloud[level]);
-        var along = (metres - middle) / (MetresAt(OwnMiddlePascals(other)) - middle);
-        return (theta[level] + (theta[other] - theta[level]) * along, vapour[level] + (vapour[other] - vapour[level]) * along,
-            cloud[level] + (cloud[other] - cloud[level]) * along);
-    }
-
     /// <summary>A level comes to saturation: its vapour over it condenses into cloud water, its cloud water under it evaporates, and the latent heat warms or cools it.</summary>
     private void Settle(int level)
     {
@@ -424,10 +436,11 @@ public sealed class UpperAir : IColumnAir
         var celsius = KelvinAt(level, pascals) - Moisture.Kelvin;
         var holds = Moisture.CloudSaturation(celsius, pascals);
         var perKelvin = Moisture.CloudSaturation(celsius + 0.5, pascals) - Moisture.CloudSaturation(celsius - 0.5, pascals);
-        var condensed = Math.Max(-cloud[level], (vapour[level] - holds) / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * perKelvin));
+        var heat = Moisture.CloudHeat(celsius);
+        var condensed = Math.Max(-cloud[level], (vapour[level] - holds) / (1 + heat / Moisture.SpecificHeat * perKelvin));
         vapour[level] -= condensed;
         cloud[level] += condensed;
-        theta[level] += Moisture.LatentHeat / Moisture.SpecificHeat * condensed * Math.Pow(ReferencePascals / pascals, Kappa);
+        theta[level] += heat / Moisture.SpecificHeat * condensed * Math.Pow(ReferencePascals / pascals, Kappa);
     }
 
     /// <summary>Under its foot the levels hold the lower air, mixed through: its potential temperature and its vapour.</summary>
