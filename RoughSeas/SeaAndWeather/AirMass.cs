@@ -17,29 +17,45 @@ public interface IAirSurface
     double UsualCelsius(double x, double z, double hours);
 }
 
-/// <summary>An air as it reached a place, before the storms and the rain it feeds there, blended with its neighbours: <see cref="Air"/>'s own quantities, and the place's usual temperature.</summary>
-/// <param name="RainedKgPerKg">The water it has rained on its way.</param>
-/// <param name="HumidityAbove">All the vapour of the column over it, kg for each kg of it.</param>
-public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double AboveCelsius, double AloftKelvin, double LiftedMetres, double RainedKgPerKg, double UsualCelsius,
-    double HumidityAbove)
+/// <summary>An air as it reached a place, before the storms and the rain it feeds there, blended with its neighbours: its two layers' own quantities, and the place's usual temperature.</summary>
+/// <param name="FootMetres">Where the lower air ends and the upper begins: the lower air's cloud base.</param>
+/// <param name="Levels">The upper air's vapour at each level, kg/kg; under its foot, the lower air's.</param>
+/// <param name="RainedKgPerSquareMetre">The water it has rained on its way.</param>
+public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double AboveCelsius, double AloftKelvin, double FootMetres, double[] Levels,
+    double RainedKgPerSquareMetre, double UsualCelsius)
 {
     public double WarmCelsius => Celsius + DayKelvin;
 
-    /// <summary>What the wind has brought: its temperature less the place's usual one, the day's warmth apart, which the game adds itself.</summary>
     public double WarmthCelsius => Celsius - UsualCelsius;
 
-    /// <summary>How much of the kilometre stands above its own cloud base, lifted as far as it has been: its top reaches it first.</summary>
-    public double CloudShare(AirConfig config) =>
-        Math.Clamp(1 - (Moisture.CloudBaseMetres(WarmCelsius, Humidity, config.SurfacePascals) - LiftedMetres) / config.BoundaryLayerMetres, 0, 1);
+    public LowerAir Lower() => new(Celsius, Humidity, DayKelvin);
 
-    public static AirState Of(Air air) => new(air.Celsius, air.DayKelvin, air.Humidity, air.AboveCelsius, air.AloftKelvin, air.LiftedMetres, 0, 0, air.HumidityAbove);
+    public UpperAir Upper(AirLevels levels) => new(levels, AboveCelsius, AloftKelvin, FootMetres, (double[])Levels.Clone());
 
-    public static AirState operator *(double weight, AirState air) => new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity,
-        weight * air.AboveCelsius, weight * air.AloftKelvin, weight * air.LiftedMetres, weight * air.RainedKgPerKg, weight * air.UsualCelsius, weight * air.HumidityAbove);
+    public static AirState Of(Air air)
+    {
+        var (lower, upper) = (air.Lower, air.Upper);
+        var levels = upper.Humidities.ToArray();
+        for (var level = 0; level < levels.Length && !upper.Owns(level); level++) levels[level] = lower.Humidity;
+        return new AirState(lower.Celsius, lower.DayKelvin, lower.Humidity, upper.AboveCelsius, upper.AloftKelvin, upper.FootMetres, levels, 0, 0);
+    }
 
-    public static AirState operator +(AirState a, AirState b) => new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity,
-        a.AboveCelsius + b.AboveCelsius, a.AloftKelvin + b.AloftKelvin, a.LiftedMetres + b.LiftedMetres, a.RainedKgPerKg + b.RainedKgPerKg, a.UsualCelsius + b.UsualCelsius,
-        a.HumidityAbove + b.HumidityAbove);
+    public static AirState operator *(double weight, AirState air)
+    {
+        var levels = new double[air.Levels.Length];
+        for (var level = 0; level < levels.Length; level++) levels[level] = weight * air.Levels[level];
+        return new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity, weight * air.AboveCelsius, weight * air.AloftKelvin,
+            weight * air.FootMetres, levels, weight * air.RainedKgPerSquareMetre, weight * air.UsualCelsius);
+    }
+
+    public static AirState operator +(AirState a, AirState b)
+    {
+        if (a.Levels is null) return b;
+        var levels = new double[a.Levels.Length];
+        for (var level = 0; level < levels.Length; level++) levels[level] = a.Levels[level] + b.Levels[level];
+        return new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity, a.AboveCelsius + b.AboveCelsius, a.AloftKelvin + b.AloftKelvin,
+            a.FootMetres + b.FootMetres, levels, a.RainedKgPerSquareMetre + b.RainedKgPerSquareMetre, a.UsualCelsius + b.UsualCelsius);
+    }
 }
 
 /// <summary>
@@ -51,7 +67,7 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
 /// <param name="wind">The wind that carries the air at a place and hour, and how it rises there.</param>
 /// <param name="far">What lies under the rest of it, over a coarser grid.</param>
 public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe globe, int cellBlocks, Func<double, double, double, AirStep> wind,
-    OpenSea sea, Ground ground, Sky sky, Convection storms, Column column)
+    OpenSea sea, Ground ground, Sky sky, Convection storms, Column column, AirLevels levels)
 {
     private const int CacheLimit = 16384;
     private const double SecondsPerHour = 3600;
@@ -101,20 +117,21 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var celsius = far.UsualCelsius(x, z, hours);
         var held = (start.SeaShare + (1 - start.SeaShare) * start.Wetness) * Moisture.Saturation(start.Celsius, config.SurfacePascals);
         var humidity = Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals));
-        var above = column.VapourOver(config.SurfacePascals, celsius, 0, config.BoundaryLayerMetres);
-        var air = new Air(celsius, humidity, humidity / Moisture.Saturation(celsius, config.SurfacePascals) * above.Holds);
+        var lower = new LowerAir(celsius, humidity);
+        var share = humidity / Moisture.Saturation(celsius, config.SurfacePascals);
+        var air = new Air(lower, UpperAir.Start(levels, celsius, share, lower.Metres(config.SurfacePascals, levels.TopMetres)));
         var rain = new Rain(config, column);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
-            sea.Meet(air, steps[i]);
-            ground.Meet(air, steps[i]);
-            sky.Meet(air, steps[i]);
-            air.Lift(steps[i].RisingMps * steps[i].Seconds);
+            var metres = air.Upper.FootMetres;
+            sea.Meet(air.Lower, steps[i], metres);
+            ground.Meet(air.Lower, steps[i], metres);
+            sky.Meet(air, steps[i], rain);
             if (i == 0) break;
             storms.Meet(air, steps[i], rain);
             rain.Meet(air, steps[i]);
         }
-        return AirState.Of(air) with { RainedKgPerKg = rain.Fallen, UsualCelsius = usual };
+        return AirState.Of(air) with { RainedKgPerSquareMetre = rain.Fallen, UsualCelsius = usual };
     }
 
     /// <summary>The way that brought an air here, latest stretch first, back to where what it carried from before no longer counts; leaves the place and hour it began at.</summary>

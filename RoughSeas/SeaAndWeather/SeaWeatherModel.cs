@@ -81,12 +81,13 @@ public class SeaWeatherModel
             tropics: (z, hours) => Belts.Tropics(Globe.Degrees(z), hours),
             lift: RisingHere,
             steering: CellSteering);
+        AirLevels = new AirLevels(column, config.Air.SurfacePascals, config.Air.LevelMetres, column.TropopauseMetres);
         Air = new AirMass(config.Air, surface, coarseSurface, Globe, climateMap.Static.CellBlocks, (x, z, hours) =>
         {
             var at = coarse.At(x, z, hours);
             return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]);
-        }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column);
-        Clouds = new Clouds(config.Sky, config.Air, column);
+        }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column, AirLevels);
+        Clouds = new Clouds(config.Sky, config.Air, column, AirLevels);
         CloudNodeBlocks = climateMap.Static.CellBlocks / CloudNodesAnAirCell;
         clouds = new Lattice(CloudNodeBlocks, CloudSlotHours, true, (x, z, hours) =>
         {
@@ -122,6 +123,8 @@ public class SeaWeatherModel
     public ConvectiveStorms SmallStorms { get; }
 
     public Clouds Clouds { get; }
+
+    public AirLevels AirLevels { get; }
 
     /// <summary>How far apart the large weather's cloud is worked out.</summary>
     public int CloudNodeBlocks { get; }
@@ -183,7 +186,8 @@ public class SeaWeatherModel
     public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - SmallStorms.At(x, z, hours).CoolingKelvin;
 
     /// <summary>The rain of the large weather here: what its rising air drops.</summary>
-    public double LargeRainMmPerHour(double x, double z, double hours) => new Rain(config.Air, Convection.Column).MmPerHour(Air.At(x, z, hours), RisingHere(x, z, hours));
+    public double LargeRainMmPerHour(double x, double z, double hours) =>
+        new Rain(config.Air, Convection.Column).MmPerHour(Air.At(x, z, hours), AirLevels, Rising.Converging(x, z, hours), Rising.Lifted(x, z, hours), Upglide.MetresPerSecond(x, z, hours));
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
     public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + SmallStorms.At(x, z, hours).RainMmPerHour;

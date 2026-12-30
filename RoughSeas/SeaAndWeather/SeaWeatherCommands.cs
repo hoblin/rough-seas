@@ -344,11 +344,11 @@ public static class SeaWeatherCommands
         var air = weather.Air.At(pos.X, pos.Z, hours);
         var lines = new List<string>
         {
-            $"air {air.WarmCelsius:0.0} °C, {air.Humidity * 1000:0.00} g/kg, column over it {air.HumidityAbove * 1000:0.00} g/kg, its foot {air.AboveCelsius:0.0} °C, aloft {air.AloftKelvin:+0.0;-0.0} K, lifted {air.LiftedMetres:0} m",
+            $"lower air {air.WarmCelsius:0.0} °C, {air.Humidity * 1000:0.00} g/kg, up to its cloud base at {air.FootMetres:0} m; upper air's foot {air.AboveCelsius:0.0} °C, aloft {air.AloftKelvin:+0.0;-0.0} K",
             "cloud: layer cover τ, cumulus cover τ m: " + Cloud(weather.CloudsAt(pos.X, pos.Z, hours)),
             "m: °C, of saturation, in cloud, τ"
         };
-        lines.AddRange(weather.Clouds.Levels(air).Where((_, i) => i % 5 == 0)
+        lines.AddRange(weather.Clouds.Levels(air).Where(level => !level.Low || level.Metres % 500 < 100)
             .Select(level => $"{level.Metres,6:0}{(level.Low ? "*" : " ")}: {level.Celsius,6:0.0}, {level.Saturation,5:0.00}, {level.Share,4:0.00}, {level.OpticalDepth,6:0.00}"));
         return string.Join("\n", lines);
     }

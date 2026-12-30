@@ -93,10 +93,10 @@ public class CloudOptics
 
 /// <summary>
 /// What an air condenses through the column over it: at each height, the share of it in cloud and the water held there,
-/// from how near its water comes to saturation, as Wood and Field (2000) measured it from aircraft. The lowest kilometre
-/// is lifted as far as it has been; the column over it holds its vapour falling away with height and its own temperature.
+/// from how near its water comes to saturation, as Wood and Field (2000) measured it from aircraft: the lower air up to its
+/// cloud base, lifted dry, and over it each level of the upper air at the column's own temperature.
 /// </summary>
-public class Clouds(SkyConfig config, AirConfig air, Column column)
+public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels levels)
 {
     private const double Rounding = 1e-9;
 
@@ -124,20 +124,24 @@ public class Clouds(SkyConfig config, AirConfig air, Column column)
     public IEnumerable<CloudLevel> Levels(AirState here)
     {
         var step = column.StepMetres;
-        var vapour = column.VapourOver(air.SurfacePascals, here.AboveCelsius, here.AloftKelvin, air.BoundaryLayerMetres);
-        for (var metres = step / 2; metres < air.BoundaryLayerMetres; metres += step)
+        for (var metres = step / 2; metres < here.FootMetres; metres += step)
         {
             var (humidity, celsius, pascals) = Lifted(here, metres);
-            yield return Level(metres + here.LiftedMetres, true, humidity, celsius, pascals);
+            yield return Level(metres, true, humidity, celsius, pascals, Math.Min(step, here.FootMetres - metres + step / 2));
         }
-        for (var metres = air.BoundaryLayerMetres + here.LiftedMetres + step / 2; metres < vapour.TopMetres; metres += step)
-            yield return Level(metres, false, vapour.At(metres, here.HumidityAbove), vapour.CelsiusAt(metres), vapour.PascalsAt(metres));
+        var upper = here.Upper(levels);
+        for (var level = upper.FootLevel; level < levels.Count; level++)
+        {
+            if (!upper.Owns(level)) continue;
+            var middle = upper.OwnMiddle(level);
+            yield return Level(middle, false, upper.HumidityAt(level), upper.CelsiusAt(middle), upper.PascalsAt(middle), levels.Top(level) - upper.OwnBottom(level));
+        }
     }
 
-    private CloudLevel Level(double metres, bool low, double humidity, double celsius, double pascals)
+    private CloudLevel Level(double metres, bool low, double humidity, double celsius, double pascals, double thickMetres)
     {
         var (saturation, share, kgPerCubicMetre) = Condenses(config, humidity, celsius, pascals);
-        return new CloudLevel(metres, low, celsius, saturation, share, config.Optics.OpticalDepth(kgPerCubicMetre * column.StepMetres, celsius < 0));
+        return new CloudLevel(metres, low, celsius, saturation, share, config.Optics.OpticalDepth(kgPerCubicMetre * thickMetres, celsius < 0));
     }
 
     /// <summary>
@@ -163,12 +167,9 @@ public class Clouds(SkyConfig config, AirConfig air, Column column)
 
     private static double InCloud(double depth, double cover) => cover > Rounding ? depth / cover : 0;
 
-    /// <summary>The lowest kilometre at a height in it, lifted as far as it has been: its water and the temperature it would have dry.</summary>
-    private (double Humidity, double Celsius, double Pascals) Lifted(in AirState here, double metres)
-    {
-        var height = metres + here.LiftedMetres;
-        return (here.Humidity, here.WarmCelsius - Moisture.DryLapse * height, column.Pascals(air.SurfacePascals, here.WarmCelsius, height));
-    }
+    /// <summary>The lower air at a height in it: its water and the temperature it has there, mixed dry.</summary>
+    private (double Humidity, double Celsius, double Pascals) Lifted(in AirState here, double metres) =>
+        (here.Humidity, here.WarmCelsius - Moisture.DryLapse * metres, column.Pascals(air.SurfacePascals, here.WarmCelsius, metres));
 
     /// <summary>Cloud at heights one over another: touching ones overlap as much as they can, ones with clear air between at random (Geleyn and Hollingsworth 1979).</summary>
     private sealed class Overlap
@@ -187,7 +188,6 @@ public class Clouds(SkyConfig config, AirConfig air, Column column)
     }
 }
 
-/// <param name="Metres">Its height, the lowest kilometre's as far as it has been lifted.</param>
-/// <param name="Low">Whether it is of the lowest kilometre.</param>
+/// <param name="Low">Whether it is of the lower air.</param>
 /// <param name="Saturation">Its water over what it holds saturated.</param>
 public readonly record struct CloudLevel(double Metres, bool Low, double Celsius, double Saturation, double Share, double OpticalDepth);
