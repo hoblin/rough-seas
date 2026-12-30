@@ -59,6 +59,17 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
 
     public void Dry(double share) => Humidity *= 1 - share;
 
+    /// <summary>How far so much of it, kg/m², falls short of saturation, kg/m².</summary>
+    public double Shortfall(double kilograms, double surfacePascals) => Math.Max(0, Moisture.Saturation(WarmCelsius, surfacePascals) - Humidity) * kilograms;
+
+    /// <summary>Takes so much evaporated rain, kg/m², into so much of it, cooled by the heat it took to evaporate.</summary>
+    public void Evaporate(double water, double kilograms)
+    {
+        if (kilograms <= 0) return;
+        Humidity += water / kilograms;
+        Celsius -= Moisture.LatentHeat / Moisture.SpecificHeat * water / kilograms;
+    }
+
     public double Take(double humidity)
     {
         var taken = Math.Clamp(humidity, 0, Humidity);

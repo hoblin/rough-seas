@@ -20,6 +20,14 @@ public class SeaWeatherConfig
     public SkyConfig Sky = new();
 }
 
+public class RainEvaporationLaw
+{
+    public double PerSecond;
+    public double RainShare;
+    public double FluxKgPerSquareMetreSecond;
+    public double Power;
+}
+
 public class AirConfig
 {
     public double StepHours;
@@ -38,6 +46,7 @@ public class AirConfig
     public double SigmaStep;
     public double TopSigma;
     public DropsLaw Drops = new();
+    public RainEvaporationLaw RainEvaporation = new();
     public double LayersMeetHours;
     public GroundLaw Ground = new();
     public int DivergenceStepBlocks;

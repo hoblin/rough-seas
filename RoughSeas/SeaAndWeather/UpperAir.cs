@@ -287,6 +287,39 @@ public sealed class UpperAir : IColumnAir
         return rained;
     }
 
+    /// <summary>How far its air under its lowest cloud falls short of saturation, kg/m², and the mean of p / p_s there by weight.</summary>
+    public (double Kg, double PressureShare) ShortfallUnderCloud()
+    {
+        var (kg, weighted, mass) = (0.0, 0.0, 0.0);
+        for (var level = FootLevel; level < Levels.Count && cloud[level] <= 0; level++)
+        {
+            if (!Owns(level)) continue;
+            var pascals = OwnMiddlePascals(level);
+            var own = OwnMass(level);
+            kg += Math.Max(0, Moisture.Saturation(KelvinAt(level, pascals) - Moisture.Kelvin, pascals) - vapour[level]) * own;
+            weighted += own * pascals / SurfacePascals;
+            mass += own;
+        }
+        return (kg, mass > 0 ? weighted / mass : 1);
+    }
+
+    /// <summary>Takes so much evaporated rain, kg/m², into its air under its lowest cloud, each level by what it falls short of saturation, cooled by the heat it took to evaporate.</summary>
+    public void EvaporateUnderCloud(double kilograms)
+    {
+        var (shortfall, _) = ShortfallUnderCloud();
+        if (shortfall <= 0 || kilograms <= 0) return;
+        for (var level = FootLevel; level < Levels.Count && cloud[level] <= 0; level++)
+        {
+            if (!Owns(level)) continue;
+            var pascals = OwnMiddlePascals(level);
+            var lacks = Math.Max(0, Moisture.Saturation(KelvinAt(level, pascals) - Moisture.Kelvin, pascals) - vapour[level]);
+            var taken = kilograms * lacks / shortfall;
+            vapour[level] += taken;
+            theta[level] -= Moisture.LatentHeat / Moisture.SpecificHeat * taken * Math.Pow(ReferencePascals / pascals, Kappa);
+        }
+        Measure();
+    }
+
     /// <summary>How fast its cloud water grows to rain now, kg/m² a second.</summary>
     public double RainingPerSecond(double seaShare)
     {

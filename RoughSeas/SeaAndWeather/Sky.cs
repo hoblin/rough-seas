@@ -18,7 +18,7 @@ public class Sky(AirConfig config, Column column, Func<double, double, double> t
         upper.Stand(surface, lower.Theta(surface), lower.Humidity);
         var crossing = cloudBase.Between(lower, upper, step);
         lower.Receive(crossing, surface);
-        rain.Receive(upper.Receive(crossing, step, config.BoundaryLayerMetres, lower));
+        rain.Fall(air, upper.Receive(crossing, step, config.BoundaryLayerMetres, lower), step);
         var inTropics = tropics(step.Z, step.Hours);
         var kelvin = column.KelvinOf(config.ColumnCoolingWatts * step.Seconds, surface, lower.Celsius, inTropics);
         lower.Radiate(kelvin);
