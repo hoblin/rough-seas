@@ -65,7 +65,8 @@ public class SeaWeatherModel
         coarse = new Lattice(config.Air.CoarseNodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
         {
             var (windX, windZ) = Pressure.BoundaryLayer(x, z, hours);
-            return [windX, windZ, coarseRising.Converging(x, z, hours), coarseRising.Lifted(x, z, hours), Upglide!.MetresPerSecond(x, z, hours)];
+            var (aloftX, aloftZ) = CellSteering(x, z, hours);
+            return [windX, windZ, coarseRising.Converging(x, z, hours), coarseRising.Lifted(x, z, hours), Upglide!.MetresPerSecond(x, z, hours), aloftX, aloftZ];
         });
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius, (x, z) => Current(x, z, 0).WarmthCelsius ?? 0);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
@@ -86,6 +87,10 @@ public class SeaWeatherModel
         {
             var at = coarse.At(x, z, hours);
             return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]);
+        }, (x, z, hours) =>
+        {
+            var at = coarse.At(x, z, hours);
+            return new AirStep(x, z, hours, at[5], at[6], 0, default, at[2], at[3], at[4]);
         }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column, AirLevels);
         Clouds = new Clouds(config.Sky, config.Air, column, AirLevels);
         CloudNodeBlocks = climateMap.Static.CellBlocks / CloudNodesAnAirCell;
