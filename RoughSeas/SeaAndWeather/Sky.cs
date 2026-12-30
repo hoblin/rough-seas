@@ -3,24 +3,27 @@ using System;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// What lies over the lowest kilometre of air: drier air it draws in at its top, the faster where the winds at the ground
-/// part and the air over it sinks, and the cold of space it radiates to. Sinking warms the column by the dry adiabat, and so
-/// does rising cool it, but for the share of the air in cloud, whose own condensing keeps it as warm as the moist one.
+/// What happens between the two layers and over them: the column stands on the pressure the field gives, the two meet at
+/// the cloud base, the upper air rises or sinks, carrying its heat and its water, and both radiate to space.
 /// </summary>
-/// <param name="tropics">How far inside the Hadley cell a place stands. Outside it the column comes to rest on the air's own temperature, its warmth carried aloft making up for what it radiates; inside, only what rises into it warms it.</param>
+/// <param name="tropics">How far inside the Hadley cell a place stands. Outside it the column comes to rest on the air's own temperature, its warmth carried aloft making up for what it radiates; inside, only what rises into it warms it, and it cools until it meets the lower air's top on the lapse of the column.</param>
 public class Sky(AirConfig config, Column column, Func<double, double, double> tropics)
 {
-    public void Meet(Air air, in AirStep step)
+    private readonly CloudBase cloudBase = new(config);
+
+    /// <param name="stirred">Whether the sea or the ground under it stirs the lower air from below, so that it delivers.</param>
+    public void Meet(Air air, in AirStep step, Rain rain, bool stirred)
     {
-        var lift = step.ConvergeMps + step.ClimbMps;
-        var seconds = step.Seconds;
-        double Share(double mps) => 1 - Math.Exp(-Math.Max(0, mps) * seconds / config.BoundaryLayerMetres);
-        double Overhead() => config.VapourJustAboveOverMean * air.HumidityAbove / config.VapourOfColumnOverKilometre;
-        air.MixUp((air.Humidity - Overhead()) * Share(config.EntrainmentMps));
-        air.SpreadUnder(Share(-step.ConvergeMps), Overhead() * Share(-step.ConvergeMps));
-        air.Gather(air.Humidity * Share(step.ConvergeMps) * (1 - AirState.Of(air).CloudShare(config)));
-        air.MoveAbove(-lift * step.Seconds * column.SinkingWarmsKelvinPerMetre(air.WarmCelsius, config.SurfacePascals, lift > 0 ? AirState.Of(air).CloudShare(config) : 0));
+        var (lower, upper) = (air.Lower, air.Upper);
+        var surface = step.SurfacePascals > 0 ? step.SurfacePascals : upper.SurfacePascals;
+        upper.Stand(surface, lower);
+        lower.Climb(step.ClimbMps * step.Seconds);
+        var crossing = cloudBase.Between(lower, upper, step, stirred);
+        lower.Receive(crossing, surface);
         var inTropics = tropics(step.Z, step.Hours);
-        air.Radiate(column.KelvinOf(config.ColumnCoolingWatts * step.Seconds, config.SurfacePascals, air.AboveCelsius, inTropics), inTropics * column.MixedKelvin);
+        rain.Fall(air, upper.Receive(crossing, step, config.BoundaryLayerMetres, column.Tropopause(inTropics), lower), step);
+        var kelvin = column.KelvinOf(config.ColumnCoolingWatts * step.Seconds, surface, lower.Celsius, inTropics);
+        lower.Radiate(kelvin);
+        upper.Radiate(kelvin, lower.Celsius - inTropics * column.MixedKelvin(upper.FootMetres), inTropics);
     }
 }

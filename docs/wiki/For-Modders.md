@@ -26,6 +26,16 @@ Where a page touches physics, it says what the mod does and links [The science b
 
 If you build on these pages, or need something they don't give, tell us on the [issue tracker](https://github.com/hoblin/rough-seas/issues).
 
+### The sky
+
+Clouds and fog follow from the weather ([The look of the sea](The-Look-of-the-Sea), [the science](The-Science-of-the-Weather#the-sky)), and the air over a place is two layers, the lower delivering, the upper storing and forming the cloud ([the science](The-Science-of-the-Weather#the-air)).
+
+- `config/seaweather.json`'s `air` gained `sigmaStep` and `topSigma` (the upper air's levels of equal mass), `layersMeetHours` (how far back each layer meets the other's own air), `drops` (how cloud water grows to rain and cloud ice falls) and `rainEvaporation` (how rain evaporates under its cloud). `boundaryLayerMetres` is now the friction layer's alone, and the air storms draw on; the lower air's depth is its own cloud base. `vapourScaleMetres` is gone: each of the upper air's levels keeps its own vapour.
+- `config/seaweather.json` gained `sky`: what share of air at a share of saturation is in cloud and what water it holds, the cloud's optics, the cumulus, how tiles are laid out and blend, and the fog's and the rain's extinction. `vanilla.cloudSpeedPerMps` and `vanilla.stormCloudBrightness` are gone.
+- `SeaSample.Clouds` gives the large weather's cloud at a place: the layer's and the cumulus' cover and optical depth, and how deep the cumulus stand. `SeaSample.Humidity` is the lower air's water at the ground, its vapour and its fog's, kg/kg. A storm's cells and light rain carry the water their cloud holds (`ConvectiveCell.CloudKgPerSquareMetre`, `LightRain.CloudKgPerSquareMetre`). The sea map's snapshots are `SeaMapSnapshot` version 10.
+- Vanilla's weather patterns no longer set the clouds, the scene's brightness or the fog out to where a player's clouds are drawn; beyond its snapshots the server sends each player the far sky, the large weather's cloud and wind alone (`SkyField`, on the same channel) ([Reading the weather](Reading-the-Weather#changing-it)). `GetClimateAt(pos)`'s `RainCloudOverlay` is still the rain's cloud, as before.
+- On the server, `/seas sky` lists a place's cloud height by height, `/seas cloudiness` how often it is clear and overcast, `/seas fog` the nearest sea in fog, `/seas series` the cloud beside the rest of the weather, and `/seas draw clouds|sky` and `/seas film clouds|sky` the large weather's cloud, and that cloud under the rain and the storms; on a client, `.sky` the sky drawn over the player.
+
 ### Weather from pressure
 
 The wind, the storms and the rain follow from one field of pressure over the world, and the air carries its warmth and moisture with the wind ([Wind and waves](Wind-and-Waves#wind), [Storms](Storms), [the science](The-Science-of-the-Weather)).

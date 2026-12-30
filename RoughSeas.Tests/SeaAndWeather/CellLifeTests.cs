@@ -16,6 +16,27 @@ public class CellLifeTests
     private const double AMoment = 0.01;
 
     [Fact]
+    public void TowersFromItsCloudBaseToItsTopBeforeItRains()
+    {
+        var cell = MuggyAfternoon.Cell();
+
+        Assert.True(cell.CloudKgPerSquareMetre > 0);
+        Assert.Equal(cell.BaseMetres, cell.TowerMetres(cell.StartHours), 6);
+        Assert.Equal(cell.TopMetres, cell.TowerMetres(cell.TopHours), 6);
+        Assert.True(cell.TopHours < cell.RainHours);
+        Assert.Equal(cell.TopMetres, cell.TowerMetres(cell.RainHours), 6);
+    }
+
+    [Fact]
+    public void RaisesOnlyAFieldOfCumulusWhereWarmAirAloftCapsItsThermals()
+    {
+        const double cappingKelvin = 12, afternoon = 14;
+
+        Assert.Null(MuggyAfternoon.Convection().ShallowCumulus(0, 0, afternoon));
+        Assert.NotNull((MuggyAfternoon with { AloftKelvin = cappingKelvin }).Convection().ShallowCumulus(0, 0, afternoon));
+    }
+
+    [Fact]
     public void LivesAsLongAsThunderstormCellsWereSeenTo()
     {
         var cell = MuggyAfternoon.Cell();

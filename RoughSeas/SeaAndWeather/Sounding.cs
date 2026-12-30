@@ -29,6 +29,15 @@ public readonly record struct Sounding(
     double Dcape)
 {
     public bool Deep => Cape > 0 && ElMetres > LfcMetres;
+
+    /// <summary>The temperature at its cloud's base.</summary>
+    public double BaseCelsius => ParcelCelsius - Moisture.DryLapse * LclMetres;
+
+    /// <summary>The vapour its cloud condenses out of air of this humidity from its base to its top, kg/kg.</summary>
+    public double Condensed(double humidity) => Math.Max(0, humidity - Moisture.Saturation(TopCelsius, ElPascals));
+
+    /// <summary>The water its cloud holds over a square metre: an adiabatic cloud's, half what its rising air condenses from its base to its top.</summary>
+    public double CloudKgPerSquareMetre(double humidity) => Condensed(humidity) * (LclPascals - ElPascals) / Moisture.Gravity / 2;
 }
 
 /// <param name="Humidity">Specific humidity, kg/kg.</param>

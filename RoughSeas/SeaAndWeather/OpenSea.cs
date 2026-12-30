@@ -9,14 +9,16 @@ public class OpenSea(AirConfig config, Func<double, double> surfaceRatio)
     private const double VapourLightness = 0.61;
 
     /// <summary>The share of the air the sea makes its own over a stretch.</summary>
-    public double Share(in AirStep step) =>
-        1 - Math.Exp(-step.Under.SeaShare * config.SeaTransfer * config.Gusty(surfaceRatio(step.Under.SeaShare) * step.Mps) * step.Seconds / config.BoundaryLayerMetres);
+    public double Share(in AirStep step) => Share(step, config.BoundaryLayerMetres);
 
-    public void Meet(Air air, in AirStep step) =>
-        air.MixWith(step.Under.WaterCelsius, Moisture.Saturation(step.Under.WaterCelsius, config.SurfacePascals), Share(step));
+    private double Share(in AirStep step, double metres) => step.Under.SeaShare <= 0 ? 0 : metres <= 0 ? 1 :
+        1 - Math.Exp(-step.Under.SeaShare * config.SeaTransfer * config.Gusty(surfaceRatio(step.Under.SeaShare) * step.Mps) * step.Seconds / metres);
+
+    public void Meet(LowerAir air, in AirStep step, double metres) =>
+        air.MixWith(step.Under.WaterCelsius, Moisture.Saturation(step.Under.WaterCelsius, step.SurfacePascals > 0 ? step.SurfacePascals : config.SurfacePascals), Share(step, metres));
 
     /// <summary>Whether air lying on it rises from it: warmer or moister at the water, and so lighter.</summary>
     public bool Stirs(in AirState air, double waterCelsius) =>
         waterCelsius - air.WarmCelsius
-        + VapourLightness * (Moisture.Kelvin + air.WarmCelsius) * (Moisture.Saturation(waterCelsius, config.SurfacePascals) - air.Humidity) > 0;
+        + VapourLightness * (Moisture.Kelvin + air.WarmCelsius) * (Moisture.Saturation(waterCelsius, air.SurfacePascals) - air.Humidity) > 0;
 }

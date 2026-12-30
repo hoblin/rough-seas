@@ -15,7 +15,10 @@ public class ColumnTests
 
     private static SurfaceAir Air(double celsius, double vapourGramsPerKg) => new(celsius, vapourGramsPerKg / Grams);
 
-    private static Sounding Lifted(SurfaceAir air, double columnCelsius, double aloftKelvin = 0) => Column.Lift(air, Sea, columnCelsius, aloftKelvin, tropics: 0);
+    private const double ColumnShare = 0.5, FootMetres = 1000;
+
+    private static Sounding Lifted(SurfaceAir air, double columnCelsius, double aloftKelvin = 0) =>
+        Column.Lift(air, ConvectionPlace.Aloft(columnCelsius, ColumnShare, FootMetres, aloftKelvin));
 
     [Fact]
     public void HoldsAsMuchVapourInSaturatedAirAsTheTablesSay()
@@ -24,6 +27,17 @@ public class ColumnTests
 
         Assert.Equal(tabulatedGramsAt20Celsius, Moisture.Saturation(20, Sea) * Grams, tolerance: 0.1);
         Assert.Equal(tabulatedGramsAtFreezing, Moisture.Saturation(0, Sea) * Grams, tolerance: 0.1);
+    }
+
+    /// <summary>Saturated over ice at −20 °C the vapour presses 103.2 Pa, over water 125.4 Pa (Buck 1981, JAM 20): 0.63 and 0.77 g/kg at sea level.</summary>
+    [Fact]
+    public void SaturatesCloudOverIceAtLessVapourThanOverWaterBelowFreezing()
+    {
+        const double frostCelsius = -20, overIceGrams = 0.63, overWaterGrams = 0.77, tolerance = 0.01, thawCelsius = 5;
+
+        Assert.Equal(overIceGrams, Moisture.CloudSaturation(frostCelsius, Sea) * Grams, tolerance);
+        Assert.Equal(overWaterGrams, Moisture.Saturation(frostCelsius, Sea) * Grams, tolerance);
+        Assert.Equal(Moisture.Saturation(thawCelsius, Sea), Moisture.CloudSaturation(thawCelsius, Sea));
     }
 
     [Fact]

@@ -8,7 +8,7 @@ namespace RoughSeas.SeaAndWeather;
 
 public abstract class WeatherLayer(string code, string unit, double low, double high) : PictureScale(code, unit, low, high)
 {
-    public static readonly WeatherLayer[] All = [new Pressure(), new LandHeat(), new Wind(), new Warmth(), new Rain(), new Humidity(), new Cape(), new Showers(), new Lightning()];
+    public static readonly WeatherLayer[] All = [new Pressure(), new LandHeat(), new Wind(), new Warmth(), new Rain(), new Humidity(), new Cape(), new Showers(), new Lightning(), new Cloudiness(), new Sky()];
 
     /// <summary>The grid it is drawn on, in blocks; the climate map's cells unless it says otherwise.</summary>
     public virtual int? StepBlocks => null;
@@ -105,7 +105,9 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
         /// Each storm where it is: the ground its cells' rain crossed over the last hours as a pale swath, the edge of each downpour
         /// and of its light rain in its kind's colour, and a bolt while it strikes.
         /// </summary>
-        public override void Overlay(SeaWeatherModel model, double hours, MapView view)
+        public override void Overlay(SeaWeatherModel model, double hours, MapView view) => Storms(model, hours, view);
+
+        public static void Storms(SeaWeatherModel model, double hours, MapView view)
         {
             var reach = view.RadiusBlocks * Math.Sqrt(2);
             var storms = model.SmallStorms.Reaching(view.CentreX - reach, view.CentreZ - reach, view.CentreX + reach, view.CentreZ + reach, hours - TrailHours, hours);
@@ -154,6 +156,45 @@ public abstract class WeatherLayer(string code, string unit, double low, double 
         }
 
         public override double Value(SeaWeatherModel model, double x, double z, double hours) => model.SmallStorms.At(x, z, hours).RainMmPerHour;
+    }
+
+    /// <summary>The large weather's cloud under the rain that falls, the large weather's and the storms', and the storms themselves, as the showers' film draws them.</summary>
+    private class Sky() : Cloudiness("sky", "share of daylight the large weather's cloud keeps from the ground, under rain by its strength and the storms' edges")
+    {
+        private const double TraceMmPerHour = 0.1;
+        private const double HeavyMmPerHour = 20;
+
+        public override void Overlay(SeaWeatherModel model, double hours, MapView view)
+        {
+            var step = StepBlocks ?? 25;
+            var size = (float)step * view.PixelsPerBlock;
+            using var paint = new SKPaint();
+            for (var z = view.CentreZ - view.RadiusBlocks; z < view.CentreZ + view.RadiusBlocks; z += step)
+            for (var x = view.CentreX - view.RadiusBlocks; x < view.CentreX + view.RadiusBlocks; x += step)
+            {
+                var rain = model.RainMmPerHour(x + step / 2.0, z + step / 2.0, hours);
+                if (rain < TraceMmPerHour) continue;
+                paint.Color = new SKColor(40, 200, 120, (byte)(60 + 160 * Math.Sqrt(Math.Min(1, rain / HeavyMmPerHour))));
+                var corner = view.Pixel(x, z);
+                view.Canvas.DrawRect(corner.X, corner.Y, size, size, paint);
+            }
+            Showers.Storms(model, hours, view);
+        }
+    }
+
+    /// <summary>The large weather's cloud and its field of cumulus, as the share of the daylight it keeps from the ground: clear sky white, the thicker the cloud the darker; the showers' and thunderstorms' own clouds are not in it.</summary>
+    private class Cloudiness(string code = "clouds", string unit = "share of daylight the large weather's cloud keeps from the ground") : WeatherLayer(code, unit, 0, 1)
+    {
+        private const double Clear = 0.01;
+        private static readonly SKColor[] Darkening = [new(235, 235, 235), new(150, 170, 200), new(70, 90, 140), new(25, 20, 60)];
+
+        public override int? StepBlocks => 25;
+
+        public override int RadiusBlocks => 1000;
+
+        public override SKColor Colour(double value) => value < Clear ? SKColors.White : Ramp(Math.Clamp(value, 0, 1), Darkening);
+
+        public override double Value(SeaWeatherModel model, double x, double z, double hours) => 1 - model.CloudsAt(x, z, hours).Transmits(model.CloudOptics);
     }
 
     private class Lightning() : WeatherLayer("lightning", "ground strikes a km² an hour", 0, 2)

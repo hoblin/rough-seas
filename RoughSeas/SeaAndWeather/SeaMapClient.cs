@@ -12,7 +12,7 @@ public class SeaMapClient(SeaWeatherSystem sea, ICoreClientAPI capi)
 {
     public void Start()
     {
-        capi.Network.GetChannel(SeaWeatherSystem.Channel).SetMessageHandler<SeaMapSnapshot>(Receive);
+        capi.Network.GetChannel(SeaWeatherSystem.Channel).SetMessageHandler<SeaMapSnapshot>(Receive).SetMessageHandler<SkyField>(Receive);
         capi.Event.MapRegionLoaded += (_, region) => Restore(region, sea);
         capi.Event.MapRegionUnloaded += (coord, _) => Forget(coord.X, coord.Y);
     }

@@ -4,11 +4,11 @@ namespace RoughSeas.SeaAndWeather;
 
 /// <summary>What an air offers a shower or a thunderstorm to grow on.</summary>
 /// <param name="AirCelsius">The air's temperature, which a gust front runs into.</param>
-/// <param name="ColumnCelsius">The temperature at the ground the column over it stands on.</param>
+/// <param name="LayerPascals">The weight of the air storms draw on, the friction layer, Pa.</param>
 /// <param name="Humidity">Its specific humidity, kg/kg.</param>
 /// <param name="TriggerKelvin">The kick the large-scale lift gives a parcel at its cloud base (Kain 2004).</param>
 /// <param name="Stirring">Whether the ground or the sea sends thermals up through it.</param>
-public readonly record struct Food(Sounding Sounding, double AirCelsius, double ColumnCelsius, double Humidity, double SeaShare, double LiftMps, double TriggerKelvin,
+public readonly record struct Food(Sounding Sounding, double AirCelsius, double LayerPascals, double Humidity, double SeaShare, double LiftMps, double TriggerKelvin,
     bool Stirring)
 {
     /// <summary>The wind a storm moves with, m/s toward east.</summary>
@@ -27,6 +27,9 @@ public readonly record struct Food(Sounding Sounding, double AirCelsius, double 
     /// where it is buoyant. Without thermals it lies among air as warm as itself, and only the lift can raise it.
     /// </summary>
     public bool Triggered => Sounding.Deep && (Stirring ? Sounding.LclExcessKelvin + TriggerKelvin >= 0 : Math.Min(0, Sounding.LclExcessKelvin) + TriggerKelvin > 0);
+
+    /// <summary>Whether what rises is shallow convection, a field of small cumulus rather than a storm: set off, but its cloud no deeper than deep convection's least.</summary>
+    public bool Shallow(double deepPascals) => Triggered && Sounding.LclPascals - Sounding.ElPascals <= deepPascals;
 }
 
 public class ConvectionConfig
@@ -100,7 +103,7 @@ public class FlashLaw
 /// it to rest by the heat of their rain, as far as its water feeds them. The rain a player meets, the water the air loses
 /// and the heat its column gains are the same rain, but for the lift that kicks it off, which the air's way reads coarser.
 /// </summary>
-public class Convection(ConvectionConfig config, AirConfig air, Column column, Func<double, double, double, AirState> airAt, OpenSea sea, Ground ground,
+public class Convection(ConvectionConfig config, AirConfig air, Column column, AirLevels levels, Func<double, double, double, AirState> airAt, OpenSea sea, Ground ground,
     Func<double, double, double> seaShare, Func<double, double, double, double> waterCelsius, Func<double, double, double> tropics,
     Func<double, double, double, double> lift,
     Func<double, double, double, (double X, double Z)> steering)
@@ -114,7 +117,14 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
     public (double X, double Z) Steering(double x, double z, double hours) => steering(x, z, hours);
 
     /// <summary>The air at a place lifted through the column over it.</summary>
-    public Sounding Sounding(double x, double z, double hours) => Lifted(airAt(x, z, hours), z, hours);
+    public Sounding Sounding(double x, double z, double hours)
+    {
+        var here = airAt(x, z, hours);
+        return Lifted(here, here.Upper(levels));
+    }
+
+    /// <summary>The sounding of the shallow cumulus thermals raise here, if they do.</summary>
+    public Sounding? ShallowCumulus(double x, double z, double hours) => At(x, z, hours) is var food && food.Shallow(config.DeepPascals) ? food.Sounding : null;
 
     public Food At(double x, double z, double hours)
     {
@@ -135,23 +145,26 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         var food = Offered(here, step.X, step.Z, step.Hours, share, water, step.RisingMps);
         if (food.StormsPerHour <= 0) return;
         var storms = food.StormsPerHour * step.Seconds / SecondsPerHour;
-        var rained = met.TakeFromAll(food.CondensedHumidity * config.PrecipitationEfficiency * storms);
+        // A conscious simplification: only the water storms rain leaves the air; what they condense and don't rain stays as
+        // vapour below, where a real storm throws it up into an anvil. No layer stands at the top of the troposphere to take
+        // it: that would need a wind of its own and cirrus, which vanilla can't draw.
+        var rained = met.TakeBelow(food.CondensedHumidity * config.PrecipitationEfficiency * storms * food.LayerPascals / Moisture.Gravity, air.BoundaryLayerMetres);
         rain.Receive(rained);
-        met.WarmAbove(column.WarmthOf(rained, air.SurfacePascals, here.AboveCelsius, air.BoundaryLayerMetres, tropics(step.Z, step.Hours)), food.Sounding.LclExcessKelvin);
+        met.Upper.Heat(Moisture.LatentHeat * rained, food.Sounding.LclExcessKelvin, tropics(step.Z, step.Hours));
     }
 
     private Food Offered(in AirState here, double x, double z, double hours, double share, double water, double up)
     {
-        var sounding = Lifted(here, z, hours);
-        var food = new Food(sounding, here.WarmCelsius, here.AboveCelsius, here.Humidity, share, up, config.Trigger.Kelvin(up, sounding.LclMetres),
+        var over = here.Upper(levels);
+        var sounding = Lifted(here, over);
+        var layer = sounding.SurfacePascals - over.PascalsAt(air.BoundaryLayerMetres);
+        var food = new Food(sounding, here.WarmCelsius, layer, here.Humidity, share, up, config.Trigger.Kelvin(up, sounding.LclMetres),
             Stirs(here, x, z, hours, share, water));
-        if (!food.Triggered || sounding.LclPascals - sounding.ElPascals <= config.DeepPascals) return food;
+        if (!food.Triggered || food.Shallow(config.DeepPascals)) return food;
         var cloud = sounding.LclPascals - sounding.ElPascals;
-        var layer = sounding.SurfacePascals - column.Pascals(sounding.SurfacePascals, here.AboveCelsius, air.BoundaryLayerMetres);
-        var condensed = Math.Max(0, here.Humidity - Moisture.Saturation(sounding.TopCelsius, sounding.ElPascals));
+        var condensed = sounding.Condensed(here.Humidity);
         var stabilises = Moisture.LatentHeat * config.PrecipitationEfficiency * condensed * layer / (Moisture.SpecificHeat * cloud);
-        var baseCelsius = sounding.ParcelCelsius - Moisture.DryLapse * sounding.LclMetres;
-        var cloudKelvin = Moisture.Kelvin + (baseCelsius + sounding.TopCelsius) / 2;
+        var cloudKelvin = Moisture.Kelvin + (sounding.BaseCelsius + sounding.TopCelsius) / 2;
         var warmerThanColumn = sounding.Cape * cloudKelvin / (Moisture.Gravity * (sounding.ElMetres - sounding.LclMetres));
         var spentInAStretch = 1 - Math.Exp(-air.StepHours / config.AdjustmentHours);
         var wanted = warmerThanColumn / stabilises * spentInAStretch;
@@ -159,8 +172,10 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         return food with { CondensedHumidity = condensed, StormsPerHour = fed / air.StepHours };
     }
 
-    private Sounding Lifted(in AirState here, double z, double hours) =>
-        column.Lift(new SurfaceAir(here.WarmCelsius, here.Humidity), air.SurfacePascals, here.AboveCelsius, here.AloftKelvin, tropics(z, hours));
+    private Sounding Lifted(in AirState here, UpperAir over) => column.Lift(new SurfaceAir(here.WarmCelsius, here.Humidity), over);
+
+    /// <summary>Whether what lies under an air on a stretch of its way stirs it from below, the sea or the ground: unstirred, the surface cools it from below and it lies stable.</summary>
+    public bool Stirs(in AirState here, in AirStep step) => Stirs(here, step.X, step.Z, step.Hours, step.Under.SeaShare, step.Under.WaterCelsius);
 
     private bool Stirs(in AirState here, double x, double z, double hours, double share, double water) =>
         share >= MostlySea ? sea.Stirs(here, water) : ground.Stirs(here, x, z, hours);

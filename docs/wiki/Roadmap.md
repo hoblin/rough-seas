@@ -182,7 +182,7 @@ What lies below.
 Ideas not yet planned:
 
 - **The sea's sound, redone** from real recordings: the open sea, the surf and the whitecaps, each heard where it is.
-- **The sea's own warnings.** Fog over cold [currents](Currents), and life gathering where cold water wells up.
+- **The sea's own warnings.** Life gathering where cold water wells up.
 
 - **Crewed ships.** A big ship for several players: one at the helm, one on the sails, one bailing, one on the anchor, one on lookout. A single player can still sail it, slower and at more risk, and if nobody holds the helm, wind and current turn it.
 - **The clockmaker's vessel.** The fastest boat of all, driven by a paddle wheel or a clockwork screw, which only a clockmaker can build and anyone can sail, the way only a hunter makes the best bows.

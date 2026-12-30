@@ -3,139 +3,166 @@ using System;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// The lowest kilometre of air over a place, and the one keeper of its heat and water: whatever warms, dries or moistens
-/// it does so through here, and what is taken from it is handed back as an amount, to go on somewhere else.
+/// The air over one place at one moment: the pair of its two layers, <see cref="LowerAir"/> under <see cref="UpperAir"/>.
+/// The layers are the model's own division by role, not the layers meteorology names: the lower air delivers heat and
+/// water from the sea and the ground, the upper air stores the water, forms all the cloud of it and gives it back as rain,
+/// and they part at the lower air's cloud base.
+/// It owns no state of its own: each layer owns its state and is the only one to change it. The processes of a stretch
+/// (the sea, the ground, the sky, the storms, the rain) are handed the pair and act on each layer through that layer's own
+/// methods. Over a stretch the layers meet through <see cref="CloudBase"/>, and the lower air rising where winds meet flows into the upper air's foot in <see cref="UpperAir.Rise"/>. The pair answers one question that needs
+/// both, how much water storms can draw from the air under a height (<see cref="TakeBelow"/>), and takes it from each
+/// through its own methods.
 /// </summary>
-/// <param name="celsius">Its temperature where its life begins, and so the column's over it.</param>
-/// <param name="humidity">Its vapour there, kg/kg.</param>
-/// <param name="humidityAbove">The vapour the column over it holds there.</param>
-public class Air(double celsius, double humidity, double humidityAbove)
+public sealed class Air(LowerAir lower, UpperAir upper)
+{
+    public LowerAir Lower { get; } = lower;
+
+    public UpperAir Upper { get; } = upper;
+
+    /// <summary>Gives up so much vapour, kg/m², out of its air below a height, of each layer by what it holds there, and says how much it could.</summary>
+    public double TakeBelow(double kilograms, double metres)
+    {
+        var top = Upper.PascalsAt(metres);
+        var lowerKg = (Upper.SurfacePascals - Upper.FootPascals) / Moisture.Gravity;
+        var drawnKg = (Upper.SurfacePascals - Math.Max(top, Upper.FootPascals)) / Moisture.Gravity;
+        var held = Lower.Humidity * drawnKg + Upper.Band(Upper.FootPascals, top).Vapour;
+        if (held <= 0) return 0;
+        var share = Math.Clamp(kilograms / held, 0, 1);
+        if (lowerKg > 0) Lower.Dry(share * drawnKg / lowerKg);
+        Upper.DryBelow(top, share);
+        return held * share;
+    }
+}
+
+/// <summary>
+/// The delivering layer of the air over a place (see <see cref="Air"/>): all the air from the ground up to its cloud
+/// base, as one mixed body. It is not the planetary boundary layer or the mixed layer meteorology names.
+/// It owns its temperature, its day's warmth, its vapour and its fog's water, and is the only one to change them: the sea
+/// mixes it (<see cref="MixWith"/>), the ground warms, cools and moistens it (<see cref="Follow"/>, <see cref="Stir"/>,
+/// <see cref="Moisten"/>), a slope lifts it (<see cref="Climb"/>), the sky cools it (<see cref="Radiate"/>), storms draw
+/// its vapour (<see cref="Dry"/>), rain evaporates into it (<see cref="Evaporate"/>), it comes to saturation at the ground
+/// (<see cref="Settle"/>), and it takes its side of what crosses its cloud base (<see cref="Receive"/>).
+/// Others read it through what it states: its potential temperature, its cloud base, how far it falls short of
+/// saturation, whether the wind stirs it. It owns no depth: its depth is where the upper air's foot stands, which
+/// <see cref="CloudBase"/> decides. Saturated at the ground it is fog, which delivers nothing and holds its water itself.
+/// </summary>
+public sealed class LowerAir(double celsius, double humidity, double dayKelvin = 0, double fog = 0)
 {
     /// <summary>The temperature its travels have given it, without the day's warmth.</summary>
     public double Celsius { get; private set; } = celsius;
 
     /// <summary>The warmth the day's thermals have mixed through it, K.</summary>
-    public double DayKelvin { get; private set; }
+    public double DayKelvin { get; private set; } = dayKelvin;
 
     /// <summary>Specific humidity, kg/kg.</summary>
     public double Humidity { get; private set; } = humidity;
 
-    /// <summary>All the vapour of the column over it, kg for each kg of this air.</summary>
-    public double HumidityAbove { get; private set; } = humidityAbove;
+    /// <summary>The water its fog holds, kg/kg.</summary>
+    public double Fog { get; private set; } = fog;
 
-    /// <summary>The temperature at the ground the column over it stands on. The column learns of the warmth below it only from what rises into it.</summary>
-    public double AboveCelsius { get; private set; } = celsius;
-
-    /// <summary>How much warmer the column is than its foot would have it, K, its mean, growing with height: what storms have warmed it by, less what sinking has warmed its foot by more.</summary>
-    public double AloftKelvin { get; private set; }
-
-    /// <summary>How far it has been lifted and not yet sunk back, m.</summary>
-    public double LiftedMetres { get; private set; }
+    public bool Foggy => Fog > 0;
 
     public double WarmCelsius => Celsius + DayKelvin;
 
-    /// <summary>Gives up a share of itself for air of another warmth and moisture, as over the sea.</summary>
+    /// <summary>Its cloud base: where its air, lifted, condenses, and no higher than the top of the upper air.</summary>
+    public double Metres(double surfacePascals, double topMetres) => Math.Min(topMetres, Moisture.CloudBaseMetres(WarmCelsius, Humidity, surfacePascals));
+
     public void MixWith(double celsius, double humidity, double share)
     {
         Celsius += (celsius - Celsius) * share;
         DayKelvin *= 1 - share;
-        LiftedMetres *= 1 - share;
         Humidity += (humidity - Humidity) * share;
     }
 
-    /// <summary>Takes on the temperature of the country it crosses by a share.</summary>
     public void Follow(double celsius, double share) => Celsius += (celsius - Celsius) * share;
 
-    /// <summary>Thermals mix the ground's warmth of the day through it; ground colder than it leaves it as it is.</summary>
     public void Stir(double groundKelvin, double share) => DayKelvin += Math.Max(0, groundKelvin - DayKelvin) * share;
 
-    /// <summary>
-    /// Loses heat to space: the day's warmth, and out of the column over it first the lid sinking has put on it, then what
-    /// its foot holds over where it rests, then what storms have warmed it by aloft.
-    /// </summary>
-    /// <param name="restsKelvin">How much colder than this air's own temperature the column's foot comes to rest.</param>
-    public void Radiate(double kelvin, double restsKelvin)
-    {
-        DayKelvin = Math.Max(0, DayKelvin - kelvin);
-        var over = Math.Max(0, AboveCelsius - (Celsius - restsKelvin));
-        var lid = Math.Min(Math.Min(over, kelvin / Column.MeanOfFoot), Math.Max(0, -AloftKelvin) / Column.MeanOfTop);
-        MoveAbove(-lid);
-        var foot = Math.Min(over - lid, kelvin - lid * Column.MeanOfFoot);
-        AboveCelsius -= foot;
-        if (AloftKelvin > 0) AloftKelvin = Math.Max(0, AloftKelvin - (kelvin - lid * Column.MeanOfFoot - foot));
-    }
-
-    /// <summary>The heat of rain warms the column over it: first its foot, by as much as that is colder than what rises into it, then all the way up.</summary>
-    public void WarmAbove(double kelvin, double footShortKelvin)
-    {
-        var foot = Math.Clamp(footShortKelvin, 0, kelvin);
-        AboveCelsius += foot;
-        AloftKelvin += kelvin - foot;
-    }
-
-    /// <summary>The column sinks and warms, or rises and cools: most at its foot, and not at all at its top.</summary>
-    public void MoveAbove(double footKelvin)
-    {
-        AboveCelsius += footKelvin;
-        AloftKelvin -= footKelvin * Column.MeanOfTop;
-    }
-
-    /// <summary>Rises by so much, or sinks back.</summary>
-    public void Lift(double metres) => LiftedMetres = Math.Max(0, LiftedMetres + metres);
+    public void Radiate(double kelvin) => DayKelvin = Math.Max(0, DayKelvin - kelvin);
 
     public void Moisten(double humidity) => Humidity += humidity;
 
-    /// <summary>Mixes vapour up into the column over it, or down out of it where that is negative.</summary>
-    public void MixUp(double humidity)
+    public void Dry(double share) => Humidity *= 1 - share;
+
+    /// <summary>
+    /// Whether the wind stirs it from below though the surface cools it: its bulk Richardson number,
+    /// g Δθ h / (θ U²), under the quarter over which stratified air turns turbulent (Miles 1961; Howard 1961).
+    /// </summary>
+    public bool StirredByWind(double windMps, double surfaceCelsius, double metres, double surfacePascals)
     {
-        var moved = Math.Clamp(humidity, -HumidityAbove, Humidity);
-        Humidity -= moved;
-        HumidityAbove += moved;
+        const double criticalRichardson = 0.25;
+        var theta = Theta(surfacePascals);
+        var below = (Moisture.Kelvin + surfaceCelsius) * Math.Pow(ReferencePascals / surfacePascals, Kappa);
+        return windMps > 0 && Moisture.Gravity * (theta - below) * metres / (theta * windMps * windMps) < criticalRichardson;
     }
 
-    /// <summary>Spreads out at the ground by a share and draws the column over it down in its place, with the vapour that brings.</summary>
-    public void SpreadUnder(double share, double comesDown)
+    /// <summary>Comes to saturation at the ground: what it holds beyond it condenses as fog, its fog evaporates where it holds less, and the latent heat warms or cools it, only 1 / (1 + (L / c_p) ∂q_s/∂T) of the excess coming out (Smith 1990).</summary>
+    public void Settle(double surfacePascals)
     {
-        var down = Math.Min(comesDown, HumidityAbove);
-        Humidity += down - Humidity * share;
-        HumidityAbove -= down;
+        var holds = Moisture.Saturation(WarmCelsius, surfacePascals);
+        var perKelvin = Moisture.SaturationPerKelvin(WarmCelsius, surfacePascals);
+        var condensed = Math.Max(-Fog, (Humidity - holds) / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * perKelvin));
+        Humidity -= condensed;
+        Fog += condensed;
+        Celsius += Moisture.LatentHeat / Moisture.SpecificHeat * condensed;
     }
 
-    /// <summary>More of the same air flows in and carries its vapour up into the column.</summary>
-    public void Gather(double humidity) => HumidityAbove += humidity;
+    /// <summary>
+    /// How much water so much of it, kg/m², takes up before it saturates, the cold of evaporating it counted,
+    /// (q_s − q) / (1 + (L / c_p) ∂q_s/∂T): half what it lacks at the ground, since mixed up to its cloud base it lacks
+    /// nothing at its top and its shortfall falls away evenly up to there.
+    /// </summary>
+    public double Shortfall(double kilograms, double surfacePascals) =>
+        Math.Max(0, Moisture.Saturation(WarmCelsius, surfacePascals) - Humidity) / 2
+        / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * Moisture.SaturationPerKelvin(WarmCelsius, surfacePascals)) * kilograms;
 
-    /// <summary>Gives up vapour out of all it and the column over it hold, of each by its share, and says how much.</summary>
-    public double TakeFromAll(double humidity)
+    /// <summary>A slope lifts it whole, or lets it down: it cools by the dry adiabat as it rises, and warms as it sinks.</summary>
+    public void Climb(double metres) => Celsius -= Moisture.DryLapse * metres;
+
+    /// <summary>Takes so much evaporated rain, kg/m², into so much of it, cooled by the heat it took to evaporate.</summary>
+    public void Evaporate(double water, double kilograms)
     {
-        var held = Humidity + HumidityAbove;
-        if (held <= 0) return 0;
-        var share = Math.Clamp(humidity / held, 0, 1);
-        (Humidity, HumidityAbove) = (Humidity * (1 - share), HumidityAbove * (1 - share));
-        return held * share;
+        if (kilograms <= 0) return;
+        Humidity += water / kilograms;
+        Celsius -= Moisture.LatentHeat / Moisture.SpecificHeat * water / kilograms;
     }
 
-    public double TakeFromAbove(double humidity)
-    {
-        var taken = Math.Clamp(humidity, 0, HumidityAbove);
-        HumidityAbove -= taken;
-        return taken;
-    }
-
-    /// <summary>Gives up vapour, no more than it holds, and says how much.</summary>
     public double Take(double humidity)
     {
         var taken = Math.Clamp(humidity, 0, Humidity);
         Humidity -= taken;
         return taken;
     }
+
+    /// <summary>Takes its side of what crosses its cloud base, each portion with its heat and its water: the air of a band it has grown into, and what entrainment trades.</summary>
+    public void Receive(in Crossing crossing, double surfacePascals)
+    {
+        if (crossing.LowerKg <= 0) return;
+        var (kg, own) = (crossing.LowerKg, crossing.LowerKg - crossing.BandKg);
+        var evaporated = (crossing.BandCloud + crossing.EntrainedCloud) / kg;
+        var theta = (Theta(surfacePascals) * own + crossing.BandThetaKg - crossing.EntrainedThetaKg) / kg
+                    - Moisture.LatentHeat / Moisture.SpecificHeat * evaporated * Math.Pow(ReferencePascals / surfacePascals, Kappa);
+        Humidity = Math.Max(0, (Humidity * own + crossing.BandVapour - crossing.EntrainedVapour) / kg + evaporated);
+        Fog = Fog * own / kg;
+        Celsius = theta * Math.Pow(surfacePascals / ReferencePascals, Kappa) - Moisture.Kelvin - DayKelvin;
+    }
+
+    /// <summary>Its potential temperature, K: what it would come to brought to 1000 hPa with no heat exchanged, the same through all of it, mixed as it is.</summary>
+    public double Theta(double surfacePascals) => (Moisture.Kelvin + WarmCelsius) * Math.Pow(ReferencePascals / surfacePascals, Kappa);
+
+    private const double ReferencePascals = 100000;
+    private const double Kappa = Moisture.DryGasConstant / Moisture.SpecificHeat;
 }
 
 /// <summary>A stretch of an air's way: where and when its middle is, the wind that carries it there, and what lifts it.</summary>
-/// <param name="ConvergeMps">How fast it rises where winds meet, or sinks where they part, m/s.</param>
+/// <param name="ConvergeMps">How fast it rises where winds meet, or sinks where they part, m/s, at the top of the friction layer.</param>
 /// <param name="ClimbMps">How fast the slope under it lifts it.</param>
 /// <param name="GlideMps">How fast a passing low lifts it over colder air.</param>
 public readonly record struct AirStep(double X, double Z, double Hours, double WindX, double WindZ, double Seconds, Surface Under, double ConvergeMps, double ClimbMps, double GlideMps)
 {
+    /// <summary>The weight of the air's whole column there, Pa, as the pressure field has it; nothing where it isn't known, and the air keeps its own.</summary>
+    public double SurfacePascals { get; init; }
+
     public double Mps => Math.Sqrt(WindX * WindX + WindZ * WindZ);
 
     public double RisingMps => ConvergeMps + ClimbMps + GlideMps;

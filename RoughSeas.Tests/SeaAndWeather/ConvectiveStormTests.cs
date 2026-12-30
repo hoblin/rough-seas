@@ -31,6 +31,16 @@ public class ConvectiveStormTests
     private static void AssertSameWater(double expected, double actual) => Assert.InRange(actual / expected, 1 - GaugeError, 1 + GaugeError);
 
     [Fact]
+    public void LetsItsLightRainFallFromACloudThinnerThanItsDownpoursAsItsRainIsLighter()
+    {
+        var grown = Alone().Absorb(Alone(x: GustsMeetBlocks));
+
+        Assert.InRange(grown.Light!.CloudKgPerSquareMetre, double.Epsilon, StormCells.CloudKgPerSquareMetre);
+        var sheet = StormsNear.Of([grown]).CloudAt(grown.Light.X, grown.Light.Z, WhileRaining, Fixtures.BlockMetres);
+        Assert.Equal(grown.Light.CloudKgPerSquareMetre, sheet.SheetKgPerSquareMetre);
+    }
+
+    [Fact]
     public void MeetsAStormItsGustFrontRunsIntoAndNoneFartherOff()
     {
         Assert.True(Alone().Meets(Alone(x: GustsMeetBlocks)));

@@ -13,6 +13,8 @@ internal static class StormCells
 
     private const double FuelRadiusMetres = 12000;
     private const double TopMetres = 10000;
+    private const double BaseMetres = 800;
+    public const double CloudKgPerSquareMetre = 20;
 
     /// <summary>One of them as a storm of its own.</summary>
     public static ConvectiveStorm Storm(ConvectiveCell cell) => ConvectiveStorm.Of(cell, Fixtures.Config().Convection, Fixtures.BlockMetres);
@@ -21,5 +23,6 @@ internal static class StormCells
     public static ConvectiveCell Cell(double x = 0, double z = 0, double peakMmPerHour = DownpourMmPerHour, double gustMps = 0, double chillKelvin = 0,
         double strikesPerMinute = 0) =>
         new(x, z, StartHours: 0, VelocityX: 0, VelocityZ: 0, RadiusMetres, FuelRadiusMetres, RainsFrom, CutAt, EndsAt, peakMmPerHour,
-            GustConstant: gustMps * Math.Cbrt(RadiusMetres), chillKelvin, strikesPerMinute, TopMetres);
+            GustConstant: gustMps * Math.Cbrt(RadiusMetres), chillKelvin, strikesPerMinute, TopMetres, CloudKgPerSquareMetre, BaseMetres,
+            TopHours: RainsFrom / 2);
 }
