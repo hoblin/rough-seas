@@ -22,29 +22,30 @@ public interface IAirSurface
 /// <param name="FootPascals">Where the lower air ends and the upper begins: the lower air's cloud base.</param>
 /// <param name="Thetas">Each level's potential temperature, K, <paramref name="Vapours"/> its vapour and <paramref name="Clouds"/> its cloud water, kg/kg; under the foot, the lower air's.</param>
 /// <param name="RainedKgPerSquareMetre">The water it has rained on its way.</param>
-public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double SurfacePascals, double FootPascals, double[] Thetas, double[] Vapours,
+/// <param name="Fog">The water the lower air's fog holds, kg/kg.</param>
+public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double Fog, double SurfacePascals, double FootPascals, double[] Thetas, double[] Vapours,
     double[] Clouds, double RainedKgPerSquareMetre, double UsualCelsius)
 {
     public double WarmCelsius => Celsius + DayKelvin;
 
     public double WarmthCelsius => Celsius - UsualCelsius;
 
-    public LowerAir Lower() => new(Celsius, Humidity, DayKelvin);
+    public LowerAir Lower() => new(Celsius, Humidity, DayKelvin, Fog);
 
     public UpperAir Upper(AirLevels levels) => new(levels, SurfacePascals, FootPascals, (double[])Thetas.Clone(), (double[])Vapours.Clone(), (double[])Clouds.Clone());
 
     public static AirState Of(Air air)
     {
         var (lower, upper) = (air.Lower, air.Upper);
-        return new AirState(lower.Celsius, lower.DayKelvin, lower.Humidity, upper.SurfacePascals, upper.FootPascals, upper.Thetas.ToArray(), upper.Vapours.ToArray(), upper.Clouds.ToArray(), 0, 0);
+        return new AirState(lower.Celsius, lower.DayKelvin, lower.Humidity, lower.Fog, upper.SurfacePascals, upper.FootPascals, upper.Thetas.ToArray(), upper.Vapours.ToArray(), upper.Clouds.ToArray(), 0, 0);
     }
 
     public static AirState operator *(double weight, AirState air) =>
-        new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity, weight * air.SurfacePascals, weight * air.FootPascals, Scaled(weight, air.Thetas),
+        new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity, weight * air.Fog, weight * air.SurfacePascals, weight * air.FootPascals, Scaled(weight, air.Thetas),
             Scaled(weight, air.Vapours), Scaled(weight, air.Clouds), weight * air.RainedKgPerSquareMetre, weight * air.UsualCelsius);
 
     public static AirState operator +(AirState a, AirState b) => a.Thetas is null ? b :
-        new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity, a.SurfacePascals + b.SurfacePascals, a.FootPascals + b.FootPascals,
+        new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity, a.Fog + b.Fog, a.SurfacePascals + b.SurfacePascals, a.FootPascals + b.FootPascals,
             Summed(a.Thetas, b.Thetas), Summed(a.Vapours, b.Vapours), Summed(a.Clouds, b.Clouds), a.RainedKgPerSquareMetre + b.RainedKgPerSquareMetre, a.UsualCelsius + b.UsualCelsius);
 
     private static double[] Scaled(double weight, double[] values)
@@ -144,7 +145,8 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var humidity = Math.Min(held, Moisture.Saturation(celsius, config.SurfacePascals));
         var lower = new LowerAir(celsius, humidity);
         var share = humidity / Moisture.Saturation(celsius, config.SurfacePascals);
-        var air = new Air(lower, UpperAir.Start(levels, config.SurfacePascals, celsius, share, lower.Metres(config.SurfacePascals, double.PositiveInfinity)));
+        var cloudBase = lower.Metres(config.SurfacePascals, double.PositiveInfinity);
+        var air = new Air(lower, UpperAir.Start(levels, config.SurfacePascals, celsius, share, cloudBase > 0 ? cloudBase : config.BoundaryLayerMetres));
         var rain = new Rain(config);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
@@ -197,13 +199,13 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours) };
     }
 
-    /// <summary>The sea and the ground meet the lower air, mixed through its depth, though never shallower than the upper air's lowest level: the finest depth the air is told apart by.</summary>
+    /// <summary>The sea and the ground meet the lower air, mixed through its depth, up to the upper air's foot, and it comes to saturation at the ground.</summary>
     private void MeetBelow(Air air, in AirStep step)
     {
         var upper = air.Upper;
-        var metres = Math.Max(upper.MetresAt(upper.TopPascals(0)), air.Lower.Metres(upper.SurfacePascals, upper.TopMetres));
-        sea.Meet(air.Lower, step, metres);
-        ground.Meet(air.Lower, step, (upper.SurfacePascals - upper.PascalsAt(metres)) / Moisture.Gravity);
+        sea.Meet(air.Lower, step, upper.FootMetres);
+        ground.Meet(air.Lower, step, (upper.SurfacePascals - upper.FootPascals) / Moisture.Gravity);
+        air.Lower.Settle(upper.SurfacePascals);
     }
 
     /// <returns>Whether this was the last stretch, which reaches the place before the storms and the rain it feeds there.</returns>

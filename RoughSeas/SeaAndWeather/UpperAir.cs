@@ -250,7 +250,7 @@ public sealed class UpperAir : IColumnAir
     /// <param name="under">The lower air, as it is once it has taken its own side.</param>
     public double Receive(in Crossing crossing, in AirStep step, double frictionMetres, LowerAir under)
     {
-        var (lowerTheta, lowerHumidity) = (under.Theta(SurfacePascals), under.Humidity);
+        var (lowerTheta, lowerHumidity) = (under.Theta(SurfacePascals), under.Humidity + under.Fog);
         MoveFoot(crossing.FootPascals, lowerTheta, lowerHumidity);
         Add(crossing.FootPascals, crossing.EntrainedToPascals, crossing.EntrainedThetaKg, crossing.EntrainedVapour, -crossing.EntrainedCloud);
         return Rise(step, frictionMetres, lowerTheta, lowerHumidity);

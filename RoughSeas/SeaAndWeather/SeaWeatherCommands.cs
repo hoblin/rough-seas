@@ -365,7 +365,7 @@ public static class SeaWeatherCommands
             .Where(at => sea.Model.IsSea(at.X, at.Z))
             .OrderBy(at => (at.X - pos.X) * (at.X - pos.X) + (at.Z - pos.Z) * (at.Z - pos.Z))
             .Select(at => (at.X, at.Z, Water: weather.Current(at.X, at.Z, hours).WaterCelsius, Air: weather.Air.At(at.X, at.Z, hours)))
-            .Select(at => (at.X, at.Z, at.Water, at.Air, Fog: Clouds.Condenses(sea.Config.Sky, at.Air.Humidity, at.Water, sea.Config.Air.SurfacePascals, liquid: true)))
+            .Select(at => (at.X, at.Z, at.Water, at.Air, Fog: Clouds.Condenses(sea.Config.Sky, at.Air.Humidity + at.Air.Fog, at.Water, sea.Config.Air.SurfacePascals, liquid: true)))
             .FirstOrDefault(at => at.Fog.Share > foggy);
         return found.Air.Humidity == 0 ? $"No open sea in fog within {range:0} blocks"
             : $"fog at {Coordinates(api, found.X, found.Z)}: air {found.Air.WarmCelsius:0.0} °C at {found.Air.Humidity * 1000:0.00} g/kg over water at {found.Water:0.0} °C, {found.Fog.Share:P0} of it in fog";

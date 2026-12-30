@@ -18,7 +18,8 @@ public readonly record struct Crossing(double FootPascals, double LowerKg, doubl
 /// other takes. Air crosses as the base moves; as entrainment draws the free air just over the base down into the lower
 /// air, an equal mass going up (the mixed layer's budget, Lilly 1968, where the free air sinking onto the base brings
 /// nothing across of itself); and as a slope or a glide lifts the lower air bodily. Where winds meet, the lower air that
-/// rises is replaced from the sides by more of the same, and loses nothing.
+/// rises is replaced from the sides by more of the same, and loses nothing. A lower air in fog is stable and stops
+/// delivering: its base holds where it stood and nothing is entrained, while rising air still lifts it into cloud.
 /// </summary>
 public class CloudBase(AirConfig config)
 {
@@ -26,7 +27,9 @@ public class CloudBase(AirConfig config)
     {
         var surface = upper.SurfacePascals;
         var was = upper.FootPascals;
-        var foot = upper.PascalsAt(lower.Metres(surface, upper.TopMetres));
+        var cloudBase = lower.Metres(surface, upper.TopMetres);
+        var foggy = lower.Foggy || cloudBase <= 0;
+        var foot = foggy ? was : upper.PascalsAt(cloudBase);
         var lowerKg = (surface - foot) / Moisture.Gravity;
         var (theta, humidity) = (lower.Theta(surface), lower.Humidity);
         var (bandKg, bandThetaKg, bandVapour, bandCloud) = foot < was ? upper.Band(was, foot) : (0.0, 0.0, 0.0, 0.0);
@@ -37,7 +40,7 @@ public class CloudBase(AirConfig config)
         var entrainedTo = Math.Max(top, foot - Moisture.Gravity * upper.DensityAt(upper.MetresAt(foot)) * config.EntrainmentMps * step.Seconds);
         var (aboveKg, aboveThetaKg, aboveVapour, aboveCloud) = foot > was ? (0.0, 0.0, 0.0, 0.0) : upper.Band(foot, entrainedTo);
         var (entrainedTheta, entrainedVapour, entrainedCloud) = (0.0, 0.0, 0.0);
-        if (lowerKg > 0 && aboveKg > 0)
+        if (lowerKg > 0 && aboveKg > 0 && !foggy)
         {
             var share = 1 - Math.Exp(-aboveKg * (1 / lowerKg + 1 / aboveKg));
             var traded = share * lowerKg * aboveKg / (lowerKg + aboveKg);

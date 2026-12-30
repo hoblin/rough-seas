@@ -23,10 +23,12 @@ public sealed class Air(LowerAir lower, UpperAir upper)
 }
 
 /// <summary>
-/// The air under the clouds, mixed from the ground to its own cloud base, so it holds no cloud of itself: it takes warmth
-/// and water from the sea and the ground and hands its water up to the upper air.
+/// The air under the clouds, mixed from the ground to its own cloud base: it takes warmth and water from the sea and the
+/// ground and hands its water up to the upper air. Cooled from below until it saturates at the ground, by cold water or
+/// cold ground, it is fog: stable, it stops delivering and holds its water itself, as droplets too small to fall, and it
+/// keeps the depth it had when it saturated.
 /// </summary>
-public sealed class LowerAir(double celsius, double humidity, double dayKelvin = 0)
+public sealed class LowerAir(double celsius, double humidity, double dayKelvin = 0, double fog = 0)
 {
     /// <summary>The temperature its travels have given it, without the day's warmth.</summary>
     public double Celsius { get; private set; } = celsius;
@@ -37,9 +39,14 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
     /// <summary>Specific humidity, kg/kg.</summary>
     public double Humidity { get; private set; } = humidity;
 
+    /// <summary>The water its fog holds, kg/kg.</summary>
+    public double Fog { get; private set; } = fog;
+
+    public bool Foggy => Fog > 0;
+
     public double WarmCelsius => Celsius + DayKelvin;
 
-    /// <summary>How deep it stands: up to where its air, lifted, condenses, and no higher than the top of the upper air.</summary>
+    /// <summary>How deep it stands while not in fog: up to where its air, lifted, condenses, and no higher than the top of the upper air.</summary>
     public double Metres(double surfacePascals, double topMetres) => Math.Min(topMetres, Moisture.CloudBaseMetres(WarmCelsius, Humidity, surfacePascals));
 
     public void MixWith(double celsius, double humidity, double share)
@@ -57,7 +64,18 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
 
     public void Moisten(double humidity) => Humidity += humidity;
 
-    public void Dry(double share) => Humidity *= 1 - share;
+    public void Dry(double share) => (Humidity, Fog) = (Humidity * (1 - share), Fog * (1 - share));
+
+    /// <summary>Comes to saturation at the ground: what it holds beyond it condenses as fog, its fog evaporates where it holds less, and the latent heat warms or cools it, only 1 / (1 + (L / c_p) ∂q_s/∂T) of the excess coming out (Smith 1990).</summary>
+    public void Settle(double surfacePascals)
+    {
+        var holds = Moisture.Saturation(WarmCelsius, surfacePascals);
+        var perKelvin = Moisture.SaturationPerKelvin(WarmCelsius, surfacePascals);
+        var condensed = Math.Max(-Fog, (Humidity - holds) / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * perKelvin));
+        Humidity -= condensed;
+        Fog += condensed;
+        Celsius += Moisture.LatentHeat / Moisture.SpecificHeat * condensed;
+    }
 
     /// <summary>How far so much of it, kg/m², falls short of saturation, kg/m².</summary>
     public double Shortfall(double kilograms, double surfacePascals) => Math.Max(0, Moisture.Saturation(WarmCelsius, surfacePascals) - Humidity) * kilograms;
