@@ -14,11 +14,12 @@ public class Rain(AirConfig config)
 
     public void Receive(double kilograms) => Fallen += kilograms;
 
-    /// <summary>The large weather's rain where an air rises: what its upper air condenses over a short while, as its life's stretches do.</summary>
+    /// <summary>The large weather's rain where an air rises: what its upper air condenses over a short while. The air blended between its neighbours first gives up what it holds beyond saturation, which is no rain.</summary>
     public double MmPerHour(in AirState air, AirLevels levels, double convergeMps, double climbMps, double glideMps)
     {
         var upper = air.Upper(levels);
         var step = new AirStep(0, 0, 0, 0, 0, SampleSeconds, default, convergeMps, climbMps, glideMps);
+        upper.Rise(step with { Seconds = 0 }, config.BoundaryLayerMetres, air.Humidity);
         return upper.Rise(step, config.BoundaryLayerMetres, air.Humidity) / SampleSeconds * SecondsPerHour;
     }
 }

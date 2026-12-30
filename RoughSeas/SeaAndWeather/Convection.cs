@@ -142,7 +142,7 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, F
         if (food.StormsPerHour <= 0) return;
         var storms = food.StormsPerHour * step.Seconds / SecondsPerHour;
         var feedsKg = (air.SurfacePascals - column.Pascals(air.SurfacePascals, here.AboveCelsius, air.BoundaryLayerMetres)) / Moisture.Gravity;
-        var rained = met.TakeFromAll(food.CondensedHumidity * config.PrecipitationEfficiency * storms * feedsKg);
+        var rained = met.TakeBelow(food.CondensedHumidity * config.PrecipitationEfficiency * storms * feedsKg, air.BoundaryLayerMetres);
         rain.Receive(rained);
         met.Upper.WarmAbove(column.KelvinOf(Moisture.LatentHeat * rained, air.SurfacePascals, here.AboveCelsius, tropics(step.Z, step.Hours)), food.Sounding.LclExcessKelvin);
     }

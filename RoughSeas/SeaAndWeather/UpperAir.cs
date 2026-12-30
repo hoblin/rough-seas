@@ -29,17 +29,29 @@ public sealed class AirLevels(Column column, double surfacePascals, double level
         Pascals(metres, columnCelsius) / (Moisture.DryGasConstant * (Moisture.Kelvin + column.CelsiusAt(metres, columnCelsius, aloftKelvin, 0)));
 
     /// <summary>
-    /// The share of the speed it rises at over the friction layer that air rises at a height: all of it in the friction
-    /// layer, and over it what continuity leaves, the rising air flowing out sideways evenly by pressure up to the
-    /// tropopause, where nothing rises: ρ w falls as p − p_top.
+    /// How fast air rises at a height. Where winds meet and where a slope lifts it, as fast as the friction layer's flow
+    /// converges below that height, and over the friction layer what continuity leaves, the rising air flowing out
+    /// sideways evenly by pressure up to the tropopause: ρ w falls as p − p_top. A low's glide over colder air is the free
+    /// troposphere's own ascent, its value that of the middle troposphere, laid out as the first baroclinic mode,
+    /// sin(π (p_s − p) / (p_s − p_top)) (Holton and Hakim's two-level model, where ω is reckoned at the middle).
     /// </summary>
-    public double RisingShare(double metres, double frictionMetres, double columnCelsius, double aloftKelvin)
+    public double RisingMps(in AirStep step, double metres, double frictionMetres, double columnCelsius, double aloftKelvin)
     {
-        if (metres <= frictionMetres) return 1;
         if (metres >= topMetres) return 0;
-        var (friction, top) = (Pascals(frictionMetres, columnCelsius), Pascals(topMetres, columnCelsius));
-        return Density(frictionMetres, columnCelsius, aloftKelvin) / Density(metres, columnCelsius, aloftKelvin) * (Pascals(metres, columnCelsius) - top) / (friction - top);
+        var (pascals, top) = (Pascals(metres, columnCelsius), Pascals(topMetres, columnCelsius));
+        var mode = Math.Sin(Math.PI * (surfacePascals - pascals) / (surfacePascals - top));
+        var continuity = 1.0;
+        if (metres > frictionMetres)
+        {
+            var friction = Pascals(frictionMetres, columnCelsius);
+            continuity = Density(frictionMetres, columnCelsius, aloftKelvin) / Density(metres, columnCelsius, aloftKelvin) * (pascals - top) / (friction - top);
+        }
+        return (step.ConvergeMps * Math.Min(1, metres / frictionMetres) + step.ClimbMps) * continuity + step.GlideMps * mode;
     }
+
+    /// <summary>How fast the air the slope and the glide lift rises at a height: what of it carries the air under it bodily, with nothing flowing in sideways to take its place.</summary>
+    public double LiftedMps(in AirStep step, double metres, double frictionMetres, double columnCelsius, double aloftKelvin) =>
+        RisingMps(step with { ConvergeMps = 0 }, metres, frictionMetres, columnCelsius, aloftKelvin);
 }
 
 /// <summary>
@@ -136,17 +148,33 @@ public sealed class UpperAir
         return (kg, vapour);
     }
 
-    public void Dry(double share)
+    /// <summary>Gives up a share of the vapour its air holds below a height.</summary>
+    public void DryBelow(double metres, double share)
     {
-        for (var level = 0; level < humidity.Length; level++) humidity[level] *= 1 - share;
+        for (var level = FootLevel; level < Levels.Count && Levels.Bottom(level) < metres; level++)
+        {
+            if (!Owns(level)) continue;
+            var below = Levels.Mass(OwnBottom(level), Math.Min(metres, Levels.Top(level)), AboveCelsius);
+            humidity[level] -= humidity[level] * share * below / OwnMass(level);
+        }
+    }
+
+    private void Add(double from, double to, double vapour)
+    {
+        var (kg, _) = Band(from, to);
+        if (kg <= 0) return;
+        for (var level = Levels.Containing(from); level < Levels.Count && Levels.Bottom(level) < to; level++)
+        {
+            var share = Levels.Mass(Math.Max(from, Levels.Bottom(level)), Math.Min(to, Levels.Top(level)), AboveCelsius) / kg;
+            humidity[level] = Math.Max(0, humidity[level] + vapour * share / OwnMass(level));
+        }
     }
 
     /// <summary>Takes its side of what crosses its foot, then rises or sinks over a stretch; says how much water, kg/m², it could no longer hold.</summary>
     public double Receive(in Crossing crossing, in AirStep step, double frictionMetres)
     {
         MoveFoot(crossing.FootMetres, crossing.InflowHumidity);
-        var footMass = OwnMass(FootLevel);
-        if (footMass > 0) humidity[FootLevel] = Math.Max(0, humidity[FootLevel] + crossing.EntrainedVapour / footMass);
+        Add(crossing.FootMetres, crossing.EntrainedToMetres, crossing.EntrainedVapour);
         return Rise(step, frictionMetres, crossing.InflowHumidity);
     }
 
@@ -163,7 +191,7 @@ public sealed class UpperAir
         {
             if (!Owns(level)) continue;
             var middle = OwnMiddle(level);
-            var from = middle - step.MpsAt(middle, frictionMetres) * Levels.RisingShare(middle, frictionMetres, AboveCelsius, AloftKelvin) * step.Seconds;
+            var from = middle - Levels.RisingMps(step, middle, frictionMetres, AboveCelsius, AloftKelvin) * step.Seconds;
             moved[level] = from <= FootMetres ? inflowHumidity : from >= Levels.TopMetres ? 0 : HumidityFrom(from, inflowHumidity);
         }
         var rained = 0.0;

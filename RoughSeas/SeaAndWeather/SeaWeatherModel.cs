@@ -184,20 +184,19 @@ public class SeaWeatherModel
         return (freeX + thermalX, freeZ + thermalZ);
     }
 
-    /// <summary>The height halfway by weight between two heights of the standard atmosphere (15 °C at the ground): a wind that grows evenly with height, as the thermal wind does, has its mean over that air there.</summary>
+    /// <summary>The mean height by weight of the air between two heights of the standard atmosphere (15 °C at the ground), ∫ z dp / Δp: a wind that grows evenly with height, as the thermal wind does, has its mean over that air there.</summary>
     private static double MassMiddle(Column column, double surfacePascals, double from, double to)
     {
         const double standardCelsius = 15;
-        const int halvings = 30;
-        var middle = (column.Pascals(surfacePascals, standardCelsius, from) + column.Pascals(surfacePascals, standardCelsius, to)) / 2;
-        var (low, high) = (from, to);
-        for (var i = 0; i < halvings; i++)
+        const double stepMetres = 10;
+        var (weighted, weight) = (0.0, 0.0);
+        for (var metres = from; metres < to; metres += stepMetres)
         {
-            var metres = (low + high) / 2;
-            if (column.Pascals(surfacePascals, standardCelsius, metres) > middle) low = metres;
-            else high = metres;
+            var pascals = column.Pascals(surfacePascals, standardCelsius, metres) - column.Pascals(surfacePascals, standardCelsius, Math.Min(to, metres + stepMetres));
+            weighted += pascals * (metres + stepMetres / 2);
+            weight += pascals;
         }
-        return (low + high) / 2;
+        return weighted / weight;
     }
 
     /// <summary>How much the wind changes from the ground to a height over the climate's temperature contrast; inside the Hadley cell, where the free air holds no contrast, nothing.</summary>

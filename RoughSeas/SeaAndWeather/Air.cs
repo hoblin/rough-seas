@@ -9,15 +9,14 @@ public sealed class Air(LowerAir lower, UpperAir upper)
 
     public UpperAir Upper { get; } = upper;
 
-    /// <summary>Gives up so much vapour, kg/m², out of both layers by what each holds, and says how much it could.</summary>
-    public double TakeFromAll(double kilograms)
+    /// <summary>Gives up so much vapour, kg/m², out of its air below a height, of each layer by what it holds there, and says how much it could.</summary>
+    public double TakeBelow(double kilograms, double metres)
     {
-        var lowerHolds = Lower.Humidity * Upper.Levels.Mass(0, Upper.FootMetres, Upper.AboveCelsius);
-        var held = lowerHolds + Upper.Vapour;
+        var held = Lower.Humidity * Upper.Levels.Mass(0, Upper.FootMetres, Upper.AboveCelsius) + Upper.Band(Upper.FootMetres, metres).Vapour;
         if (held <= 0) return 0;
         var share = Math.Clamp(kilograms / held, 0, 1);
         Lower.Dry(share);
-        Upper.Dry(share);
+        Upper.DryBelow(metres, share);
         return held * share;
     }
 }
@@ -66,12 +65,13 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
         return taken;
     }
 
-    /// <summary>Takes its side of what crosses its cloud base: the air of a band it has grown into, and what entrainment carries off.</summary>
+    /// <summary>Takes its side of what crosses its cloud base: the air of a band it has grown into, what entrainment carries off, and the vapour of the air lifted over it.</summary>
     public void Receive(in Crossing crossing)
     {
         if (crossing.LowerKg <= 0) return;
         if (crossing.BandKg > 0) Humidity = (Humidity * (crossing.LowerKg - crossing.BandKg) + crossing.BandVapour) / crossing.LowerKg;
         Humidity = Math.Max(0, Humidity - crossing.EntrainedVapour / crossing.LowerKg);
+        Dry(crossing.LiftedShare);
     }
 }
 
@@ -84,7 +84,4 @@ public readonly record struct AirStep(double X, double Z, double Hours, double W
     public double Mps => Math.Sqrt(WindX * WindX + WindZ * WindZ);
 
     public double RisingMps => ConvergeMps + ClimbMps + GlideMps;
-
-    /// <summary>How fast it rises at a height in the friction layer and at its top: where winds meet, as fast as the friction layer's flow converges below that height; the slope and the glide lift it whole.</summary>
-    public double MpsAt(double metres, double frictionMetres) => ConvergeMps * Math.Min(1, metres / frictionMetres) + ClimbMps + GlideMps;
 }
