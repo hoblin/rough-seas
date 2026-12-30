@@ -223,11 +223,8 @@ public class SeaWeatherModel
     /// <summary>The air's temperature less the place's usual one: what the wind has brought, less the chill of a storm's outflow.</summary>
     public double AirWarmth(double x, double z, double hours) => Air.At(x, z, hours).WarmthCelsius - SmallStorms.At(x, z, hours).CoolingKelvin;
 
-    private const double SecondsPerHour = 3600;
-
     /// <summary>The rain of the large weather here: what its cloud water grew into and the air under it didn't drink, over the last stretch of its way.</summary>
-    public double LargeRainMmPerHour(double x, double z, double hours) =>
-        Air.At(x, z, hours).RainingPerSecond * SecondsPerHour;
+    public double LargeRainMmPerHour(double x, double z, double hours) => Air.At(x, z, hours).RainMmPerHour;
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
     public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + SmallStorms.At(x, z, hours).RainMmPerHour;

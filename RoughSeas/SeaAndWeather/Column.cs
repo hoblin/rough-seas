@@ -3,20 +3,14 @@ using System;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// The column a parcel rises through. It cools at the standard lapse rate up to the tropopause and holds its temperature
-/// above. What it is warmer by than its foot would have it comes in above the lowest kilometre and grows evenly to the
-/// tropopause, as the warmth of a moist adiabat does, which is where storms in the tropics bring it by themselves.
+/// The standard column: the air cooling at the standard lapse rate up to the tropopause and holding its temperature above,
+/// which a new air's upper levels start on and radiation cools them no further than. It lifts a parcel through any
+/// column of air (<see cref="IColumnAir"/>) into a sounding.
 /// </summary>
 public class Column(SoundingConfig config)
 {
     private const int LclHalvings = 30;
     private const double Rounding = 1e-6;
-
-    /// <summary>The mean over all its air, by weight, of what is the same through the lowest kilometre and falls away evenly from there to nothing at its top, over its foot's: most of its air lies low. 0.645 in the standard atmosphere up to 11 km, 0.68 up to 16.</summary>
-    public const double MeanOfFoot = 0.65;
-
-    /// <summary>The same mean of what grows evenly from nothing at the lowest kilometre's top, over what it is at its own.</summary>
-    public const double MeanOfTop = 1 - MeanOfFoot;
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
 
@@ -108,14 +102,8 @@ public class Column(SoundingConfig config)
             lclCelsius - Environment(lcl), over.PascalsAt(lcl), over.PascalsAt(top), Environment(top), Math.Max(0, freezing) * step, wetBulb, -dcape);
     }
 
-    /// <summary>The column's temperature at a height.</summary>
-    public double CelsiusAt(double metres, double columnCelsius, double aloftKelvin, double tropics)
-    {
-        var tropopause = Tropopause(tropics);
-        var below = Math.Min(metres, tropopause);
-        var wayUp = Math.Max(0, below - config.WarmsFromMetres) / (tropopause - config.WarmsFromMetres);
-        return columnCelsius - Lapse * below + aloftKelvin / MeanOfTop * wayUp;
-    }
+    /// <summary>The standard column's temperature at a height over air of a temperature at the ground.</summary>
+    public double CelsiusAt(double metres, double columnCelsius, double tropics) => columnCelsius - Lapse * Math.Min(metres, Tropopause(tropics));
 
     public double StepMetres => config.StepMetres;
 

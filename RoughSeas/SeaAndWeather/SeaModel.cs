@@ -44,7 +44,7 @@ public class SeaModel(SeaWeatherSystem sea, ICoreServerAPI sapi, SeaWeatherModel
         var current = model.Current(x, z, hours);
         var everyday = EverydayWavesAt(x, z, hours);
         var air = model.Air.At(x, z, hours);
-        return new SeaSample(large.X, large.Z, large.Presence, model.LargeRainMmPerHour(x, z, hours), height, period, current.X, current.Z, current.WaterCelsius,
+        return new SeaSample(large.X, large.Z, large.Presence, air.RainMmPerHour, height, period, current.X, current.Z, current.WaterCelsius,
             water.DepthHere(x, z), air.WarmthCelsius, sea.Config.Lows.RankOf(large.StormCode), everyday.Height, everyday.Period, model.CloudsAt(x, z, hours), air.Humidity + air.Fog);
     }
 

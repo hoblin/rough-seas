@@ -87,8 +87,10 @@ public class FarSky(SeaWeatherSystem sea, ICoreServerAPI sapi)
     }
 
     /// <summary>The regions a player's clouds are drawn over.</summary>
-    [ReliesOn("Vintagestory.GameContent.CloudRenderer", "InitCloudTiles", "lays its tiles out 8 view distances across, 20 to 200 tiles")]
-    [ReliesOn("FluffyClouds.CloudRendererMap", "InitCloudTiles", "lays its tiles out 8 view distances across, 20 to 200 tiles")]
+    [ReliesOn("Vintagestory.GameContent.CloudRenderer", ".ctor", "lays its tiles out over 8 view distances")]
+    [ReliesOn("Vintagestory.GameContent.CloudRenderer", "InitCloudTiles", "holds 20 to 200 tiles across")]
+    [ReliesOn("FluffyClouds.CloudRendererMap", ".ctor", "lays its tiles out over 8 view distances")]
+    [ReliesOn("FluffyClouds.CloudRendererMap", "InitCloudTiles", "holds 20 to 200 tiles across")]
     public IEnumerable<(int X, int Z)> Drawn(IServerPlayer player)
     {
         var tiles = GameMath.Clamp(TilesPerViewDistance * player.WorldData.DesiredViewDistance, FewestTilesAcross, MostTilesAcross);

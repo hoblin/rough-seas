@@ -29,7 +29,13 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
 {
     public double WarmCelsius => Celsius + DayKelvin;
 
+    /// <summary>What the wind has brought: its temperature less the place's usual one, the day's warmth apart, which the game adds itself.</summary>
     public double WarmthCelsius => Celsius - UsualCelsius;
+
+    /// <summary>The large weather's rain where it is, mm an hour.</summary>
+    public double RainMmPerHour => RainingPerSecond * SecondsPerHour;
+
+    private const double SecondsPerHour = 3600;
 
     public LowerAir Lower() => new(Celsius, Humidity, DayKelvin, Fog);
 

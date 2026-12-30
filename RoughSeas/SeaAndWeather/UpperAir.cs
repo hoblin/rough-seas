@@ -98,7 +98,7 @@ public sealed class UpperAir : IColumnAir
 {
     private const double ReferencePascals = 100000;
     private const double Kappa = Moisture.DryGasConstant / Moisture.SpecificHeat;
-    private const double ShapeTop = 0.02;
+    private const double DryTopSigma = 0.02;
 
     private readonly double[] theta;
     private readonly double[] vapour;
@@ -118,7 +118,7 @@ public sealed class UpperAir : IColumnAir
     }
 
     /// <summary>
-    /// A new air's: the column's own temperature by the standard lapse from the air under it, and its vapour at the share of
+    /// A new air's upper air: the column's own temperature by the standard lapse from the air under it, and its vapour at the share of
     /// saturation of that air, falling with pressure as (p / p_s − 0.02) / 0.98, Manabe and Wetherald's (1967) relative
     /// humidity from Möller's climatology.
     /// </summary>
@@ -128,9 +128,9 @@ public sealed class UpperAir : IColumnAir
         for (var level = 0; level < levels.Count; level++)
         {
             var pascals = surfacePascals * (levels.BottomSigma(level) + levels.TopSigma(level)) / 2;
-            var kelvin = Moisture.Kelvin + levels.Column.CelsiusAt(levels.Column.MetresAt(pascals, surfacePascals, celsius), celsius, 0, 0);
+            var kelvin = Moisture.Kelvin + levels.Column.CelsiusAt(levels.Column.MetresAt(pascals, surfacePascals, celsius), celsius, tropics: 0);
             theta[level] = kelvin * Math.Pow(ReferencePascals / pascals, Kappa);
-            var shape = Math.Max(0, (pascals / surfacePascals - ShapeTop) / (1 - ShapeTop));
+            var shape = Math.Max(0, (pascals / surfacePascals - DryTopSigma) / (1 - DryTopSigma));
             vapour[level] = Math.Min(1, relativeHumidity * shape) * Moisture.Saturation(kelvin - Moisture.Kelvin, pascals);
         }
         var air = new UpperAir(levels, surfacePascals, surfacePascals, theta, vapour, new double[levels.Count]);
@@ -411,7 +411,6 @@ public sealed class UpperAir : IColumnAir
         return (step.ConvergeMps * Math.Min(1, metres / frictionMetres) + step.ClimbMps) * continuity + step.GlideMps * mode;
     }
 
-
     /// <summary>The heat of rain, J/m², warms its troposphere: first all of it, by as much as its foot is colder than what rises into it, then by height, most under the tropopause, as the warmth of a moist adiabat lies.</summary>
     public void Heat(double joules, double footShortKelvin, double tropics)
     {
@@ -448,7 +447,7 @@ public sealed class UpperAir : IColumnAir
             if (!Owns(level)) continue;
             var pascals = OwnMiddlePascals(level);
             if (MetresAt(pascals) > Levels.Column.Tropopause(tropics)) continue;
-            var rests = Moisture.Kelvin + Levels.Column.CelsiusAt(MetresAt(pascals), restsCelsius, 0, tropics);
+            var rests = Moisture.Kelvin + Levels.Column.CelsiusAt(MetresAt(pascals), restsCelsius, tropics);
             var kelvinNow = KelvinAt(level, pascals);
             if (kelvinNow <= rests) continue;
             theta[level] = Math.Max(rests, kelvinNow - kelvin) * Math.Pow(ReferencePascals / pascals, Kappa);
@@ -488,8 +487,9 @@ public sealed class UpperAir : IColumnAir
     }
 
     /// <summary>
-    /// Stands on a lower air as deep as its own life left it. Two layers traced apart meet here with no crossing: the
-    /// levels under the new foot take the lower air's state, and what this air held there is not handed over.
+    /// Stands on a lower air as deep as its own life left it. Two layers traced apart meet here with no crossing: where the
+    /// foot rises, the levels under it take the lower air's state and what this air held there is not handed over; where it
+    /// sinks, the band it now spans takes in the lower air's state.
     /// </summary>
     public void Rest(double footPascals, LowerAir under) => MoveFoot(footPascals, under.Theta(SurfacePascals), under.Humidity, under.Fog);
 

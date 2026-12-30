@@ -9,7 +9,7 @@ namespace RoughSeas.SeaAndWeather;
 /// and they part at the lower air's cloud base.
 /// It owns no state of its own: each layer owns its state and is the only one to change it. The processes of a stretch
 /// (the sea, the ground, the sky, the storms, the rain) are handed the pair and act on each layer through that layer's own
-/// methods; the layers meet each other only through <see cref="CloudBase"/>. The pair answers one question that needs
+/// methods. Over a stretch the layers meet through <see cref="CloudBase"/>, and the lower air rising where winds meet flows into the upper air's foot in <see cref="UpperAir.Rise"/>. The pair answers one question that needs
 /// both, how much water storms can draw from the air under a height (<see cref="TakeBelow"/>), and takes it from each
 /// through its own methods.
 /// </summary>
