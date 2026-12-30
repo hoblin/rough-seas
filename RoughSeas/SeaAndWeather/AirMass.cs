@@ -22,9 +22,10 @@ public interface IAirSurface
 /// <param name="FootPascals">Where the lower air ends and the upper begins: the lower air's cloud base.</param>
 /// <param name="Thetas">Each level's potential temperature, K, <paramref name="Vapours"/> its vapour and <paramref name="Clouds"/> its cloud water, kg/kg; under the foot, the lower air's.</param>
 /// <param name="RainedKgPerSquareMetre">The water it has rained on its way.</param>
+/// <param name="RainingPerSecond">How fast its rain reached the ground over the last stretch of its way, kg/m² a second: the large weather's rain where it is.</param>
 /// <param name="Fog">The water the lower air's fog holds, kg/kg.</param>
 public readonly record struct AirState(double Celsius, double DayKelvin, double Humidity, double Fog, double SurfacePascals, double FootPascals, double[] Thetas, double[] Vapours,
-    double[] Clouds, double RainedKgPerSquareMetre, double UsualCelsius)
+    double[] Clouds, double RainedKgPerSquareMetre, double UsualCelsius, double RainingPerSecond)
 {
     public double WarmCelsius => Celsius + DayKelvin;
 
@@ -37,16 +38,16 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
     public static AirState Of(Air air)
     {
         var (lower, upper) = (air.Lower, air.Upper);
-        return new AirState(lower.Celsius, lower.DayKelvin, lower.Humidity, lower.Fog, upper.SurfacePascals, upper.FootPascals, upper.Thetas.ToArray(), upper.Vapours.ToArray(), upper.Clouds.ToArray(), 0, 0);
+        return new AirState(lower.Celsius, lower.DayKelvin, lower.Humidity, lower.Fog, upper.SurfacePascals, upper.FootPascals, upper.Thetas.ToArray(), upper.Vapours.ToArray(), upper.Clouds.ToArray(), 0, 0, 0);
     }
 
     public static AirState operator *(double weight, AirState air) =>
         new(weight * air.Celsius, weight * air.DayKelvin, weight * air.Humidity, weight * air.Fog, weight * air.SurfacePascals, weight * air.FootPascals, Scaled(weight, air.Thetas),
-            Scaled(weight, air.Vapours), Scaled(weight, air.Clouds), weight * air.RainedKgPerSquareMetre, weight * air.UsualCelsius);
+            Scaled(weight, air.Vapours), Scaled(weight, air.Clouds), weight * air.RainedKgPerSquareMetre, weight * air.UsualCelsius, weight * air.RainingPerSecond);
 
     public static AirState operator +(AirState a, AirState b) => a.Thetas is null ? b :
         new(a.Celsius + b.Celsius, a.DayKelvin + b.DayKelvin, a.Humidity + b.Humidity, a.Fog + b.Fog, a.SurfacePascals + b.SurfacePascals, a.FootPascals + b.FootPascals,
-            Summed(a.Thetas, b.Thetas), Summed(a.Vapours, b.Vapours), Summed(a.Clouds, b.Clouds), a.RainedKgPerSquareMetre + b.RainedKgPerSquareMetre, a.UsualCelsius + b.UsualCelsius);
+            Summed(a.Thetas, b.Thetas), Summed(a.Vapours, b.Vapours), Summed(a.Clouds, b.Clouds), a.RainedKgPerSquareMetre + b.RainedKgPerSquareMetre, a.UsualCelsius + b.UsualCelsius, a.RainingPerSecond + b.RainingPerSecond);
 
     private static double[] Scaled(double weight, double[] values)
     {
@@ -153,7 +154,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
             MeetBelow(air, steps[i]);
             if (MeetAbove(air, steps[i], rain, last: i == 0)) break;
         }
-        return AirState.Of(air) with { RainedKgPerSquareMetre = rain.Fallen };
+        return AirState.Of(air) with { RainedKgPerSquareMetre = rain.Fallen, RainingPerSecond = rain.LastPerSecond };
     }
 
     /// <summary>The upper air over the last stretch of its way on the wind aloft, meeting at each stretch the air that lived under it there.</summary>
@@ -169,7 +170,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
             air = new Air(Together(steps[i].X, steps[i].Z, steps[i].Hours).Lower(), upper);
             if (MeetAbove(air, steps[i], rain, last: i == 0)) break;
         }
-        return AirState.Of(air!) with { RainedKgPerSquareMetre = rain.Fallen };
+        return AirState.Of(air!) with { RainedKgPerSquareMetre = rain.Fallen, RainingPerSecond = rain.LastPerSecond };
     }
 
     /// <summary>The lower air over the last stretch of its way, meeting at each stretch the upper air that lived over it there.</summary>
@@ -186,17 +187,19 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
             MeetBelow(air, steps[i]);
             if (MeetAbove(air, steps[i], rain, last: i == 0)) break;
         }
-        return AirState.Of(air!) with { RainedKgPerSquareMetre = rain.Fallen };
+        return AirState.Of(air!) with { RainedKgPerSquareMetre = rain.Fallen, RainingPerSecond = rain.LastPerSecond };
     }
 
-    /// <summary>The air at a place: its own lower air under its own upper air, met at its cloud base.</summary>
+    /// <summary>The air at a place: its own lower air, as deep as its life left it, under its own upper air, met at its cloud base as the sea or the ground there stirs it; and the rain of the upper air's cloud.</summary>
     private AirState Paired(int cellX, int cellZ, long slot)
     {
         var (x, z, hours) = Middle(cellX, cellZ, slot);
         var (below, above) = (Lived(lowers, Lower, cellX, cellZ, slot), Lived(uppers, Upper, cellX, cellZ, slot));
         var air = new Air(below.Lower(), above.Upper(levels));
-        sky.Meet(air, new AirStep(x, z, hours, 0, 0, 0, default, 0, 0, 0), new Rain(config), stirred: true);
-        return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours) };
+        air.Upper.Rest(below.FootPascals, air.Lower);
+        var here = new AirStep(x, z, hours, 0, 0, 0, near.At(x, z, hours), 0, 0, 0);
+        sky.Meet(air, here, new Rain(config), storms.Stirs(AirState.Of(air), here));
+        return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours), RainingPerSecond = above.RainingPerSecond };
     }
 
     /// <summary>The sea and the ground meet the lower air, mixed through its depth, up to the upper air's foot, and it comes to saturation at the ground.</summary>

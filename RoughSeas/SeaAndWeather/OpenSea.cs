@@ -15,10 +15,10 @@ public class OpenSea(AirConfig config, Func<double, double> surfaceRatio)
         1 - Math.Exp(-step.Under.SeaShare * config.SeaTransfer * config.Gusty(surfaceRatio(step.Under.SeaShare) * step.Mps) * step.Seconds / metres);
 
     public void Meet(LowerAir air, in AirStep step, double metres) =>
-        air.MixWith(step.Under.WaterCelsius, Moisture.Saturation(step.Under.WaterCelsius, config.SurfacePascals), Share(step, metres));
+        air.MixWith(step.Under.WaterCelsius, Moisture.Saturation(step.Under.WaterCelsius, step.SurfacePascals > 0 ? step.SurfacePascals : config.SurfacePascals), Share(step, metres));
 
     /// <summary>Whether air lying on it rises from it: warmer or moister at the water, and so lighter.</summary>
     public bool Stirs(in AirState air, double waterCelsius) =>
         waterCelsius - air.WarmCelsius
-        + VapourLightness * (Moisture.Kelvin + air.WarmCelsius) * (Moisture.Saturation(waterCelsius, config.SurfacePascals) - air.Humidity) > 0;
+        + VapourLightness * (Moisture.Kelvin + air.WarmCelsius) * (Moisture.Saturation(waterCelsius, air.SurfacePascals) - air.Humidity) > 0;
 }

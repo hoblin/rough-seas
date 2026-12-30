@@ -33,7 +33,7 @@ public class DropsLaw
     public double PerSecond(double celsius, double water, double seaShare, double rainingAbove, double density, double surfaceDensity, double thickMetres)
     {
         if (water <= 0) return 0;
-        if (celsius < 0) return IceFallFactor * Math.Pow(density * water * GramsPerKg, IceFallPower) / thickMetres;
+        if (celsius < 0) return IceFallFactor * Math.Pow(density * water, IceFallPower) / thickMetres;
         var drops = seaShare * MarineDropsPerCubicCentimetre + (1 - seaShare) * ContinentalDropsPerCubicCentimetre;
         var coalescing = WarmFactor * Math.Pow(water, WarmWaterPower) * Math.Pow(drops, -WarmDropsPower);
         var gathering = rainingAbove > 0 ? AccretionFactor * Math.Pow(water * RainWater(rainingAbove, density, surfaceDensity), AccretionPower) : 0;
@@ -293,7 +293,7 @@ public sealed class UpperAir : IColumnAir
         {
             var mass = OwnMass(level);
             if (mass <= 0) continue;
-            steps = Math.Max(steps, (int)Math.Ceiling(Math.Max(Math.Abs(crossing[level]), Math.Abs(crossing[level + 1])) / mass));
+            steps = Math.Max(steps, (int)Math.Ceiling((Math.Max(0, crossing[level]) + Math.Max(0, -crossing[level + 1])) / mass));
         }
         for (var i = 0; i < steps; i++)
         {
@@ -413,10 +413,8 @@ public sealed class UpperAir : IColumnAir
         for (var level = 0; level < Levels.Count; level++)
         {
             var own = OwnMass(level);
-            if (own <= 0 || MetresAt(OwnMiddlePascals(level)) > column.Tropopause(tropics)) continue;
-            var metres = MetresAt(OwnMiddlePascals(level));
-            var tropopause = column.Tropopause(tropics);
-            if (metres > tropopause) continue;
+            var (metres, tropopause) = (MetresAt(OwnMiddlePascals(level)), column.Tropopause(tropics));
+            if (own <= 0 || metres > tropopause) continue;
             weights[level] = Math.Max(0, (metres - column.WarmsFromMetres) / (tropopause - column.WarmsFromMetres));
             mass += own;
             weighted += own * weights[level];
@@ -433,7 +431,7 @@ public sealed class UpperAir : IColumnAir
         Measure();
     }
 
-    /// <summary>Loses heat to space, every level alike, but none below where it comes to rest.</summary>
+    /// <summary>Its troposphere loses heat to space, every level alike, but none below where it comes to rest.</summary>
     /// <param name="restsCelsius">The temperature its rest stands on at the ground: below it, the standard lapse to the tropopause.</param>
     public void Radiate(double kelvin, double restsCelsius, double tropics)
     {
@@ -441,6 +439,7 @@ public sealed class UpperAir : IColumnAir
         {
             if (!Owns(level)) continue;
             var pascals = OwnMiddlePascals(level);
+            if (MetresAt(pascals) > Levels.Column.Tropopause(tropics)) continue;
             var rests = Moisture.Kelvin + Levels.Column.CelsiusAt(MetresAt(pascals), restsCelsius, 0, tropics);
             var kelvinNow = KelvinAt(level, pascals);
             if (kelvinNow <= rests) continue;
@@ -473,6 +472,9 @@ public sealed class UpperAir : IColumnAir
         }
         Measure();
     }
+
+    /// <summary>Stands on a lower air as deep as its own life left it.</summary>
+    public void Rest(double footPascals, LowerAir under) => MoveFoot(footPascals, under.Theta(SurfacePascals), under.Humidity + under.Fog);
 
     private void MoveFoot(double footPascals, double lowerTheta, double lowerHumidity)
     {

@@ -174,7 +174,7 @@ public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels le
 
     /// <summary>The lower air at a height in it: its water and the temperature it has there, mixed dry.</summary>
     private (double Humidity, double Celsius, double Pascals) Lifted(in AirState here, double metres) =>
-        (here.Humidity, here.WarmCelsius - Moisture.DryLapse * metres, column.Pascals(air.SurfacePascals, here.WarmCelsius, metres));
+        (here.Humidity, here.WarmCelsius - Moisture.DryLapse * metres, column.Pascals(here.SurfacePascals, here.WarmCelsius, metres));
 
     /// <summary>Cloud at heights one over another: touching ones overlap as much as they can, ones with clear air between at random (Geleyn and Hollingsworth 1979).</summary>
     private sealed class Overlap

@@ -33,7 +33,7 @@ public class Ground(AirConfig config, Func<double, double, double, double> dayKe
         if (land <= 0) return;
         air.Follow(step.Under.LandCelsius, Share(step));
         air.Stir(dayKelvin(step.X, step.Z, step.Hours), land);
-        air.Moisten(Math.Min(land * Evaporates(step, air, kilograms), Math.Max(0, Moisture.Saturation(air.WarmCelsius, config.SurfacePascals) - air.Humidity)));
+        air.Moisten(Math.Min(land * Evaporates(step, air, kilograms), Math.Max(0, Moisture.Saturation(air.WarmCelsius, step.SurfacePascals > 0 ? step.SurfacePascals : config.SurfacePascals) - air.Humidity)));
     }
 
     /// <summary>Whether thermals rise from it through all of the air: while the sun gives it more than it loses, from when it has grown as warm that day as the air is.</summary>

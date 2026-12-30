@@ -23,7 +23,9 @@ public class Rain(AirConfig config)
     /// </summary>
     public void Fall(Air air, double kilograms, in AirStep step)
     {
-        if (kilograms <= 0 || step.Seconds <= 0) return;
+        if (step.Seconds <= 0) return;
+        LastPerSecond = 0;
+        if (kilograms <= 0) return;
         var (lower, upper) = (air.Lower, air.Upper);
         var lowerKg = (upper.SurfacePascals - upper.FootPascals) / Moisture.Gravity;
         var lowerShort = lower.Shortfall(lowerKg, upper.SurfacePascals);
@@ -36,18 +38,11 @@ public class Rain(AirConfig config)
             upper.EvaporateUnderCloud(evaporated * upperShort / shortfall);
         }
         Receive(kilograms - evaporated);
+        LastPerSecond = (kilograms - evaporated) / step.Seconds;
     }
 
-    /// <summary>The large weather's rain at the ground here now: how fast the cloud water of its upper air grows to rain, less what evaporates on its way down into the air under it, at the same rate as the air's own life has it.</summary>
-    public double MmPerHour(in AirState air, AirLevels levels, double seaShare)
-    {
-        var upper = air.Upper(levels);
-        var raining = upper.RainingPerSecond(seaShare);
-        if (raining <= 0) return 0;
-        var (upperShort, pressureShare) = upper.ShortfallUnderCloud();
-        var shortfall = air.Lower().Shortfall((upper.SurfacePascals - upper.FootPascals) / Moisture.Gravity, upper.SurfacePascals) + upperShort;
-        return Math.Max(0, raining - shortfall * EvaporatesPerSecond(raining, pressureShare)) * SecondsPerHour;
-    }
+    /// <summary>How fast the rain of the last stretch reached the ground, kg/m² a second.</summary>
+    public double LastPerSecond { get; private set; }
 
     /// <summary>β, the share of its shortfall the air under a rain of so much, kg m⁻² s⁻¹, takes up a second.</summary>
     private double EvaporatesPerSecond(double raining, double pressureShare)
