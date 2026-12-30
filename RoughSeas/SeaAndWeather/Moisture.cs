@@ -11,11 +11,21 @@ public static class Moisture
     public const double SpecificHeat = 1004.0;
     public const double LatentHeat = 2.501e6;
 
-    /// <summary>The heat vapour gives up depositing as ice, J/kg: the latent heats of condensation and of fusion, 3.34 × 10⁵.</summary>
-    public const double SublimationHeat = 2.835e6;
+    /// <summary>
+    /// The share of a cloud's condensate that is water rather than ice: all of it from freezing up, none from −23 °C down,
+    /// as the square of the way between, as ECMWF's cloud scheme lays it out from aircraft records of mixed-phase cloud
+    /// (IFS documentation, Part IV).
+    /// </summary>
+    public static double LiquidShare(double celsius) => celsius >= 0 ? 1 : celsius <= AllIceCelsius ? 0 : Math.Pow((celsius - AllIceCelsius) / -AllIceCelsius, 2);
 
-    /// <summary>The heat of the phase water condenses to at a temperature: as droplets above freezing, as ice below, as clouds form (Wood and Field 2000).</summary>
-    public static double CloudHeat(double celsius) => celsius >= 0 ? LatentHeat : SublimationHeat;
+    private const double AllIceCelsius = -23;
+
+    /// <summary>What a cloud's air holds saturated: over water and over ice by its share of each.</summary>
+    public static double MixedSaturation(double celsius, double pascals)
+    {
+        var liquid = LiquidShare(celsius);
+        return liquid * Saturation(celsius, pascals) + (1 - liquid) * CloudSaturation(celsius, pascals);
+    }
 
     private const double BoltonPascals = 611.2;
     private const double BoltonSlope = 17.67;

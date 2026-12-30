@@ -137,7 +137,7 @@ public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels le
             var pascals = upper.OwnMiddlePascals(level);
             var thick = upper.MetresAt(upper.TopPascals(level)) - upper.MetresAt(upper.OwnBottomPascals(level));
             var celsius = upper.KelvinAt(level, pascals) - Moisture.Kelvin;
-            var liquidCelsius = celsius - Moisture.CloudHeat(celsius) / Moisture.SpecificHeat * upper.CloudAt(level);
+            var liquidCelsius = celsius - Moisture.LatentHeat / Moisture.SpecificHeat * upper.CloudAt(level);
             yield return Level(upper.MetresAt(pascals), false, upper.HumidityAt(level) + upper.CloudAt(level), liquidCelsius, pascals, thick);
         }
     }

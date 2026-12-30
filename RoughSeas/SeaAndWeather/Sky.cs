@@ -16,12 +16,12 @@ public class Sky(AirConfig config, Column column, Func<double, double, double> t
     {
         var (lower, upper) = (air.Lower, air.Upper);
         var surface = step.SurfacePascals > 0 ? step.SurfacePascals : upper.SurfacePascals;
-        upper.Stand(surface, lower.Theta(surface), lower.Humidity);
+        upper.Stand(surface, lower);
         lower.Climb(step.ClimbMps * step.Seconds);
         var crossing = cloudBase.Between(lower, upper, step, stirred);
         lower.Receive(crossing, surface);
-        rain.Fall(air, upper.Receive(crossing, step, config.BoundaryLayerMetres, lower), step);
         var inTropics = tropics(step.Z, step.Hours);
+        rain.Fall(air, upper.Receive(crossing, step, config.BoundaryLayerMetres, column.Tropopause(inTropics), lower), step);
         var kelvin = column.KelvinOf(config.ColumnCoolingWatts * step.Seconds, surface, lower.Celsius, inTropics);
         lower.Radiate(kelvin);
         upper.Radiate(kelvin, lower.Celsius - inTropics * column.MixedKelvin(upper.FootMetres), inTropics);

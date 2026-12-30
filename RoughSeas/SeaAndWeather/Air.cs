@@ -13,10 +13,12 @@ public sealed class Air(LowerAir lower, UpperAir upper)
     public double TakeBelow(double kilograms, double metres)
     {
         var top = Upper.PascalsAt(metres);
-        var held = (Lower.Humidity + Lower.Fog) * (Upper.SurfacePascals - Upper.FootPascals) / Moisture.Gravity + Upper.Band(Upper.FootPascals, top).Vapour;
+        var lowerKg = (Upper.SurfacePascals - Upper.FootPascals) / Moisture.Gravity;
+        var drawnKg = (Upper.SurfacePascals - Math.Max(top, Upper.FootPascals)) / Moisture.Gravity;
+        var held = Lower.Humidity * drawnKg + Upper.Band(Upper.FootPascals, top).Vapour;
         if (held <= 0) return 0;
         var share = Math.Clamp(kilograms / held, 0, 1);
-        Lower.Dry(share);
+        if (lowerKg > 0) Lower.Dry(share * drawnKg / lowerKg);
         Upper.DryBelow(top, share);
         return held * share;
     }
@@ -64,7 +66,19 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
 
     public void Moisten(double humidity) => Humidity += humidity;
 
-    public void Dry(double share) => (Humidity, Fog) = (Humidity * (1 - share), Fog * (1 - share));
+    public void Dry(double share) => Humidity *= 1 - share;
+
+    /// <summary>
+    /// Whether the wind stirs it from below though the surface cools it: its bulk Richardson number,
+    /// g Δθ h / (θ U²), under the quarter over which stratified air turns turbulent (Miles 1961; Howard 1961).
+    /// </summary>
+    public bool StirredByWind(double windMps, double surfaceCelsius, double metres, double surfacePascals)
+    {
+        const double criticalRichardson = 0.25;
+        var theta = Theta(surfacePascals);
+        var below = (Moisture.Kelvin + surfaceCelsius) * Math.Pow(ReferencePascals / surfacePascals, Kappa);
+        return windMps > 0 && Moisture.Gravity * (theta - below) * metres / (theta * windMps * windMps) < criticalRichardson;
+    }
 
     /// <summary>Comes to saturation at the ground: what it holds beyond it condenses as fog, its fog evaporates where it holds less, and the latent heat warms or cools it, only 1 / (1 + (L / c_p) ∂q_s/∂T) of the excess coming out (Smith 1990).</summary>
     public void Settle(double surfacePascals)

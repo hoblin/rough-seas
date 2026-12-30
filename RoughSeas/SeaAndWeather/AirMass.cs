@@ -178,19 +178,23 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
     {
         var (x, z, hours) = Middle(cellX, cellZ, slot);
         var steps = TraceBack(wind, ref x, ref z, ref hours, config.LayersMeetHours, forgets: false);
-        var lower = Together(x, z, hours).Lower();
+        var start = Together(x, z, hours);
+        var (lower, foot) = (start.Lower(), start.FootPascals);
         var rain = new Rain(config);
         var air = default(Air);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
             air = new Air(lower, UpperAt(steps[i].X, steps[i].Z, steps[i].Hours).Upper(levels));
+            air.Upper.Rest(foot, lower);
             MeetBelow(air, steps[i]);
-            if (MeetAbove(air, steps[i], rain, last: i == 0)) break;
+            var last = MeetAbove(air, steps[i], rain, last: i == 0);
+            foot = air.Upper.FootPascals;
+            if (last) break;
         }
         return AirState.Of(air!) with { RainedKgPerSquareMetre = rain.Fallen, RainingPerSecond = rain.LastPerSecond };
     }
 
-    /// <summary>The air at a place: its own lower air, as deep as its life left it, under its own upper air, met at its cloud base as the sea or the ground there stirs it; and the rain of the upper air's cloud.</summary>
+    /// <summary>The air at a place: its own lower air, as deep as its life left it, under its own upper air, met at its cloud base as the sea or the ground there stirs it; and the rain that reached the ground through the lower air's life, where the air under the cloud drank of it.</summary>
     private AirState Paired(int cellX, int cellZ, long slot)
     {
         var (x, z, hours) = Middle(cellX, cellZ, slot);
@@ -198,11 +202,15 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var air = new Air(below.Lower(), above.Upper(levels));
         air.Upper.Rest(below.FootPascals, air.Lower);
         var here = new AirStep(x, z, hours, 0, 0, 0, near.At(x, z, hours), 0, 0, 0);
-        sky.Meet(air, here, new Rain(config), storms.Stirs(AirState.Of(air), here));
-        return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours), RainingPerSecond = above.RainingPerSecond };
+        sky.Meet(air, here, new Rain(config), Stirred(air, here));
+        return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours), RainingPerSecond = below.RainingPerSecond };
     }
 
     /// <summary>The sea and the ground meet the lower air, mixed through its depth, up to the upper air's foot, and it comes to saturation at the ground.</summary>
+    /// <summary>Whether the sea or the ground stirs the lower air from below, by its warmth or by the wind.</summary>
+    private bool Stirred(Air air, in AirStep step) =>
+        storms.Stirs(AirState.Of(air), step) || air.Lower.StirredByWind(step.Mps, step.Under.Celsius, air.Upper.FootMetres, air.Upper.SurfacePascals);
+
     private void MeetBelow(Air air, in AirStep step)
     {
         var upper = air.Upper;
@@ -214,7 +222,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
     /// <returns>Whether this was the last stretch, which reaches the place before the storms and the rain it feeds there.</returns>
     private bool MeetAbove(Air air, in AirStep step, Rain rain, bool last)
     {
-        sky.Meet(air, step, rain, storms.Stirs(AirState.Of(air), step));
+        sky.Meet(air, step, rain, Stirred(air, step));
         if (last) return true;
         storms.Meet(air, step, rain);
         return false;

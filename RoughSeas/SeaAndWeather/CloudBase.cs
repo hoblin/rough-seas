@@ -18,9 +18,10 @@ public readonly record struct Crossing(double FootPascals, double LowerKg, doubl
 /// air, an equal mass going up (the mixed layer's budget, Lilly 1968, where the free air sinking onto the base brings
 /// nothing across of itself). Where winds meet or a glide draws it, the lower air that rises into the upper air is
 /// replaced from the sides by more of the same, and loses nothing; a slope lifts it whole, cooling it, so its base comes
-/// down and its top goes over to the upper air as the base moves. Where the sea or the ground doesn't stir it, cooling
-/// it from below, the lower air lies stable and stops delivering: its base holds where it stood and nothing is
-/// entrained, so cooled to saturation it is fog as deep as it was, while rising air still lifts it into cloud.
+/// down and its top goes over to the upper air as the base moves. Where neither the
+/// sea's or the ground's warmth nor the wind stirs it, it is cooled from below and lies stable, and stops delivering: its
+/// base holds where it stood and nothing is entrained, so cooled to saturation it is fog as deep as it was, while rising
+/// air still lifts it into cloud. A fog stirred again, over warmer water or in a fresher wind, delivers again and lifts.
 /// </summary>
 public class CloudBase(AirConfig config)
 {
@@ -29,7 +30,7 @@ public class CloudBase(AirConfig config)
         var surface = upper.SurfacePascals;
         var was = upper.FootPascals;
         var cloudBase = lower.Metres(surface, upper.TopMetres);
-        var delivers = stirred && !lower.Foggy && cloudBase > 0;
+        var delivers = stirred;
         var foot = delivers ? upper.PascalsAt(cloudBase) : was;
         var lowerKg = (surface - foot) / Moisture.Gravity;
         var (theta, humidity) = (lower.Theta(surface), lower.Humidity);
