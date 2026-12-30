@@ -27,6 +27,7 @@ public class SeaWeatherModel
     private readonly double[] lags;
     private readonly Func<double, double, double, double> waterCelsius;
     private readonly double hoursPerYear;
+    private readonly double aloftMetres;
 
     public SeaWeatherModel(long seed, SeaWeatherConfig config, WorldClimate climate, ClimateMap climateMap, OceanBasins basins, Func<double, double> latitude,
         double hoursPerDay, double hoursPerYear, double blockMetres, Func<double, double, double, double> waterCelsius, double freezingCelsius,
@@ -65,7 +66,7 @@ public class SeaWeatherModel
         coarse = new Lattice(config.Air.CoarseNodeBlocks, config.Air.StepHours, true, (x, z, hours) =>
         {
             var (windX, windZ) = Pressure.BoundaryLayer(x, z, hours);
-            var (aloftX, aloftZ) = CellSteering(x, z, hours);
+            var (aloftX, aloftZ) = AloftWind(x, z, hours);
             return [windX, windZ, coarseRising.Converging(x, z, hours), coarseRising.Lifted(x, z, hours), Upglide!.MetresPerSecond(x, z, hours), aloftX, aloftZ];
         });
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius, (x, z) => Current(x, z, 0).WarmthCelsius ?? 0);
@@ -73,6 +74,7 @@ public class SeaWeatherModel
         Upglide = new Upglide(config.Lows.BuoyancyFrequency, -config.Air.RadiativeCoolingKelvinPerDay / 86400, Lows.FreeWind, surroundings,
             (z, hours) => Belts.Tropics(Globe.Degrees(z), hours));
         var column = new Column(config.Convection.Column);
+        aloftMetres = MassMiddle(column, config.Air.SurfacePascals, config.Air.BoundaryLayerMetres, column.TropopauseMetres);
         var sea = new OpenSea(config.Air, config.Lows.Surface.Ratio);
         daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) => [daySwing(x, z, hours)]);
         var ground = new Ground(config.Air, (x, z, hours) => daytime.At(x, z, hours)[0], (z, hours) => climateMap.Sun(latitude(z), hours / hoursPerDay));
@@ -174,6 +176,30 @@ public class SeaWeatherModel
         return (freeX + thermalX, freeZ + thermalZ);
     }
 
+    /// <summary>The wind the upper air travels on: the free wind here, the lows' and highs' included, and the thermal wind up to the middle of its air by weight.</summary>
+    public (double X, double Z) AloftWind(double x, double z, double hours)
+    {
+        var (freeX, freeZ) = Pressure.Free(x, z, hours);
+        var (thermalX, thermalZ) = ThermalWind(x, z, hours, aloftMetres);
+        return (freeX + thermalX, freeZ + thermalZ);
+    }
+
+    /// <summary>The height halfway by weight between two heights of the standard atmosphere (15 °C at the ground): a wind that grows evenly with height, as the thermal wind does, has its mean over that air there.</summary>
+    private static double MassMiddle(Column column, double surfacePascals, double from, double to)
+    {
+        const double standardCelsius = 15;
+        const int halvings = 30;
+        var middle = (column.Pascals(surfacePascals, standardCelsius, from) + column.Pascals(surfacePascals, standardCelsius, to)) / 2;
+        var (low, high) = (from, to);
+        for (var i = 0; i < halvings; i++)
+        {
+            var metres = (low + high) / 2;
+            if (column.Pascals(surfacePascals, standardCelsius, metres) > middle) low = metres;
+            else high = metres;
+        }
+        return (low + high) / 2;
+    }
+
     /// <summary>How much the wind changes from the ground to a height over the climate's temperature contrast; inside the Hadley cell, where the free air holds no contrast, nothing.</summary>
     private (double X, double Z) ThermalWind(double x, double z, double hours, double metres)
     {
@@ -192,7 +218,7 @@ public class SeaWeatherModel
 
     /// <summary>The rain of the large weather here: what its rising air drops.</summary>
     public double LargeRainMmPerHour(double x, double z, double hours) =>
-        new Rain(config.Air, Convection.Column).MmPerHour(Air.At(x, z, hours), AirLevels, Rising.Converging(x, z, hours), Rising.Lifted(x, z, hours), Upglide.MetresPerSecond(x, z, hours));
+        new Rain(config.Air).MmPerHour(Air.At(x, z, hours), AirLevels, Rising.Converging(x, z, hours), Rising.Lifted(x, z, hours), Upglide.MetresPerSecond(x, z, hours));
 
     /// <summary>The rain falling here: the large weather's and its showers' and thunderstorms'.</summary>
     public double RainMmPerHour(double x, double z, double hours) => LargeRainMmPerHour(x, z, hours) + SmallStorms.At(x, z, hours).RainMmPerHour;

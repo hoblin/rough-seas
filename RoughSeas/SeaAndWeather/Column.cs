@@ -22,13 +22,8 @@ public class Column(SoundingConfig config)
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
 
-    /// <summary>
-    /// How much a metre of sinking warms the column's foot, and rising cools it: the lapse of the air that moves less the
-    /// column's own. The share of it in cloud cools by the moist one, and where that is the gentler warms nothing: it can't
-    /// leave the column warmer than itself.
-    /// </summary>
-    public double SinkingWarmsKelvinPerMetre(double celsius, double surfacePascals, double cloudShare) =>
-        cloudShare * Math.Max(Lapse, Moisture.MoistLapse(celsius, surfacePascals)) + (1 - cloudShare) * Moisture.DryLapse - Lapse;
+    /// <summary>How much a metre of sinking warms the column's foot, and rising cools it: the dry adiabat less the column's own lapse. The heat of what rising condenses is given back apart.</summary>
+    public double SinkingWarmsKelvinPerMetre => Moisture.DryLapse - Lapse;
 
     /// <summary>How much colder its foot may stand than the air under it: any colder, and the kilometre thermals mix would lie under air colder than their own adiabat reaches, and warm it.</summary>
     public double MixedKelvin => (Moisture.DryLapse - Lapse) * config.WarmsFromMetres;

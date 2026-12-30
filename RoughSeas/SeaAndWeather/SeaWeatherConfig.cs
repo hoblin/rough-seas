@@ -36,6 +36,7 @@ public class AirConfig
     public double GustMps;
     public double EntrainmentMps;
     public double LevelMetres;
+    public double LayersMeetHours;
     public GroundLaw Ground = new();
     public int DivergenceStepBlocks;
     public int CoarseNodeBlocks;

@@ -27,13 +27,13 @@ public class Ground(AirConfig config, Func<double, double, double, double> dayKe
     public double Share(in AirStep step) =>
         1 - Math.Exp(-(1 - step.Under.SeaShare) * config.Gusty(step.Mps) * step.Seconds / (config.LandMixingKm * MetresPerKm));
 
-    public void Meet(LowerAir air, in AirStep step, double metres)
+    public void Meet(LowerAir air, in AirStep step, double kilograms)
     {
         var land = 1 - step.Under.SeaShare;
         if (land <= 0) return;
         air.Follow(step.Under.LandCelsius, Share(step));
         air.Stir(dayKelvin(step.X, step.Z, step.Hours), land);
-        air.Moisten(Math.Min(metres > 0 ? land * Evaporates(step, air, metres) : double.PositiveInfinity, Math.Max(0, Moisture.Saturation(air.WarmCelsius, config.SurfacePascals) - air.Humidity)));
+        air.Moisten(Math.Min(land * Evaporates(step, air, kilograms), Math.Max(0, Moisture.Saturation(air.WarmCelsius, config.SurfacePascals) - air.Humidity)));
     }
 
     /// <summary>Whether thermals rise from it through all of the air: while the sun gives it more than it loses, from when it has grown as warm that day as the air is.</summary>
@@ -47,13 +47,13 @@ public class Ground(AirConfig config, Func<double, double, double, double> dayKe
         return warmest;
     }
 
-    private double Evaporates(in AirStep step, LowerAir air, double metres)
+    private double Evaporates(in AirStep step, LowerAir air, double kilograms)
     {
         var law = config.Ground;
         var slope = Moisture.SaturationPerKelvin(air.WarmCelsius, config.SurfacePascals);
         var shareSpentOnWater = Math.Min(1, law.PriestleyTaylor * step.Under.Wetness * slope / (slope + Moisture.SpecificHeat / Moisture.LatentHeat));
         var joules = shareSpentOnWater * SpendsWatts(sun(step.Z, step.Hours), air) * step.Seconds;
-        return joules / (Moisture.LatentHeat * config.AirDensity * metres);
+        return joules / (Moisture.LatentHeat * kilograms);
     }
 
     /// <summary>The power it passes on: by day all but what it holds back, in the dark what it held, spread over the night.</summary>

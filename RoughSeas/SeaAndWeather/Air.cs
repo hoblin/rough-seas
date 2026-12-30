@@ -10,7 +10,7 @@ public sealed class Air(LowerAir lower, UpperAir upper)
     public UpperAir Upper { get; } = upper;
 
     /// <summary>Gives up so much vapour, kg/m², out of both layers by what each holds, and says how much it could.</summary>
-    public double TakeFromAll(double kilograms, double surfacePascals)
+    public double TakeFromAll(double kilograms)
     {
         var lowerHolds = Lower.Humidity * Upper.Levels.Mass(0, Upper.FootMetres, Upper.AboveCelsius);
         var held = lowerHolds + Upper.Vapour;
@@ -66,13 +66,12 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
         return taken;
     }
 
-    /// <summary>Takes its side of what crosses its cloud base: the air of a band it has grown into, what entrainment carries off, and the upper air sinking into it while it spreads out at the ground.</summary>
+    /// <summary>Takes its side of what crosses its cloud base: the air of a band it has grown into, and what entrainment carries off.</summary>
     public void Receive(in Crossing crossing)
     {
         if (crossing.LowerKg <= 0) return;
         if (crossing.BandKg > 0) Humidity = (Humidity * (crossing.LowerKg - crossing.BandKg) + crossing.BandVapour) / crossing.LowerKg;
         Humidity = Math.Max(0, Humidity - crossing.EntrainedVapour / crossing.LowerKg);
-        Humidity += (crossing.SinkingHumidity - Humidity) * crossing.SinkingShare;
     }
 }
 
@@ -86,6 +85,6 @@ public readonly record struct AirStep(double X, double Z, double Hours, double W
 
     public double RisingMps => ConvergeMps + ClimbMps + GlideMps;
 
-    /// <summary>How fast it rises at a height: where winds meet, as fast as the friction layer's flow converges below that height, then all of it; the slope and the glide lift it whole.</summary>
+    /// <summary>How fast it rises at a height in the friction layer and at its top: where winds meet, as fast as the friction layer's flow converges below that height; the slope and the glide lift it whole.</summary>
     public double MpsAt(double metres, double frictionMetres) => ConvergeMps * Math.Min(1, metres / frictionMetres) + ClimbMps + GlideMps;
 }

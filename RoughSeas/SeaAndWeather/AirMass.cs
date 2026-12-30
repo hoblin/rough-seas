@@ -62,8 +62,8 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
 /// The air over the world. The air at a place and hour began days ago where the wind brought it from, and has lived its
 /// way since: carried by the wind, meeting the sea, the ground, the sky, its own rain and the storms that feed on it.
 /// Its two layers travel on their own winds, the lower air on the friction layer's and the upper air on the free wind
-/// aloft, so over the last day of its way each meets the other's own air where it stands: the lower air the upper air
-/// lived there, the upper air the air under it. Before that day, each lived with what it carried along, the two riding
+/// aloft, so over the last stretch of its way, <c>layersMeetHours</c>, each meets the other's own air where it stands: the lower air
+/// the upper air lived there, the upper air the air under it. Before that, each lived with what it carried along, the two riding
 /// the ground's wind together. The same place and hour give the same air whoever asks.
 /// </summary>
 /// <param name="near">What lies under the last day of an air's way, cell by cell.</param>
@@ -141,7 +141,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var lower = new LowerAir(celsius, humidity);
         var share = humidity / Moisture.Saturation(celsius, config.SurfacePascals);
         var air = new Air(lower, UpperAir.Start(levels, celsius, share, lower.Metres(config.SurfacePascals, levels.TopMetres)));
-        var rain = new Rain(config, column);
+        var rain = new Rain(config);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
             MeetBelow(air, steps[i]);
@@ -150,13 +150,13 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         return AirState.Of(air) with { RainedKgPerSquareMetre = rain.Fallen };
     }
 
-    /// <summary>The upper air over the last day of its way on the wind aloft, meeting at each stretch the air that lived under it there.</summary>
+    /// <summary>The upper air over the last stretch of its way on the wind aloft, meeting at each stretch the air that lived under it there.</summary>
     private AirState Upper(int cellX, int cellZ, long slot)
     {
         var (x, z, hours) = Middle(cellX, cellZ, slot);
-        var steps = TraceBack(aloft, ref x, ref z, ref hours, NearHours, forgets: false);
+        var steps = TraceBack(aloft, ref x, ref z, ref hours, config.LayersMeetHours, forgets: false);
         var upper = Together(x, z, hours).Upper(levels);
-        var rain = new Rain(config, column);
+        var rain = new Rain(config);
         var air = default(Air);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
@@ -166,13 +166,13 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         return AirState.Of(air!) with { RainedKgPerSquareMetre = rain.Fallen };
     }
 
-    /// <summary>The lower air over the last day of its way, meeting at each stretch the upper air that lived over it there.</summary>
+    /// <summary>The lower air over the last stretch of its way, meeting at each stretch the upper air that lived over it there.</summary>
     private AirState Lower(int cellX, int cellZ, long slot)
     {
         var (x, z, hours) = Middle(cellX, cellZ, slot);
-        var steps = TraceBack(wind, ref x, ref z, ref hours, NearHours, forgets: false);
+        var steps = TraceBack(wind, ref x, ref z, ref hours, config.LayersMeetHours, forgets: false);
         var lower = Together(x, z, hours).Lower();
-        var rain = new Rain(config, column);
+        var rain = new Rain(config);
         var air = default(Air);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
@@ -189,15 +189,16 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var (x, z, hours) = Middle(cellX, cellZ, slot);
         var (below, above) = (Lived(lowers, Lower, cellX, cellZ, slot), Lived(uppers, Upper, cellX, cellZ, slot));
         var air = new Air(below.Lower(), above.Upper(levels));
-        sky.Meet(air, new AirStep(x, z, hours, 0, 0, 0, default, 0, 0, 0), new Rain(config, column));
+        sky.Meet(air, new AirStep(x, z, hours, 0, 0, 0, default, 0, 0, 0), new Rain(config));
         return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours) };
     }
 
+    /// <summary>The sea and the ground meet the lower air, mixed through its depth, though never shallower than the upper air's levels: the finest depth the air is told apart by.</summary>
     private void MeetBelow(Air air, in AirStep step)
     {
-        var metres = air.Lower.Metres(config.SurfacePascals, levels.TopMetres);
+        var metres = Math.Max(config.LevelMetres, air.Lower.Metres(config.SurfacePascals, levels.TopMetres));
         sea.Meet(air.Lower, step, metres);
-        ground.Meet(air.Lower, step, metres);
+        ground.Meet(air.Lower, step, levels.Mass(0, metres, air.Upper.AboveCelsius));
     }
 
     /// <returns>Whether this was the last stretch, which reaches the place before the storms and the rain it feeds there.</returns>
@@ -206,7 +207,6 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         sky.Meet(air, step, rain);
         if (last) return true;
         storms.Meet(air, step, rain);
-        rain.Meet(air, step);
         return false;
     }
 

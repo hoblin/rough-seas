@@ -27,6 +27,19 @@ public sealed class AirLevels(Column column, double surfacePascals, double level
 
     public double Density(double metres, double columnCelsius, double aloftKelvin) =>
         Pascals(metres, columnCelsius) / (Moisture.DryGasConstant * (Moisture.Kelvin + column.CelsiusAt(metres, columnCelsius, aloftKelvin, 0)));
+
+    /// <summary>
+    /// The share of the speed it rises at over the friction layer that air rises at a height: all of it in the friction
+    /// layer, and over it what continuity leaves, the rising air flowing out sideways evenly by pressure up to the
+    /// tropopause, where nothing rises: ρ w falls as p − p_top.
+    /// </summary>
+    public double RisingShare(double metres, double frictionMetres, double columnCelsius, double aloftKelvin)
+    {
+        if (metres <= frictionMetres) return 1;
+        if (metres >= topMetres) return 0;
+        var (friction, top) = (Pascals(frictionMetres, columnCelsius), Pascals(topMetres, columnCelsius));
+        return Density(frictionMetres, columnCelsius, aloftKelvin) / Density(metres, columnCelsius, aloftKelvin) * (Pascals(metres, columnCelsius) - top) / (friction - top);
+    }
 }
 
 /// <summary>
@@ -81,6 +94,9 @@ public sealed class UpperAir
 
     public double SaturationAt(double metres) => Moisture.Saturation(CelsiusAt(metres), PascalsAt(metres));
 
+    /// <summary>The most vapour it holds at a height: saturation over water above freezing and over ice below, where cloud ice grows on the vapour and falls (Bergeron and Findeisen).</summary>
+    public double HoldsAt(double metres) => Moisture.CloudSaturation(CelsiusAt(metres), PascalsAt(metres));
+
     public double OwnBottom(int level) => Math.Max(Levels.Bottom(level), FootMetres);
 
     public double OwnMiddle(int level) => (OwnBottom(level) + Levels.Top(level)) / 2;
@@ -104,23 +120,6 @@ public sealed class UpperAir
             for (var level = FootLevel; level < Levels.Count; level++)
                 if (Owns(level)) vapour += humidity[level] * OwnMass(level);
             return vapour;
-        }
-    }
-
-    /// <summary>The share of its air, by weight, that is saturated.</summary>
-    public double SaturatedShare
-    {
-        get
-        {
-            var (saturated, all) = (0.0, 0.0);
-            for (var level = FootLevel; level < Levels.Count; level++)
-            {
-                if (!Owns(level)) continue;
-                var mass = OwnMass(level);
-                all += mass;
-                if (humidity[level] >= SaturationAt(OwnMiddle(level))) saturated += mass;
-            }
-            return all > 0 ? saturated / all : 0;
         }
     }
 
@@ -164,14 +163,14 @@ public sealed class UpperAir
         {
             if (!Owns(level)) continue;
             var middle = OwnMiddle(level);
-            var from = middle - step.MpsAt(middle, frictionMetres) * step.Seconds;
-            moved[level] = from <= FootMetres ? inflowHumidity : from >= Levels.TopMetres ? 0 : HumidityFrom(from);
+            var from = middle - step.MpsAt(middle, frictionMetres) * Levels.RisingShare(middle, frictionMetres, AboveCelsius, AloftKelvin) * step.Seconds;
+            moved[level] = from <= FootMetres ? inflowHumidity : from >= Levels.TopMetres ? 0 : HumidityFrom(from, inflowHumidity);
         }
         var rained = 0.0;
         for (var level = FootLevel; level < Levels.Count; level++)
         {
             if (!Owns(level)) continue;
-            var saturated = SaturationAt(OwnMiddle(level));
+            var saturated = HoldsAt(OwnMiddle(level));
             if (moved[level] > saturated)
             {
                 rained += (moved[level] - saturated) * OwnMass(level);
@@ -182,10 +181,12 @@ public sealed class UpperAir
         return rained;
     }
 
-    private double HumidityFrom(double metres)
+    private double HumidityFrom(double metres, double inflowHumidity)
     {
         var level = Levels.Containing(metres);
         var middle = OwnMiddle(level);
+        if (level == FootLevel && metres < middle)
+            return inflowHumidity + (humidity[level] - inflowHumidity) * (metres - FootMetres) / (middle - FootMetres);
         var other = metres < middle ? level - 1 : level + 1;
         if (other < FootLevel || other >= Levels.Count || !Owns(other)) return humidity[level];
         var share = (metres - middle) / (OwnMiddle(other) - middle);

@@ -93,8 +93,8 @@ public class CloudOptics
 
 /// <summary>
 /// What an air condenses through the column over it: at each height, the share of it in cloud and the water held there,
-/// from how near its water comes to saturation, as Wood and Field (2000) measured it from aircraft: the lower air up to its
-/// cloud base, lifted dry, and over it each level of the upper air at the column's own temperature.
+/// from how near its water comes to saturation, as Wood and Field (2000) measured it from aircraft, in each level of the
+/// upper air at the column's own temperature. The lower air under it, mixed dry up to its own cloud base, holds none.
 /// </summary>
 public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels levels)
 {
@@ -141,6 +141,7 @@ public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels le
     private CloudLevel Level(double metres, bool low, double humidity, double celsius, double pascals, double thickMetres)
     {
         var (saturation, share, kgPerCubicMetre) = Condenses(config, humidity, celsius, pascals);
+        if (low) return new CloudLevel(metres, low, celsius, saturation, 0, 0);
         return new CloudLevel(metres, low, celsius, saturation, share, config.Optics.OpticalDepth(kgPerCubicMetre * thickMetres, celsius < 0));
     }
 
