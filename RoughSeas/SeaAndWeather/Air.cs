@@ -137,12 +137,14 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
     /// <summary>Takes its side of what crosses its cloud base, each portion with its heat and its water: the air of a band it has grown into, and what entrainment trades.</summary>
     public void Receive(in Crossing crossing, double surfacePascals)
     {
-        if (crossing.LowerKg <= 0) return;
-        var (kg, own) = (crossing.LowerKg, crossing.LowerKg - crossing.BandKg);
-        var evaporated = (crossing.BandCloud + crossing.EntrainedCloud) / kg;
-        var theta = (Theta(surfacePascals) * own + crossing.BandThetaKg - crossing.EntrainedThetaKg) / kg
-                    - Moisture.LatentHeat / Moisture.SpecificHeat * evaporated * Math.Pow(ReferencePascals / surfacePascals, Kappa);
-        Humidity = Math.Max(0, (Humidity * own + crossing.BandVapour - crossing.EntrainedVapour) / kg + evaporated);
+        var (kg, own, mixed) = (crossing.LowerKg, crossing.LowerKg - crossing.BandKg, crossing.MixedKg);
+        if (mixed <= 0) return;
+        var (theta, humidity) = kg > 0
+            ? ((Theta(surfacePascals) * own + crossing.BandThetaKg) / kg, (Humidity * own + crossing.BandVapour) / kg)
+            : (Theta(surfacePascals), Humidity);
+        var evaporated = (kg > 0 ? crossing.BandCloud / kg : 0) + crossing.EntrainedCloud / mixed;
+        theta += -crossing.EntrainedThetaKg / mixed - Moisture.LatentHeat / Moisture.SpecificHeat * evaporated * Math.Pow(ReferencePascals / surfacePascals, Kappa);
+        Humidity = Math.Max(0, humidity - crossing.EntrainedVapour / mixed + evaporated);
         Celsius = theta * Math.Pow(surfacePascals / ReferencePascals, Kappa) - Moisture.Kelvin - DayKelvin;
     }
 

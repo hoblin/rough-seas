@@ -275,7 +275,7 @@ public sealed class UpperAir : IColumnAir
     {
         var (lowerTheta, lowerHumidity, lowerFog) = (under.Theta(SurfacePascals), under.Humidity, under.Fog);
         MoveFoot(crossing.FootPascals, lowerTheta, lowerHumidity, lowerFog);
-        Add(crossing.FootPascals, crossing.EntrainedToPascals, crossing.EntrainedThetaKg, crossing.EntrainedVapour, -crossing.EntrainedCloud);
+        Add(crossing.EntrainedFromPascals, crossing.EntrainedToPascals, crossing.EntrainedThetaKg, crossing.EntrainedVapour, -crossing.EntrainedCloud);
         return Rise(step, frictionMetres, tropopauseMetres, lowerTheta, lowerHumidity, lowerFog);
     }
 
