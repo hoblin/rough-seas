@@ -15,18 +15,22 @@ public class GroundTests
 
     private static Ground Ground(Sunshine sun, double dayKelvin = 0) => new(Fixtures.Config().Air, (_, _, _) => dayKelvin, (_, _) => sun);
 
-    private static Air AfterAnHourOver(Ground ground, double celsius = SummerCelsius, double wetness = 1, double seaShare = 0)
+    /// <summary>The lower air over a square metre, a kilometre deep, kg.</summary>
+    private const double LowerAirKg = 1150, LowerAirMetres = 1000;
+
+    private static LowerAir AfterAnHourOver(Ground ground, double celsius = SummerCelsius, double wetness = 1, double seaShare = 0)
     {
-        var air = new Air(celsius, humidity: 0, humidityAbove: 0);
+        var air = new LowerAir(celsius, humidity: 0);
         var under = new Surface(LandCelsius: celsius, WaterCelsius: celsius, wetness, seaShare);
-        ground.Meet(air, new AirStep(X: 0, Z: 0, Hours: 0, WindX: 0, WindZ: 0, HourSeconds, under, ConvergeMps: 0, ClimbMps: 0, GlideMps: 0));
+        ground.Meet(air, new AirStep(X: 0, Z: 0, Hours: 0, WindX: 0, WindZ: 0, HourSeconds, under, ConvergeMps: 0, ClimbMps: 0, GlideMps: 0), LowerAirKg);
         return air;
     }
 
     private static double Evaporated(Sunshine sun, double celsius = SummerCelsius, double wetness = 1, double seaShare = 0) =>
         AfterAnHourOver(Ground(sun), celsius, wetness, seaShare).Humidity;
 
-    private static AirState AirWarmedBy(double dayKelvin) => new(SummerCelsius, dayKelvin, Humidity: 0, SummerCelsius, AloftKelvin: 0, LiftedMetres: 0, RainedKgPerKg: 0, SummerCelsius, HumidityAbove: 0);
+    private static AirState AirWarmedBy(double dayKelvin) =>
+        AirState.Of(ConvectionPlace.Over(new LowerAir(SummerCelsius, humidity: 0, dayKelvin), ConvectionPlace.Aloft(SummerCelsius, share: 0, LowerAirMetres)));
 
     [Fact]
     public void EvaporatesMoreTheWetterItIsAndNothingWhenDry()

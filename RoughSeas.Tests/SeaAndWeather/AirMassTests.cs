@@ -31,10 +31,10 @@ public class AirMassTests
     {
         var air = Fixtures.Config().Air;
         var polarNight = new Sunshine(Watts: 0, MeanWatts: 0, DarkShare: 1);
-        return new AirMass(air, near: surface, far: surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks,
-            wind: (x, z, hours) => new AirStep(x, z, hours, eastwardMps, WindZ: 0, Seconds: 0, Under: default, convergeMps, climbMps, GlideMps: 0),
+        AirStep Wind(double x, double z, double hours) => new(x, z, hours, eastwardMps, WindZ: 0, Seconds: 0, Under: default, convergeMps, climbMps, GlideMps: 0);
+        return new AirMass(air, near: surface, far: surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks, wind: Wind, aloft: Wind,
             new OpenSea(air, Fixtures.Config().Lows.Surface.Ratio), new Ground(air, (_, _, _) => 0, (_, _) => polarNight),
-            new Sky(air, ConvectionPlace.Overhead, (_, _) => 0), ConvectionPlace.MuggyAfternoon.Convection(), ConvectionPlace.Overhead);
+            new Sky(air, ConvectionPlace.Overhead, (_, _) => 0), ConvectionPlace.MuggyAfternoon.Convection(), ConvectionPlace.Overhead, ConvectionPlace.Levels);
     }
 
     private static AirState Inland(double km, double eastwardMps) =>
@@ -87,12 +87,12 @@ public class AirMassTests
     }
 
     [Fact]
-    public void RainsItsWaterOutAsItClimbsASlopeAndKeepsItWhereWindsMeet()
+    public void RainsItsWaterOutAsItClimbsASlope()
     {
-        var (climbed, met) = (AtSea(climbMps: LiftMps), AtSea(convergeMps: LiftMps));
+        var (climbed, flat) = (AtSea(climbMps: LiftMps), AtSea());
 
-        Assert.True(climbed.RainedKgPerKg > met.RainedKgPerKg);
-        Assert.True(climbed.Humidity < met.Humidity);
+        Assert.True(climbed.RainedKgPerSquareMetre > flat.RainedKgPerSquareMetre);
+        Assert.True(climbed.Humidity < flat.Humidity);
     }
 
     [Fact]
@@ -104,19 +104,20 @@ public class AirMassTests
     [Fact]
     public void LosesNoWaterAsItRunsDownASlope()
     {
-        Assert.True(AtSea(climbMps: -LiftMps).Humidity >= 0.98 * AtSea().Humidity);
+        const double nearlyAll = 0.98;
+
+        Assert.True(AtSea(climbMps: -LiftMps).Humidity >= nearlyAll * AtSea().Humidity);
     }
 
     [Fact]
     public void FeedsStormsOnItsWayOverAWarmSeaWhoseRainWarmsTheColdColumnItBrought()
     {
-        const double coldLand = 5, warmSea = 24;
+        const double coldLand = 5, warmSea = 24, aloft = 5000;
         var coldAirOverWarmWater = new SeaWestOfCoast(warmSea, coldLand, wetness: 0.5);
         AirState OffTheLand(double cells) => Over(coldAirOverWarmWater, -FreshMps).At(x: Coast - cells * CellBlocks, z: 0, Now);
         var (ashore, atSea) = (OffTheLand(cells: -4), OffTheLand(cells: 8));
 
-        Assert.Equal(0, ashore.RainedKgPerKg);
-        Assert.True(atSea.RainedKgPerKg > 0);
-        Assert.True(atSea.AboveCelsius > ashore.AboveCelsius);
+        Assert.True(atSea.RainedKgPerSquareMetre > ashore.RainedKgPerSquareMetre);
+        Assert.True(atSea.Upper(ConvectionPlace.Levels).CelsiusAt(aloft) > ashore.Upper(ConvectionPlace.Levels).CelsiusAt(aloft));
     }
 }

@@ -4,62 +4,86 @@ namespace RoughSeas.Tests.SeaAndWeather;
 
 public class CloudsTests
 {
+    private const double Sea = ConvectionPlace.Sea;
+    private const double Grams = ConvectionPlace.Grams;
     private const double Celsius = 15;
     private const double HumidGrams = 9, DryGrams = 4;
-    private const double ColumnOverKilometre = 1.2;
+    private const double HazeCover = 0.05, Overcast = 0.8;
+
+    /// <summary>The humidity of the free troposphere on the mean, about 60 percent of saturation (Manabe and Wetherald 1967).</summary>
+    private const double OrdinaryAloft = 0.6;
+
+    /// <summary>A share of saturation that the start's fall with height leaves saturated through the lowest two kilometres.</summary>
+    private const double Saturated = 1.25;
+
+    /// <summary>The cloud water of a stratiform cloud, a few tenths of a gram a kilogram (Wood 2012, MWR 140).</summary>
+    private const double CloudWater = 0.5 / Grams;
 
     private static readonly SeaWeatherConfig Config = Fixtures.Config();
-    private static readonly Clouds Clouds = new(Config.Sky, Config.Air, ConvectionPlace.Overhead);
+    private static readonly Clouds Clouds = new(Config.Sky, Config.Air, ConvectionPlace.Overhead, ConvectionPlace.Levels);
 
-    private static AirState Air(double vapourGrams, double liftedMetres = 0, double columnCooledKelvin = 0) =>
-        new(Celsius, DayKelvin: 0, vapourGrams / ConvectionPlace.Grams, AboveCelsius: Celsius - columnCooledKelvin, AloftKelvin: 0, liftedMetres, RainedKgPerKg: 0,
-            UsualCelsius: Celsius, HumidityAbove: ColumnOverKilometre * vapourGrams / ConvectionPlace.Grams);
+    private static Air Air(double vapourGrams, double upperShare)
+    {
+        var lower = new LowerAir(Celsius, vapourGrams / Grams);
+        return ConvectionPlace.Over(lower, ConvectionPlace.Aloft(Celsius, upperShare, lower.Metres(Sea, double.PositiveInfinity)));
+    }
 
-    private static CloudCover Over(AirState air, Sounding? cumulus = null) => Clouds.Of(air, cumulus);
+    private static AirState State(Air air) => AirState.Of(air) with { UsualCelsius = Celsius };
+
+    private static CloudCover Over(Air air, Sounding? cumulus = null) => Clouds.Of(State(air), cumulus);
 
     [Fact]
     public void LeavesTheSkyClearOverDryAir()
     {
-        Assert.True(Over(Air(DryGrams)).Cover < 0.05);
+        Assert.True(Over(Air(DryGrams, OrdinaryAloft)).Cover < HazeCover);
     }
 
     [Fact]
-    public void CloudsOverAsTheAirIsLiftedAheadOfALow()
+    public void CloudsOverWhereTheUpperAirIsSaturated()
     {
-        var resting = Over(Air(HumidGrams));
-        var lifted = Over(Air(HumidGrams, liftedMetres: 800, columnCooledKelvin: 4));
+        var (ordinary, saturated) = (Over(Air(HumidGrams, OrdinaryAloft)), Over(Air(HumidGrams, Saturated)));
 
-        Assert.True(lifted.LayerCover > resting.LayerCover);
-        Assert.True(lifted.LayerOpticalDepth > resting.LayerOpticalDepth);
+        Assert.True(saturated.LayerCover > ordinary.LayerCover);
+        Assert.True(saturated.LayerOpticalDepth > ordinary.LayerOpticalDepth);
     }
 
     [Fact]
-    public void LetsLessLightThroughTheCloudOfWetterAir()
+    public void LetsLessLightThroughACloudHoldingMoreWater()
     {
-        var lifted = Over(Air(HumidGrams, liftedMetres: 800, columnCooledKelvin: 4));
-        var wetter = Over(Air(HumidGrams + 2, liftedMetres: 800, columnCooledKelvin: 4));
+        var air = Air(HumidGrams, Saturated);
+        var wetter = ConvectionPlace.Over(air.Lower, AirBudget.WithCloud(air.Upper, (air.Upper.FootLevel + 1, CloudWater)));
 
-        Assert.True(wetter.Transmits(Config.Sky.Optics) < lifted.Transmits(Config.Sky.Optics));
+        Assert.True(Over(wetter).Transmits(Config.Sky.Optics) < Over(air).Transmits(Config.Sky.Optics));
+    }
+
+    [Fact]
+    public void StartsItsCloudAtTheLowerAirsCloudBase()
+    {
+        var air = Air(HumidGrams, Saturated);
+        var levels = Clouds.Levels(State(air)).ToArray();
+
+        Assert.Contains(levels, level => level.Share > Overcast);
+        Assert.All(levels.Where(level => level.Share > HazeCover), level => Assert.True(!level.Low && level.Metres >= air.Upper.FootMetres));
     }
 
     [Fact]
     public void RaisesThickerCumulusFromWetterAir()
     {
-        Sounding Thermals(double vapourGrams) => ConvectionPlace.Overhead.Lift(new SurfaceAir(Celsius + 3, vapourGrams / ConvectionPlace.Grams), Config.Air.SurfacePascals, Celsius, 0, 0);
+        const double thermalKelvin = 3, drierGrams = 2;
+        Sounding Thermals(Air air) => ConvectionPlace.Overhead.Lift(new SurfaceAir(Celsius + thermalKelvin, air.Lower.Humidity), air.Upper);
+        var (dry, wet) = (Air(HumidGrams - drierGrams, OrdinaryAloft), Air(HumidGrams, OrdinaryAloft));
 
-        var dry = Over(Air(HumidGrams - 2), Thermals(HumidGrams - 2));
-        var wet = Over(Air(HumidGrams), Thermals(HumidGrams));
+        var (dryCumulus, wetCumulus) = (Over(dry, Thermals(dry)), Over(wet, Thermals(wet)));
 
-        Assert.True(dry.CumulusCover > 0);
-        Assert.True(wet.CumulusOpticalDepth > dry.CumulusOpticalDepth);
+        Assert.True(dryCumulus.CumulusCover > 0);
+        Assert.True(wetCumulus.CumulusOpticalDepth > dryCumulus.CumulusOpticalDepth);
     }
 
     [Fact]
     public void LeavesTheUpperAirOfOrdinarySeaAirClear()
     {
         const double seaAirGrams = 8.5, upper = 5000;
-        var air = Air(seaAirGrams) with { HumidityAbove = 0.6 * ConvectionPlace.Overhead.VapourOver(Config.Air.SurfacePascals, Celsius, 0, Config.Air.BoundaryLayerMetres).Holds };
 
-        Assert.All(Clouds.Levels(air).Where(level => level.Metres > upper), level => Assert.True(level.Share < 0.05));
+        Assert.All(Clouds.Levels(State(Air(seaAirGrams, OrdinaryAloft))).Where(level => level.Metres > upper), level => Assert.True(level.Share < HazeCover));
     }
 }
