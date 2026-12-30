@@ -3,12 +3,12 @@ using System;
 namespace RoughSeas.SeaAndWeather;
 
 /// <summary>
-/// How cloud water grows to rain: a cloud holds what condenses in drops of about 10 µm, which don't fall, until they grow
-/// to raindrops. Warm cloud water turns to rain at A q_c^α N^−β kg/kg a second, q_c its water and N its drops a cubic
-/// centimetre (Khairoutdinov and Kogan 2000, MWR 128, fitted to drop spectra under marine stratocumulus), fewer drops
-/// over the sea than over land (Miles, Verlinde and Clothiaux 2000, JAS 57), so a marine cloud rains sooner. Ice below
-/// freezing gathers into snow at a e^(b T_c) of what it holds over a threshold (Lin, Farley and Orville 1983, JCAM 22).
-/// The share of a stretch is 1 − e^(−Δt/τ), τ the water over its rate.
+/// How cloud water grows to rain and snow: a cloud holds what condenses in drops of about 10 µm, which don't fall, until
+/// they grow. Warm drops grow to rain by coalescing, A q_c^α N^−β kg/kg a second, N the drops a cubic centimetre, fewer
+/// over the sea than over land, and the rain falling through a level gathers its cloud water, C (q_c q_r)^γ
+/// (Khairoutdinov and Kogan 2000), q_r the rain the flux from above holds as it falls at Kessler's speed,
+/// V = a (ρ q_r)^b (ρ₀ / ρ)^½ (Klemp and Wilhelmson 1978, eq. 2.15). Cloud ice falls as it grows, at
+/// V = c (ρ q_i)^d (Heymsfield and Donner 1990), and leaves its level as snow.
 /// </summary>
 public class DropsLaw
 {
@@ -17,21 +17,34 @@ public class DropsLaw
     public double WarmDropsPower;
     public double MarineDropsPerCubicCentimetre;
     public double ContinentalDropsPerCubicCentimetre;
-    public double IcePerSecond;
-    public double IcePerKelvin;
-    public double IceThreshold;
+    public double AccretionFactor;
+    public double AccretionPower;
+    public double RainFallFactor;
+    public double RainFallPower;
+    public double IceFallFactor;
+    public double IceFallPower;
 
-    /// <summary>The share of so much cloud water, kg/kg, that grows to rain over a stretch.</summary>
-    public double Share(double celsius, double water, double seaShare, double seconds) =>
-        water > 0 ? 1 - Math.Exp(-PerSecond(celsius, water, seaShare) * seconds) : 0;
+    private const double GramsPerKg = 1000;
+    private const double CubicCentimetresPerCubicMetre = 1e6;
 
-    /// <summary>How fast so much cloud water grows to rain, as a share of it a second.</summary>
-    public double PerSecond(double celsius, double water, double seaShare)
+    /// <summary>How fast a level's cloud water, kg/kg, grows to rain or falls as snow, a share of it a second, under the rain falling into it from above, kg m⁻² s⁻¹.</summary>
+    /// <param name="density">The level's air, kg/m³, and <paramref name="surfaceDensity"/> the air's at the ground.</param>
+    /// <param name="thickMetres">How deep the level is, which falling ice crosses.</param>
+    public double PerSecond(double celsius, double water, double seaShare, double rainingAbove, double density, double surfaceDensity, double thickMetres)
     {
         if (water <= 0) return 0;
-        if (celsius < 0) return IcePerSecond * Math.Exp(IcePerKelvin * celsius) * Math.Max(0, water - IceThreshold) / water;
+        if (celsius < 0) return IceFallFactor * Math.Pow(density * water * GramsPerKg, IceFallPower) / thickMetres;
         var drops = seaShare * MarineDropsPerCubicCentimetre + (1 - seaShare) * ContinentalDropsPerCubicCentimetre;
-        return WarmFactor * Math.Pow(water, WarmWaterPower) * Math.Pow(drops, -WarmDropsPower) / water;
+        var coalescing = WarmFactor * Math.Pow(water, WarmWaterPower) * Math.Pow(drops, -WarmDropsPower);
+        var gathering = rainingAbove > 0 ? AccretionFactor * Math.Pow(water * RainWater(rainingAbove, density, surfaceDensity), AccretionPower) : 0;
+        return (coalescing + gathering) / water;
+    }
+
+    /// <summary>The rain a flux holds in air of a density, kg/kg: ρ q_r V = P with Kessler's V, ρ q_r in g cm⁻³ as his law takes it.</summary>
+    private double RainWater(double raining, double density, double surfaceDensity)
+    {
+        var gramsPerCubicCentimetre = Math.Pow(raining / (GramsPerKg * RainFallFactor * Math.Sqrt(surfaceDensity / density)), 1 / (1 + RainFallPower));
+        return gramsPerCubicCentimetre * CubicCentimetresPerCubicMetre / GramsPerKg / density;
     }
 }
 
@@ -297,12 +310,13 @@ public sealed class UpperAir : IColumnAir
                 cloud[level] += up * (below.Item3 - cloudWas[level]) + down * (above.Item3 - cloudWas[level]);
             }
         }
-        var rained = 0.0;
         for (var level = FootLevel; level < count; level++)
+            if (Owns(level)) Settle(level);
+        var rained = 0.0;
+        for (var level = count - 1; level >= FootLevel; level--)
         {
-            if (!Owns(level)) continue;
-            Settle(level);
-            var grown = cloud[level] * Levels.Drops.Share(KelvinAt(level, OwnMiddlePascals(level)) - Moisture.Kelvin, cloud[level], step.Under.SeaShare, step.Seconds);
+            if (!Owns(level) || step.Seconds <= 0) continue;
+            var grown = cloud[level] * (1 - Math.Exp(-GrowsPerSecond(level, step.Under.SeaShare, rained / step.Seconds) * step.Seconds));
             cloud[level] -= grown;
             rained += grown * OwnMass(level);
         }
@@ -350,14 +364,20 @@ public sealed class UpperAir : IColumnAir
                / (1 + Moisture.LatentHeat / Moisture.SpecificHeat * Moisture.SaturationPerKelvin(celsius, pascals));
     }
 
-    /// <summary>How fast its cloud water grows to rain now, kg/m² a second.</summary>
+    /// <summary>How fast its cloud water grows to rain and snow now, kg/m² a second, each level under the rain from those over it.</summary>
     public double RainingPerSecond(double seaShare)
     {
         var raining = 0.0;
-        for (var level = FootLevel; level < Levels.Count; level++)
-            if (Owns(level))
-                raining += cloud[level] * OwnMass(level) * Levels.Drops.PerSecond(KelvinAt(level, OwnMiddlePascals(level)) - Moisture.Kelvin, cloud[level], seaShare);
+        for (var level = Levels.Count - 1; level >= FootLevel; level--)
+            if (Owns(level)) raining += cloud[level] * OwnMass(level) * GrowsPerSecond(level, seaShare, raining);
         return raining;
+    }
+
+    private double GrowsPerSecond(int level, double seaShare, double rainingAbove)
+    {
+        var pascals = OwnMiddlePascals(level);
+        var thick = MetresAt(TopPascals(level)) - MetresAt(OwnBottomPascals(level));
+        return Levels.Drops.PerSecond(KelvinAt(level, pascals) - Moisture.Kelvin, cloud[level], seaShare, rainingAbove, DensityAt(MetresAt(pascals)), DensityAt(0), thick);
     }
 
     /// <summary>
