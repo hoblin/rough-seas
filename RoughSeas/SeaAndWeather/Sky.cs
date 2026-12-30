@@ -18,7 +18,6 @@ public class Sky(AirConfig config, Column column, Func<double, double, double> t
         var surface = step.SurfacePascals > 0 ? step.SurfacePascals : upper.SurfacePascals;
         upper.Stand(surface, lower);
         lower.Climb(step.ClimbMps * step.Seconds);
-        lower.Settle(surface);
         var crossing = cloudBase.Between(lower, upper, step, stirred);
         lower.Receive(crossing, surface);
         var inTropics = tropics(step.Z, step.Hours);
