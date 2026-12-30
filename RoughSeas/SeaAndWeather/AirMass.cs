@@ -195,7 +195,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         var (x, z, hours) = Middle(cellX, cellZ, slot);
         var (below, above) = (Lived(lowers, Lower, cellX, cellZ, slot), Lived(uppers, Upper, cellX, cellZ, slot));
         var air = new Air(below.Lower(), above.Upper(levels));
-        sky.Meet(air, new AirStep(x, z, hours, 0, 0, 0, default, 0, 0, 0), new Rain(config));
+        sky.Meet(air, new AirStep(x, z, hours, 0, 0, 0, default, 0, 0, 0), new Rain(config), stirred: true);
         return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours) };
     }
 
@@ -211,7 +211,7 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
     /// <returns>Whether this was the last stretch, which reaches the place before the storms and the rain it feeds there.</returns>
     private bool MeetAbove(Air air, in AirStep step, Rain rain, bool last)
     {
-        sky.Meet(air, step, rain);
+        sky.Meet(air, step, rain, storms.Stirs(AirState.Of(air), step));
         if (last) return true;
         storms.Meet(air, step, rain);
         return false;

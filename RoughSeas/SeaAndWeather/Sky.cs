@@ -11,13 +11,14 @@ public class Sky(AirConfig config, Column column, Func<double, double, double> t
 {
     private readonly CloudBase cloudBase = new(config);
 
-    public void Meet(Air air, in AirStep step, Rain rain)
+    /// <param name="stirred">Whether the sea or the ground under it stirs the lower air from below, so that it delivers.</param>
+    public void Meet(Air air, in AirStep step, Rain rain, bool stirred)
     {
         var (lower, upper) = (air.Lower, air.Upper);
         var surface = step.SurfacePascals > 0 ? step.SurfacePascals : upper.SurfacePascals;
         upper.Stand(surface, lower.Theta(surface), lower.Humidity);
         lower.Climb(step.ClimbMps * step.Seconds);
-        var crossing = cloudBase.Between(lower, upper, step);
+        var crossing = cloudBase.Between(lower, upper, step, stirred);
         lower.Receive(crossing, surface);
         rain.Fall(air, upper.Receive(crossing, step, config.BoundaryLayerMetres, lower), step);
         var inTropics = tropics(step.Z, step.Hours);

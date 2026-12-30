@@ -18,18 +18,19 @@ public readonly record struct Crossing(double FootPascals, double LowerKg, doubl
 /// air, an equal mass going up (the mixed layer's budget, Lilly 1968, where the free air sinking onto the base brings
 /// nothing across of itself). Where winds meet or a glide draws it, the lower air that rises into the upper air is
 /// replaced from the sides by more of the same, and loses nothing; a slope lifts it whole, cooling it, so its base comes
-/// down and its top goes over to the upper air as the base moves. A lower air in fog is stable and stops
-/// delivering: its base holds where it stood and nothing is entrained, while rising air still lifts it into cloud.
+/// down and its top goes over to the upper air as the base moves. Where the sea or the ground doesn't stir it, cooling
+/// it from below, the lower air lies stable and stops delivering: its base holds where it stood and nothing is
+/// entrained, so cooled to saturation it is fog as deep as it was, while rising air still lifts it into cloud.
 /// </summary>
 public class CloudBase(AirConfig config)
 {
-    public Crossing Between(LowerAir lower, UpperAir upper, in AirStep step)
+    public Crossing Between(LowerAir lower, UpperAir upper, in AirStep step, bool stirred)
     {
         var surface = upper.SurfacePascals;
         var was = upper.FootPascals;
         var cloudBase = lower.Metres(surface, upper.TopMetres);
-        var foggy = lower.Foggy || cloudBase <= 0;
-        var foot = foggy ? was : upper.PascalsAt(cloudBase);
+        var delivers = stirred && !lower.Foggy && cloudBase > 0;
+        var foot = delivers ? upper.PascalsAt(cloudBase) : was;
         var lowerKg = (surface - foot) / Moisture.Gravity;
         var (theta, humidity) = (lower.Theta(surface), lower.Humidity);
         var (bandKg, bandThetaKg, bandVapour, bandCloud) = foot < was ? upper.Band(was, foot) : (0.0, 0.0, 0.0, 0.0);
@@ -40,7 +41,7 @@ public class CloudBase(AirConfig config)
         var entrainedTo = Math.Max(top, foot - Moisture.Gravity * upper.DensityAt(upper.MetresAt(foot)) * config.EntrainmentMps * step.Seconds);
         var (aboveKg, aboveThetaKg, aboveVapour, aboveCloud) = foot > was ? (0.0, 0.0, 0.0, 0.0) : upper.Band(foot, entrainedTo);
         var (entrainedTheta, entrainedVapour, entrainedCloud) = (0.0, 0.0, 0.0);
-        if (lowerKg > 0 && aboveKg > 0 && !foggy)
+        if (lowerKg > 0 && aboveKg > 0 && delivers)
         {
             var traded = lowerKg * aboveKg / (lowerKg + aboveKg);
             (entrainedTheta, entrainedVapour, entrainedCloud) = ((theta - aboveThetaKg / aboveKg) * traded, (humidity - aboveVapour / aboveKg) * traded, aboveCloud / aboveKg * traded);

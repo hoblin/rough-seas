@@ -53,7 +53,7 @@ public class Ground(AirConfig config, Func<double, double, double, double> dayKe
         var slope = Moisture.SaturationPerKelvin(air.WarmCelsius, config.SurfacePascals);
         var shareSpentOnWater = Math.Min(1, law.PriestleyTaylor * step.Under.Wetness * slope / (slope + Moisture.SpecificHeat / Moisture.LatentHeat));
         var joules = shareSpentOnWater * SpendsWatts(sun(step.Z, step.Hours), air) * step.Seconds;
-        return joules / (Moisture.LatentHeat * kilograms);
+        return joules <= 0 ? 0 : kilograms > 0 ? joules / (Moisture.LatentHeat * kilograms) : double.PositiveInfinity;
     }
 
     /// <summary>The power it passes on: by day all but what it holds back, in the dark what it held, spread over the night.</summary>

@@ -11,7 +11,7 @@ public class OpenSea(AirConfig config, Func<double, double> surfaceRatio)
     /// <summary>The share of the air the sea makes its own over a stretch.</summary>
     public double Share(in AirStep step) => Share(step, config.BoundaryLayerMetres);
 
-    private double Share(in AirStep step, double metres) =>
+    private double Share(in AirStep step, double metres) => step.Under.SeaShare <= 0 ? 0 : metres <= 0 ? 1 :
         1 - Math.Exp(-step.Under.SeaShare * config.SeaTransfer * config.Gusty(surfaceRatio(step.Under.SeaShare) * step.Mps) * step.Seconds / metres);
 
     public void Meet(LowerAir air, in AirStep step, double metres) =>

@@ -174,6 +174,9 @@ public class Convection(ConvectionConfig config, AirConfig air, Column column, A
 
     private Sounding Lifted(in AirState here, UpperAir over) => column.Lift(new SurfaceAir(here.WarmCelsius, here.Humidity), over);
 
+    /// <summary>Whether what lies under an air on a stretch of its way stirs it from below, the sea or the ground: unstirred, the surface cools it from below and it lies stable.</summary>
+    public bool Stirs(in AirState here, in AirStep step) => Stirs(here, step.X, step.Z, step.Hours, step.Under.SeaShare, step.Under.WaterCelsius);
+
     private bool Stirs(in AirState here, double x, double z, double hours, double share, double water) =>
         share >= MostlySea ? sea.Stirs(here, water) : ground.Stirs(here, x, z, hours);
 }
