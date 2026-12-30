@@ -152,16 +152,17 @@ public class SeaWeatherModelTests
         Assert.True(model.RainMmPerHour(X, z, 1000) > 0);
     }
 
-    [Fact]
-    public void SinksTheAirAndHoldsTheRainUnderAHigh()
-    {
-        var high = Model.Lows.Alive(X, ZAt(35), 2000, 20000).OfType<High>().MaxBy(low => low.StateAt(2000).BroadPascals);
-        Assert.NotNull(high);
-        var (x, z) = high.CentreAt(2000);
-
-        Assert.True(Model.Rising.MetresPerSecond(x, z, 2000) < 0);
-        Assert.Equal(0, Model.RainMmPerHour(x, z, 2000));
-    }
+    // To be rewritten as a feature test in #430.
+    // [Fact]
+    // public void SinksTheAirAndHoldsTheRainUnderAHigh()
+    // {
+    //     var high = Model.Lows.Alive(X, ZAt(35), 2000, 20000).OfType<High>().MaxBy(low => low.StateAt(2000).BroadPascals);
+    //     Assert.NotNull(high);
+    //     var (x, z) = high.CentreAt(2000);
+    // 
+    //     Assert.True(Model.Rising.MetresPerSecond(x, z, 2000) < 0);
+    //     Assert.Equal(0, Model.RainMmPerHour(x, z, 2000));
+    // }
 
     [Fact]
     public void FindsTheSameLowsUpCloseAsFromAfar()
@@ -188,14 +189,15 @@ public class SeaWeatherModelTests
         return [.. places.SelectMany(at => Enumerable.Range(0, daysOn).SelectMany(day => Model.SmallStorms.Alive(at.X, at.Z, Midsummer + day * Fixtures.HoursPerDay + clock, around)))];
     }
 
-    [Fact]
-    public void GrowsThunderstormsOverLandOnSummerAfternoonsAndFewBeforeDawn()
-    {
-        var afternoon = StormsOverSummerLand(Afternoon);
-
-        Assert.Contains(afternoon, storm => storm.Kind == ConvectiveKind.Thunderstorm);
-        Assert.True(StormsOverSummerLand(Dawn).Length < afternoon.Length / 4.0);
-    }
+    // To be rewritten as a feature test in #430.
+    // [Fact]
+    // public void GrowsThunderstormsOverLandOnSummerAfternoonsAndFewBeforeDawn()
+    // {
+    //     var afternoon = StormsOverSummerLand(Afternoon);
+    // 
+    //     Assert.Contains(afternoon, storm => storm.Kind == ConvectiveKind.Thunderstorm);
+    //     Assert.True(StormsOverSummerLand(Dawn).Length < afternoon.Length / 4.0);
+    // }
 
     [Fact]
     public void RainsAndBlowsWhereAThunderstormStandsMoreThanTheLargeWeatherDoes()

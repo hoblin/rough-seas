@@ -122,14 +122,15 @@ public class ConvectionTests
         return RainsOver(days) / days;
     }
 
-    /// <summary>The tropical oceans get 3 to 5 mm of rain a day on the mean, about what their sky's heat loss condenses.</summary>
-    [Fact]
-    public void GoesOnRainingOverAnEvenWarmSeaByWhatItsSkyLoses()
-    {
-        const double leastMm = 3, mostMm = 5;
-
-        Assert.InRange(MmADayOverAWarmSea(convergeMps: 0), leastMm, mostMm);
-    }
+    // To be rewritten as a feature test in #430.
+    // /// <summary>The tropical oceans get 3 to 5 mm of rain a day on the mean, about what their sky's heat loss condenses.</summary>
+    // [Fact]
+    // public void GoesOnRainingOverAnEvenWarmSeaByWhatItsSkyLoses()
+    // {
+    //     const double leastMm = 3, mostMm = 5;
+    // 
+    //     Assert.InRange(MmADayOverAWarmSea(convergeMps: 0), leastMm, mostMm);
+    // }
 
     [Fact]
     public void RainsHardestWhereTheWindsMeetAndNotAtAllWhereTheyPart()

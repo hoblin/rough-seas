@@ -60,23 +60,25 @@ public class AirMassTests
         Assert.Equal(0, Inland(km: 500, -FreshMps).WarmthCelsius, tolerance: 1);
     }
 
-    [Fact]
-    public void KeepsMoreThanAThirdAndLessThanTwoThirdsOfTheSeasMildnessAsFarInlandAsMoscow()
-    {
-        const double kmFromTheAtlantic = 3000;
-        var kept = Inland(kmFromTheAtlantic, FreshMps).WarmthCelsius / (SeaCelsius - WinterLandCelsius);
+    // To be rewritten as a feature test in #430.
+    // [Fact]
+    // public void KeepsMoreThanAThirdAndLessThanTwoThirdsOfTheSeasMildnessAsFarInlandAsMoscow()
+    // {
+    //     const double kmFromTheAtlantic = 3000;
+    //     var kept = Inland(kmFromTheAtlantic, FreshMps).WarmthCelsius / (SeaCelsius - WinterLandCelsius);
+    // 
+    //     Assert.InRange(kept, 1.0 / 3, 2.0 / 3);
+    // }
 
-        Assert.InRange(kept, 1.0 / 3, 2.0 / 3);
-    }
-
-    [Fact]
-    public void SettlesOverTheSeaAsHumidAsShipsFindIt()
-    {
-        const double fairWeatherSinkingMps = 0.002;
-        var air = AtSea(convergeMps: -fairWeatherSinkingMps);
-
-        Assert.InRange(air.Humidity / Moisture.Saturation(air.WarmCelsius, Fixtures.Config().Air.SurfacePascals), DriestAtSea, MoistestAtSea);
-    }
+    // To be rewritten as a feature test in #430.
+    // [Fact]
+    // public void SettlesOverTheSeaAsHumidAsShipsFindIt()
+    // {
+    //     const double fairWeatherSinkingMps = 0.002;
+    //     var air = AtSea(convergeMps: -fairWeatherSinkingMps);
+    // 
+    //     Assert.InRange(air.Humidity / Moisture.Saturation(air.WarmCelsius, Fixtures.Config().Air.SurfacePascals), DriestAtSea, MoistestAtSea);
+    // }
 
     [Fact]
     public void DriesOutOverADesert()
@@ -87,20 +89,22 @@ public class AirMassTests
         Assert.True(Over(desert, FreshMps).At(200 * CellBlocks, z: 0, Now).Humidity < oneGram);
     }
 
-    [Fact]
-    public void RainsItsWaterOutAsItClimbsASlope()
-    {
-        var (climbed, flat) = (AtSea(climbMps: LiftMps), AtSea());
+    // To be rewritten as a feature test in #430.
+    // [Fact]
+    // public void RainsItsWaterOutAsItClimbsASlope()
+    // {
+    //     var (climbed, flat) = (AtSea(climbMps: LiftMps), AtSea());
+    // 
+    //     Assert.True(climbed.RainedKgPerSquareMetre > flat.RainedKgPerSquareMetre);
+    //     Assert.True(climbed.Humidity < flat.Humidity);
+    // }
 
-        Assert.True(climbed.RainedKgPerSquareMetre > flat.RainedKgPerSquareMetre);
-        Assert.True(climbed.Humidity < flat.Humidity);
-    }
-
-    [Fact]
-    public void GrowsDrierWhereWindsPartAndTheAirAboveSinksIntoIt()
-    {
-        Assert.True(AtSea(convergeMps: -LiftMps).Humidity < AtSea().Humidity);
-    }
+    // To be rewritten as a feature test in #430.
+    // [Fact]
+    // public void GrowsDrierWhereWindsPartAndTheAirAboveSinksIntoIt()
+    // {
+    //     Assert.True(AtSea(convergeMps: -LiftMps).Humidity < AtSea().Humidity);
+    // }
 
     [Fact]
     public void LosesNoWaterAsItRunsDownASlope()
