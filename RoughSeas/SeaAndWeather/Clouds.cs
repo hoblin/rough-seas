@@ -124,17 +124,19 @@ public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels le
     public IEnumerable<CloudLevel> Levels(AirState here)
     {
         var step = column.StepMetres;
-        for (var metres = step / 2; metres < here.FootMetres; metres += step)
+        var upper = here.Upper(levels);
+        var foot = upper.FootMetres;
+        for (var metres = step / 2; metres < foot; metres += step)
         {
             var (humidity, celsius, pascals) = Lifted(here, metres);
-            yield return Level(metres, true, humidity, celsius, pascals, Math.Min(step, here.FootMetres - metres + step / 2));
+            yield return Level(metres, true, humidity, celsius, pascals, Math.Min(step, foot - metres + step / 2));
         }
-        var upper = here.Upper(levels);
         for (var level = upper.FootLevel; level < levels.Count; level++)
         {
             if (!upper.Owns(level)) continue;
-            var middle = upper.OwnMiddle(level);
-            yield return Level(middle, false, upper.HumidityAt(level), upper.CelsiusAt(middle), upper.PascalsAt(middle), levels.Top(level) - upper.OwnBottom(level));
+            var pascals = upper.OwnMiddlePascals(level);
+            var thick = upper.MetresAt(upper.TopPascals(level)) - upper.MetresAt(upper.OwnBottomPascals(level));
+            yield return Level(upper.MetresAt(pascals), false, upper.HumidityAt(level), upper.KelvinAt(level, pascals) - Moisture.Kelvin, pascals, thick);
         }
     }
 

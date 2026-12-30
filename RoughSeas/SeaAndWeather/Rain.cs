@@ -19,7 +19,8 @@ public class Rain(AirConfig config)
     {
         var upper = air.Upper(levels);
         var step = new AirStep(0, 0, 0, 0, 0, SampleSeconds, default, convergeMps, climbMps, glideMps);
-        upper.Rise(step with { Seconds = 0 }, config.BoundaryLayerMetres, air.Humidity);
-        return upper.Rise(step, config.BoundaryLayerMetres, air.Humidity) / SampleSeconds * SecondsPerHour;
+        var theta = air.Lower().Theta(air.SurfacePascals);
+        upper.Rise(step with { Seconds = 0 }, config.BoundaryLayerMetres, theta, air.Humidity);
+        return upper.Rise(step, config.BoundaryLayerMetres, theta, air.Humidity) / SampleSeconds * SecondsPerHour;
     }
 }

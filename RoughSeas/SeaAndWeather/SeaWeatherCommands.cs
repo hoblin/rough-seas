@@ -308,7 +308,7 @@ public static class SeaWeatherCommands
     {
         var food = sea.Model.Weather.Convection.At(pos.X, pos.Z, sea.Clock.Hours);
         var sounding = food.Sounding;
-        return $"Surface air {sounding.ParcelCelsius:0.0} °C with {food.Humidity * 1000:0.0} g/kg under a column of {food.ColumnCelsius:0.0} °C, sea {food.SeaShare:P0}: "
+        return $"Surface air {sounding.ParcelCelsius:0.0} °C with {food.Humidity * 1000:0.0} g/kg under a friction layer of {food.LayerPascals / 100:0} hPa, sea {food.SeaShare:P0}: "
             + $"cloud base {sounding.LclMetres:0} m, free from {sounding.LfcMetres:0} m to {sounding.ElMetres:0} m, CAPE {sounding.Cape:0} J/kg, "
             + $"{sounding.LclExcessKelvin:0.0} K against the column at its base and {food.TriggerKelvin:0.0} K from {food.LiftMps * 100:0.0} cm/s of lift: {(food.Triggered ? "set off" : "held back")}; "
             + $"wet bulb {sounding.WetBulbCelsius:0.0} °C, DCAPE {sounding.Dcape:0} J/kg; {(food.Stirring ? "stirred from below" : "no thermals")}, feeding {food.StormsPerHour:0.00} storms an hour; "
@@ -344,7 +344,7 @@ public static class SeaWeatherCommands
         var air = weather.Air.At(pos.X, pos.Z, hours);
         var lines = new List<string>
         {
-            $"lower air {air.WarmCelsius:0.0} °C, {air.Humidity * 1000:0.00} g/kg, up to its cloud base at {air.FootMetres:0} m; upper air's foot {air.AboveCelsius:0.0} °C, aloft {air.AloftKelvin:+0.0;-0.0} K",
+            $"lower air {air.WarmCelsius:0.0} °C, {air.Humidity * 1000:0.00} g/kg, up to its cloud base at {air.Upper(weather.AirLevels).FootMetres:0} m, {air.SurfacePascals / 100:0} hPa at the ground",
             "cloud: layer cover τ, cumulus cover τ m: " + Cloud(weather.CloudsAt(pos.X, pos.Z, hours)),
             "m: °C, of saturation, in cloud, τ"
         };

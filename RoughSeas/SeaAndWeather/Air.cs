@@ -12,11 +12,12 @@ public sealed class Air(LowerAir lower, UpperAir upper)
     /// <summary>Gives up so much vapour, kg/m², out of its air below a height, of each layer by what it holds there, and says how much it could.</summary>
     public double TakeBelow(double kilograms, double metres)
     {
-        var held = Lower.Humidity * Upper.Levels.Mass(0, Upper.FootMetres, Upper.AboveCelsius) + Upper.Band(Upper.FootMetres, metres).Vapour;
+        var top = Upper.PascalsAt(metres);
+        var held = Lower.Humidity * (Upper.SurfacePascals - Upper.FootPascals) / Moisture.Gravity + Upper.Band(Upper.FootPascals, top).Vapour;
         if (held <= 0) return 0;
         var share = Math.Clamp(kilograms / held, 0, 1);
         Lower.Dry(share);
-        Upper.DryBelow(metres, share);
+        Upper.DryBelow(top, share);
         return held * share;
     }
 }
@@ -65,14 +66,22 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
         return taken;
     }
 
-    /// <summary>Takes its side of what crosses its cloud base: the air of a band it has grown into, what entrainment carries off, and the vapour of the air lifted over it.</summary>
-    public void Receive(in Crossing crossing)
+    /// <summary>Takes its side of what crosses its cloud base, each portion with its heat and its water: the air of a band it has grown into, what entrainment trades, and the vapour of the air lifted over it.</summary>
+    public void Receive(in Crossing crossing, double surfacePascals)
     {
         if (crossing.LowerKg <= 0) return;
-        if (crossing.BandKg > 0) Humidity = (Humidity * (crossing.LowerKg - crossing.BandKg) + crossing.BandVapour) / crossing.LowerKg;
-        Humidity = Math.Max(0, Humidity - crossing.EntrainedVapour / crossing.LowerKg);
+        var (kg, own) = (crossing.LowerKg, crossing.LowerKg - crossing.BandKg);
+        var theta = (Theta(surfacePascals) * own + crossing.BandThetaKg - crossing.EntrainedThetaKg) / kg;
+        Humidity = Math.Max(0, (Humidity * own + crossing.BandVapour - crossing.EntrainedVapour) / kg);
+        Celsius = theta * Math.Pow(surfacePascals / ReferencePascals, Kappa) - Moisture.Kelvin - DayKelvin;
         Dry(crossing.LiftedShare);
     }
+
+    /// <summary>Its potential temperature, K: what it would come to brought to 1000 hPa with no heat exchanged, the same through all of it, mixed as it is.</summary>
+    public double Theta(double surfacePascals) => (Moisture.Kelvin + WarmCelsius) * Math.Pow(ReferencePascals / surfacePascals, Kappa);
+
+    private const double ReferencePascals = 100000;
+    private const double Kappa = Moisture.DryGasConstant / Moisture.SpecificHeat;
 }
 
 /// <summary>A stretch of an air's way: where and when its middle is, the wind that carries it there, and what lifts it.</summary>
@@ -81,6 +90,9 @@ public sealed class LowerAir(double celsius, double humidity, double dayKelvin =
 /// <param name="GlideMps">How fast a passing low lifts it over colder air.</param>
 public readonly record struct AirStep(double X, double Z, double Hours, double WindX, double WindZ, double Seconds, Surface Under, double ConvergeMps, double ClimbMps, double GlideMps)
 {
+    /// <summary>The weight of the air's whole column there, Pa, as the pressure field has it; nothing where it isn't known, and the air keeps its own.</summary>
+    public double SurfacePascals { get; init; }
+
     public double Mps => Math.Sqrt(WindX * WindX + WindZ * WindZ);
 
     public double RisingMps => ConvergeMps + ClimbMps + GlideMps;

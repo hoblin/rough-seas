@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace RoughSeas.SeaAndWeather;
 
@@ -22,11 +20,21 @@ public class Column(SoundingConfig config)
 
     private double Lapse => config.LapseKelvinPerKm / 1000;
 
-    /// <summary>How much a metre of sinking warms the column's foot, and rising cools it: the dry adiabat less the column's own lapse. The heat of what rising condenses is given back apart.</summary>
-    public double SinkingWarmsKelvinPerMetre => Moisture.DryLapse - Lapse;
+    /// <summary>How much colder its foot may stand than the air under it, mixed up to a height: any colder, and that air would lie under air colder than its own adiabat reaches, and warm it.</summary>
+    public double MixedKelvin(double metres) => (Moisture.DryLapse - Lapse) * metres;
 
-    /// <summary>How much colder its foot may stand than the air under it: any colder, and the kilometre thermals mix would lie under air colder than their own adiabat reaches, and warm it.</summary>
-    public double MixedKelvin => (Moisture.DryLapse - Lapse) * config.WarmsFromMetres;
+    public double WarmsFromMetres => config.WarmsFromMetres;
+
+    /// <summary>The height of a pressure in the standard column over air of a temperature: the inverse of <see cref="Pascals"/>.</summary>
+    public double MetresAt(double pascals, double surfacePascals, double columnCelsius)
+    {
+        var groundKelvin = Moisture.Kelvin + columnCelsius;
+        var exponent = Moisture.DryGasConstant * Lapse / Moisture.Gravity;
+        var metres = groundKelvin / Lapse * (1 - Math.Pow(pascals / surfacePascals, exponent));
+        if (metres <= config.TropopauseMetres) return metres;
+        var topKelvin = groundKelvin - Lapse * config.TropopauseMetres;
+        return config.TropopauseMetres + Moisture.DryGasConstant * topKelvin / Moisture.Gravity * Math.Log(Pascals(surfacePascals, columnCelsius, config.TropopauseMetres) / pascals);
+    }
 
     /// <summary>How much an amount of heat, J a square metre, warms all of it up to the tropopause.</summary>
     public double KelvinOf(double joules, double surfacePascals, double columnCelsius, double tropics) =>
@@ -48,15 +56,14 @@ public class Column(SoundingConfig config)
     /// <summary>
     /// Lifts the lowest air through the column over it, and sinks what rain cools of it through the rest.
     /// </summary>
-    /// <param name="columnCelsius">The temperature at the ground the column stands on.</param>
-    /// <param name="aloftKelvin">How much warmer it is than its foot would have it, its mean.</param>
-    /// <param name="tropics">How far inside the tropics, with their high tropopause, it stands.</param>
-    public Sounding Lift(SurfaceAir lifted, double surfacePascals, double columnCelsius, double aloftKelvin, double tropics)
+    public Sounding Lift(SurfaceAir lifted, IColumnAir over)
     {
+        var surfacePascals = over.SurfacePascals;
         var parcelCelsius = lifted.Celsius;
         var humidity = Math.Min(lifted.Humidity, Moisture.Saturation(parcelCelsius, surfacePascals));
         var step = config.StepMetres;
-        var profile = Profile(columnCelsius, aloftKelvin, tropics);
+        var profile = new double[(int)(config.TopMetres / step) + 1];
+        for (var i = 0; i < profile.Length; i++) profile[i] = over.CelsiusAt(i * step);
         double Environment(double metres)
         {
             var at = Math.Min(metres / step, profile.Length - 1 - Rounding);
@@ -64,7 +71,7 @@ public class Column(SoundingConfig config)
             return profile[below] + (profile[below + 1] - profile[below]) * (at - below);
         }
 
-        var lcl = CondensationMetres(parcelCelsius, humidity, surfacePascals, columnCelsius);
+        var lcl = CondensationMetres(parcelCelsius, humidity, over);
         var lclCelsius = parcelCelsius - Moisture.DryLapse * lcl;
 
         double Buoyancy(double parcel, double metres) => Moisture.Gravity * (parcel - Environment(metres)) / (Moisture.Kelvin + Environment(metres));
@@ -77,7 +84,7 @@ public class Column(SoundingConfig config)
         {
             var next = (Math.Floor(metres / step + Rounding) + 1) * step;
             var risen = next - metres;
-            parcel = MoistStep(parcel, metres, risen, surfacePascals, columnCelsius);
+            parcel = MoistStep(parcel, metres, risen, over);
             metres = next;
             var buoyancy = Buoyancy(parcel, metres);
             if (double.IsNaN(lfc))
@@ -94,20 +101,11 @@ public class Column(SoundingConfig config)
         }
         if (!double.IsNaN(lfc) && double.IsNaN(el)) el = config.TopMetres;
 
-        var (wetBulb, dcape) = Sinking(lifted, surfacePascals, columnCelsius);
+        var (wetBulb, dcape) = Sinking(lifted, over);
         var top = double.IsNaN(el) ? lcl : el;
         var freezing = Array.FindIndex(profile, celsius => celsius <= 0);
         return new Sounding(parcelCelsius, surfacePascals, lcl, lfc, el, double.IsNaN(lfc) ? 0 : cape,
-            lclCelsius - Environment(lcl), Pascals(surfacePascals, columnCelsius, lcl), Pascals(surfacePascals, columnCelsius, top),
-            Environment(top), Math.Max(0, freezing) * step, wetBulb, -dcape);
-    }
-
-    /// <summary>The column's temperature every step from the ground to the top.</summary>
-    private double[] Profile(double columnCelsius, double aloftKelvin, double tropics)
-    {
-        var profile = new double[(int)(config.TopMetres / config.StepMetres) + 1];
-        for (var i = 0; i < profile.Length; i++) profile[i] = CelsiusAt(i * config.StepMetres, columnCelsius, aloftKelvin, tropics);
-        return profile;
+            lclCelsius - Environment(lcl), over.PascalsAt(lcl), over.PascalsAt(top), Environment(top), Math.Max(0, freezing) * step, wetBulb, -dcape);
     }
 
     /// <summary>The column's temperature at a height.</summary>
@@ -123,16 +121,15 @@ public class Column(SoundingConfig config)
 
     public double TropopauseMetres => config.TropopauseMetres;
 
-    private double MoistStep(double celsius, double metres, double step, double surfacePascals, double columnCelsius)
+    private static double MoistStep(double celsius, double metres, double step, IColumnAir over)
     {
-        var mid = celsius - Moisture.MoistLapse(celsius, Pascals(surfacePascals, columnCelsius, metres)) * step / 2;
-        return celsius - Moisture.MoistLapse(mid, Pascals(surfacePascals, columnCelsius, metres + step / 2)) * step;
+        var mid = celsius - Moisture.MoistLapse(celsius, over.PascalsAt(metres)) * step / 2;
+        return celsius - Moisture.MoistLapse(mid, over.PascalsAt(metres + step / 2)) * step;
     }
 
-    private double CondensationMetres(double parcelCelsius, double humidity, double surfacePascals, double columnCelsius)
+    private double CondensationMetres(double parcelCelsius, double humidity, IColumnAir over)
     {
-        bool Saturated(double metres) =>
-            Moisture.Saturation(parcelCelsius - Moisture.DryLapse * metres, Pascals(surfacePascals, columnCelsius, metres)) <= humidity;
+        bool Saturated(double metres) => Moisture.Saturation(parcelCelsius - Moisture.DryLapse * metres, over.PascalsAt(metres)) <= humidity;
         if (Saturated(0)) return 0;
         double low = 0, high = config.TopMetres;
         for (var i = 0; i < LclHalvings; i++)
@@ -145,14 +142,14 @@ public class Column(SoundingConfig config)
     }
 
     /// <summary>The lowest air, saturated by rain where it would condense, sinking to the ground along the moist adiabat against the rest of it.</summary>
-    private (double WetBulbCelsius, double Dcape) Sinking(SurfaceAir lowest, double surfacePascals, double columnCelsius)
+    private (double WetBulbCelsius, double Dcape) Sinking(SurfaceAir lowest, IColumnAir over)
     {
-        var lcl = CondensationMetres(lowest.Celsius, lowest.Humidity, surfacePascals, columnCelsius);
+        var lcl = CondensationMetres(lowest.Celsius, lowest.Humidity, over);
         var (metres, sinking, dcape) = (lcl, lowest.Celsius - Moisture.DryLapse * lcl, 0.0);
         while (metres > 0)
         {
             var step = Math.Min(config.StepMetres, metres);
-            sinking = MoistStep(sinking, metres, -step, surfacePascals, columnCelsius);
+            sinking = MoistStep(sinking, metres, -step, over);
             metres -= step;
             var mixed = lowest.Celsius - Moisture.DryLapse * metres;
             dcape += Moisture.Gravity * (sinking - mixed) / (Moisture.Kelvin + mixed) * step;

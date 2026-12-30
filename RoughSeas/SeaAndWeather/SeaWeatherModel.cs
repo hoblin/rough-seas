@@ -67,7 +67,7 @@ public class SeaWeatherModel
         {
             var (windX, windZ) = Pressure.BoundaryLayer(x, z, hours);
             var (aloftX, aloftZ) = AloftWind(x, z, hours);
-            return [windX, windZ, coarseRising.Converging(x, z, hours), coarseRising.Lifted(x, z, hours), Upglide!.MetresPerSecond(x, z, hours), aloftX, aloftZ];
+            return [windX, windZ, coarseRising.Converging(x, z, hours), coarseRising.Lifted(x, z, hours), Upglide!.MetresPerSecond(x, z, hours), aloftX, aloftZ, Pascals(x, z, hours)];
         });
         var surface = new ClimateSurface(climateMap, latitude, hoursPerDay, freezingCelsius, (x, z) => Current(x, z, 0).WarmthCelsius ?? 0);
         coarseSurface = new CoarseSurface(surface, config.Air.CoarseNodeBlocks, hoursPerDay);
@@ -78,21 +78,21 @@ public class SeaWeatherModel
         var sea = new OpenSea(config.Air, config.Lows.Surface.Ratio);
         daytime = new Lattice(climateMap.Static.CellBlocks, 1, true, (x, z, hours) => [daySwing(x, z, hours)]);
         var ground = new Ground(config.Air, (x, z, hours) => daytime.At(x, z, hours)[0], (z, hours) => climateMap.Sun(latitude(z), hours / hoursPerDay));
-        Convection = new Convection(config.Convection, config.Air, column, (x, z, hours) => Air!.At(x, z, hours), sea, ground,
+        AirLevels = new AirLevels(column, config.Air.SigmaStep, config.Air.TopSigma);
+        Convection = new Convection(config.Convection, config.Air, column, AirLevels, (x, z, hours) => Air!.At(x, z, hours), sea, ground,
             seaShare: SeaShareAt,
             waterCelsius: (x, z, hours) => Current(x, z, hours).WaterCelsius,
             tropics: (z, hours) => Belts.Tropics(Globe.Degrees(z), hours),
             lift: RisingHere,
             steering: CellSteering);
-        AirLevels = new AirLevels(column, config.Air.SurfacePascals, config.Air.LevelMetres, column.TropopauseMetres);
         Air = new AirMass(config.Air, surface, coarseSurface, Globe, climateMap.Static.CellBlocks, (x, z, hours) =>
         {
             var at = coarse.At(x, z, hours);
-            return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]);
+            return new AirStep(x, z, hours, at[0], at[1], 0, default, at[2], at[3], at[4]) { SurfacePascals = at[7] };
         }, (x, z, hours) =>
         {
             var at = coarse.At(x, z, hours);
-            return new AirStep(x, z, hours, at[5], at[6], 0, default, at[2], at[3], at[4]);
+            return new AirStep(x, z, hours, at[5], at[6], 0, default, at[2], at[3], at[4]) { SurfacePascals = at[7] };
         }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column, AirLevels);
         Clouds = new Clouds(config.Sky, config.Air, column, AirLevels);
         CloudNodeBlocks = climateMap.Static.CellBlocks / CloudNodesAnAirCell;

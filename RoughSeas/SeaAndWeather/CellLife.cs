@@ -57,7 +57,7 @@ public class CellLife(ConvectionConfig config, AirConfig air, Globe globe, Conve
         var rain = risen + falls;
 
         var cloudPascals = sounding.LclPascals - sounding.ElPascals;
-        var layerPascals = sounding.SurfacePascals - convection.Column.Pascals(sounding.SurfacePascals, food.ColumnCelsius, air.BoundaryLayerMetres);
+        var layerPascals = food.LayerPascals;
         var fuel = radius * Math.Sqrt(cloudPascals / layerPascals);
 
         var kelvin = Moisture.Kelvin + food.AirCelsius;
