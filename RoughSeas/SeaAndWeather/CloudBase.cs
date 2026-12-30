@@ -18,7 +18,7 @@ public readonly record struct Crossing(double FootPascals, double LowerKg, doubl
 /// applies its own side through its own method, so what one gives, the other takes.
 /// Air crosses as the base moves, and as entrainment trades equal masses across it (the free air sinking onto the base
 /// brings nothing across of itself: the mixed layer's budget, Lilly 1968). Where winds meet or a glide draws it, the lower
-/// air that rises into the upper air is replaced from the sides by more of the same. Where neither the sea's or the
+/// air that rises into the upper air is replaced from the sides by more of the same. Where neither the sea's nor the
 /// ground's warmth nor the wind stirs it, the lower air lies stable and delivers nothing: its base holds where it stood
 /// and nothing is entrained.
 /// </summary>
@@ -29,8 +29,7 @@ public class CloudBase(AirConfig config)
         var surface = upper.SurfacePascals;
         var was = upper.FootPascals;
         var cloudBase = lower.Metres(surface, upper.TopMetres);
-        var delivers = stirred;
-        var foot = delivers ? upper.PascalsAt(cloudBase) : was;
+        var foot = stirred ? upper.PascalsAt(cloudBase) : was;
         var lowerKg = (surface - foot) / Moisture.Gravity;
         var (theta, humidity) = (lower.Theta(surface), lower.Humidity);
         var (bandKg, bandThetaKg, bandVapour, bandCloud) = foot < was ? upper.Band(was, foot) : (0.0, 0.0, 0.0, 0.0);
@@ -41,7 +40,7 @@ public class CloudBase(AirConfig config)
         var entrainedTo = Math.Max(top, foot - Moisture.Gravity * upper.DensityAt(upper.MetresAt(foot)) * config.EntrainmentMps * step.Seconds);
         var (aboveKg, aboveThetaKg, aboveVapour, aboveCloud) = foot > was ? (0.0, 0.0, 0.0, 0.0) : upper.Band(foot, entrainedTo);
         var (entrainedTheta, entrainedVapour, entrainedCloud) = (0.0, 0.0, 0.0);
-        if (lowerKg > 0 && aboveKg > 0 && delivers)
+        if (lowerKg > 0 && aboveKg > 0 && stirred)
         {
             var traded = lowerKg * aboveKg / (lowerKg + aboveKg);
             (entrainedTheta, entrainedVapour, entrainedCloud) = ((theta - aboveThetaKg / aboveKg) * traded, (humidity - aboveVapour / aboveKg) * traded, aboveCloud / aboveKg * traded);

@@ -20,7 +20,7 @@ public class CloudsTests
     private const double CloudWater = 0.5 / Grams;
 
     private static readonly SeaWeatherConfig Config = Fixtures.Config();
-    private static readonly Clouds Clouds = new(Config.Sky, Config.Air, ConvectionPlace.Overhead, ConvectionPlace.Levels);
+    private static readonly Clouds Clouds = new(Config.Sky, ConvectionPlace.Overhead, ConvectionPlace.Levels);
 
     private static Air Air(double vapourGrams, double upperShare)
     {

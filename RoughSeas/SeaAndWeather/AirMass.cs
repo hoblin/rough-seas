@@ -77,7 +77,7 @@ public readonly record struct AirState(double Celsius, double DayKelvin, double 
 /// <param name="aloft">The same for the upper air.</param>
 /// <param name="far">What lies under the rest of it, over a coarser grid.</param>
 public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe globe, int cellBlocks, Func<double, double, double, AirStep> wind,
-    Func<double, double, double, AirStep> aloft, OpenSea sea, Ground ground, Sky sky, Convection storms, Column column, AirLevels levels)
+    Func<double, double, double, AirStep> aloft, OpenSea sea, Ground ground, Sky sky, Convection storms, AirLevels levels)
 {
     private const int CacheLimit = 16384;
     private const double SecondsPerHour = 3600;
@@ -206,11 +206,11 @@ public class AirMass(AirConfig config, IAirSurface near, IAirSurface far, Globe 
         return AirState.Of(air) with { RainedKgPerSquareMetre = below.RainedKgPerSquareMetre, UsualCelsius = near.UsualCelsius(x, z, hours), RainingPerSecond = below.RainingPerSecond };
     }
 
-    /// <summary>The sea and the ground meet the lower air, mixed through its depth, up to the upper air's foot, and it comes to saturation at the ground.</summary>
     /// <summary>Whether the sea or the ground stirs the lower air from below, by its warmth or by the wind.</summary>
     private bool Stirred(Air air, in AirStep step) =>
         storms.Stirs(AirState.Of(air), step) || air.Lower.StirredByWind(step.Mps, step.Under.Celsius, air.Upper.FootMetres, air.Upper.SurfacePascals);
 
+    /// <summary>The sea and the ground meet the lower air, mixed through its depth, up to the upper air's foot, and it comes to saturation at the ground.</summary>
     private void MeetBelow(Air air, in AirStep step)
     {
         var upper = air.Upper;

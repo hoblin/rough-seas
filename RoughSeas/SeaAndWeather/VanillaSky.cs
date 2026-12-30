@@ -26,6 +26,8 @@ public static class VanillaSky
     private const int MostTiles = 65536;
 
     /// <summary>How long vanilla's cloud thread sleeps between its passes over the tiles, s: the <c>Thread.Sleep(40)</c> in the constructors of CloudRenderer and CloudRendererMap.</summary>
+    [ReliesOn("Vintagestory.GameContent.CloudRenderer", ".ctor", "starts the cloud thread, which sleeps 40 ms between its passes over the tiles")]
+    [ReliesOn("FluffyClouds.CloudRendererMap", ".ctor", "starts the cloud thread, which sleeps 40 ms between its passes over the tiles")]
     private const double PassSeconds = 0.04;
 
     private static readonly ConditionalWeakTable<WeatherDataReaderBase, StrongBox<TileLook?>> current = [];
@@ -34,7 +36,6 @@ public static class VanillaSky
     private static SeaWeatherSystem? sea;
     private static ICoreClientAPI? capi;
     private static SkyLook? sky;
-    private static int tilesHeld;
     private static (long Second, double PerMetre, double Light) atPlayer = (-1, 0, 1);
     private static (double Light, double PerMetre) logged = (-1, -1);
 
@@ -67,7 +68,6 @@ public static class VanillaSky
         harmony?.UnpatchAll(HarmonyId);
         (harmony, sea, capi, sky) = (null, null, null, null);
         tiles.Clear();
-        tilesHeld = 0;
     }
 
     private static void Patch(MethodBase target, string patch, int priority = Priority.High) =>
@@ -97,11 +97,7 @@ public static class VanillaSky
             look.Value = held;
             return;
         }
-        if (Interlocked.Increment(ref tilesHeld) > MostTiles)
-        {
-            tilesHeld = 0;
-            tiles.Clear();
-        }
+        if (tiles.Count > MostTiles) tiles.Clear();
         look.Value = tiles[key] = sky.TileAt(x, z);
     }
 

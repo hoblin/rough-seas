@@ -35,7 +35,7 @@ public class AirMassTests
         AirStep Wind(double x, double z, double hours) => new(x, z, hours, eastwardMps, WindZ: 0, Seconds: 0, Under: default, convergeMps, climbMps, GlideMps: 0);
         return new AirMass(air, near: surface, far: surface, new Globe(_ => 0.5, Fixtures.BlockMetres), CellBlocks, wind: Wind, aloft: Wind,
             new OpenSea(air, Fixtures.Config().Lows.Surface.Ratio), new Ground(air, (_, _, _) => 0, (_, _) => polarNight),
-            new Sky(air, ConvectionPlace.Overhead, (_, _) => 0), dark.Convection(), ConvectionPlace.Overhead, ConvectionPlace.Levels);
+            new Sky(air, ConvectionPlace.Overhead, (_, _) => 0), dark.Convection(), ConvectionPlace.Levels);
     }
 
     private static AirState Inland(double km, double eastwardMps) =>

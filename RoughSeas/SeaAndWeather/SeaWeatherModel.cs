@@ -93,8 +93,8 @@ public class SeaWeatherModel
         {
             var at = coarse.At(x, z, hours);
             return new AirStep(x, z, hours, at[5], at[6], 0, default, at[2], at[3], at[4]) { SurfacePascals = at[7] };
-        }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, column, AirLevels);
-        Clouds = new Clouds(config.Sky, config.Air, column, AirLevels);
+        }, sea, ground, new Sky(config.Air, column, (z, hours) => Belts.Tropics(Globe.Degrees(z), hours)), Convection, AirLevels);
+        Clouds = new Clouds(config.Sky, column, AirLevels);
         CloudNodeBlocks = climateMap.Static.CellBlocks / CloudNodesAnAirCell;
         clouds = new Lattice(CloudNodeBlocks, CloudSlotHours, true, (x, z, hours) =>
         {

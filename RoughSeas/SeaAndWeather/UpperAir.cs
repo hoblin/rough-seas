@@ -232,7 +232,7 @@ public sealed class UpperAir : IColumnAir
         }
     }
 
-    /// <summary>The air between two pressures and what it holds, kg/m²: its potential temperature by weight and its vapour.</summary>
+    /// <summary>The air between two pressures and what it holds, kg/m²: its potential temperature by weight, its vapour and its cloud water.</summary>
     public (double Kg, double ThetaKg, double Vapour, double Cloud) Band(double fromPascals, double toPascals)
     {
         var (kg, thetaKg, held, water) = (0.0, 0.0, 0.0, 0.0);
@@ -302,8 +302,8 @@ public sealed class UpperAir : IColumnAir
         var steps = 1;
         for (var level = FootLevel; level < count; level++)
         {
-            var mass = OwnMass(level);
-            if (mass <= 0) continue;
+            if (OwnMass(level) <= 0) continue;
+            var mass = (BottomPascals(level) - TopPascals(level)) / Moisture.Gravity;
             steps = Math.Max(steps, (int)Math.Ceiling((Math.Max(0, crossing[level]) + Math.Max(0, -crossing[level + 1])) / mass));
         }
         for (var i = 0; i < steps; i++)
@@ -314,6 +314,8 @@ public sealed class UpperAir : IColumnAir
                 var mass = OwnMass(level);
                 if (mass <= 0) continue;
                 var (up, down) = (Math.Max(0, crossing[level]) / steps / mass, Math.Max(0, -crossing[level + 1]) / steps / mass);
+                // The foot's level may hold a sliver of its own air: what flows in replaces it whole, at most.
+                if (up + down > 1) (up, down) = (up / (up + down), down / (up + down));
                 var below = level == FootLevel ? (inflowTheta, inflowHumidity, inflowCloud) : (thetaWas[level - 1], vapourWas[level - 1], cloudWas[level - 1]);
                 var above = level + 1 < count ? (thetaWas[level + 1], vapourWas[level + 1], cloudWas[level + 1]) : (thetaWas[level], 0.0, 0.0);
                 theta[level] += up * (below.Item1 - thetaWas[level]) + down * (above.Item1 - thetaWas[level]);
@@ -485,7 +487,10 @@ public sealed class UpperAir : IColumnAir
         Measure();
     }
 
-    /// <summary>Stands on a lower air as deep as its own life left it.</summary>
+    /// <summary>
+    /// Stands on a lower air as deep as its own life left it. Two layers traced apart meet here with no crossing: the
+    /// levels under the new foot take the lower air's state, and what this air held there is not handed over.
+    /// </summary>
     public void Rest(double footPascals, LowerAir under) => MoveFoot(footPascals, under.Theta(SurfacePascals), under.Humidity, under.Fog);
 
     private void MoveFoot(double footPascals, double lowerTheta, double lowerHumidity, double lowerFog)

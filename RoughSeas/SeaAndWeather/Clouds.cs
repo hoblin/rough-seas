@@ -23,20 +23,19 @@ public readonly record struct CloudCover(double LayerCover, double LayerOpticalD
     /// <summary>Clouds blended by their weights: each cover by its weight, and what is inside the clouds by their cover too.</summary>
     public static CloudCover Blended(ReadOnlySpan<(double Weight, CloudCover Clouds)> parts)
     {
-        Span<double> sum = stackalloc double[Spreads];
-        var weight = 0.0;
+        var (layer, layerDepth, cumulus, cumulusDepth, cumulusMetres, weight) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         foreach (var (w, clouds) in parts)
         {
-            var spread = clouds.Spread();
-            for (var i = 0; i < Spreads; i++) sum[i] += w * spread[i];
+            layer += w * clouds.LayerCover;
+            layerDepth += w * clouds.LayerCover * clouds.LayerOpticalDepth;
+            cumulus += w * clouds.CumulusCover;
+            cumulusDepth += w * clouds.CumulusCover * clouds.CumulusOpticalDepth;
+            cumulusMetres += w * clouds.CumulusCover * clouds.CumulusMetres;
             weight += w;
         }
         if (weight <= 0) return default;
-        for (var i = 0; i < Spreads; i++) sum[i] /= weight;
-        return Gathered(sum);
+        return Gathered([layer / weight, layerDepth / weight, cumulus / weight, cumulusDepth / weight, cumulusMetres / weight]);
     }
-
-    private const int Spreads = 5;
 
     private static double Inside(double weighted, double cover) => cover > 1e-9 ? weighted / cover : 0;
 
@@ -96,7 +95,7 @@ public class CloudOptics
 /// from how near its water comes to saturation, as Wood and Field (2000) measured it from aircraft, in each level of the
 /// upper air at the column's own temperature. The lower air under it, mixed dry up to its own cloud base, holds none.
 /// </summary>
-public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels levels)
+public class Clouds(SkyConfig config, Column column, AirLevels levels)
 {
     private const double Rounding = 1e-9;
 
@@ -120,7 +119,7 @@ public class Clouds(SkyConfig config, AirConfig air, Column column, AirLevels le
         };
     }
 
-    /// <summary>The air at each step from the ground to the tropopause: how near saturation its water comes, the share of it in cloud, and the optical depth of the water it holds there.</summary>
+    /// <summary>The air at each step from the ground to the top of the levels: how near saturation its water comes, the share of it in cloud, and the optical depth of the water it holds there.</summary>
     public IEnumerable<CloudLevel> Levels(AirState here)
     {
         var step = column.StepMetres;

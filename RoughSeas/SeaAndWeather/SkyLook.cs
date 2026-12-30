@@ -80,6 +80,7 @@ public class SkyLook(SkyConfig config, SeaMap map, long seed, double tropopauseM
     public double WaterCelsius(double x, double z) => map.Sample(x, z).WaterCelsius;
 
     /// <summary>A heap towers as vanilla draws it, (thickness − 0.1)² of its tallest; one as deep as the troposphere stands as vanilla's tallest tower.</summary>
+    [ReliesOnText("shaders/clouds.vsh", "pow(selfThickness - 0.1, 2) * heightmul")]
     private TileLook Heap(double metres, double opticalDepth) => new(
         LeastHeightShare + TallestHeightShare * Math.Sqrt(Math.Clamp(metres / tropopauseMetres, 0, 1)), CloudOptics.Opacity(opticalDepth),
         Optics.Shown(Optics.Transmits(opticalDepth)), 0);
