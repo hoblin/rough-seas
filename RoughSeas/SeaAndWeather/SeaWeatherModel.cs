@@ -133,6 +133,8 @@ public class SeaWeatherModel
 
     public AirLevels AirLevels { get; }
 
+    public CloudOptics CloudOptics => config.Sky.Optics;
+
     /// <summary>How far apart the large weather's cloud is worked out.</summary>
     public int CloudNodeBlocks { get; }
 
