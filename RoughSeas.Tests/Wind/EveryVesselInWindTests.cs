@@ -11,7 +11,7 @@ public class EveryVesselInWindTests
 {
     private const double Breeze = 9;
     private static readonly string[] Sides = ["client", "server"];
-    private static readonly string[] PatchFiles = ["storms-vessels.json", "boats-drift.json", "wind-vessels.json", "compat-shipwright.json"];
+    private static readonly string[] PatchFiles = ["storms-vessels.json", "boats-drift.json", "wind-vessels.json", "compat-shipwright.json", "compat-vanillavarnished.json"];
 
     private static readonly string[] AtSea = [EntityBehaviorSeaForces.Code, EntityBehaviorCurrentDrift.Code, EntityBehaviorWindage.Code];
 
